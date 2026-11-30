@@ -1,0 +1,76 @@
+name: Schneider Panel Studio 3D CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: JS syntax check (node --check)
+        run: |
+          for f in js/*.js tests/*.js; do
+            echo "Checking $f"
+            node --check "$f"
+          done
+
+      - name: Verify Offline Zero-CDN invariant in index.html
+        run: |
+          python3 - <<'PY'
+          import re
+          html = open('index.html', 'r', encoding='utf-8').read()
+          hits = re.findall(r'<(?:script|link)[^>]+https?://[^>]*>', html, re.I)
+          assert not hits, f"External CDN reference found in index.html: {hits}"
+          print("OFFLINE_ZERO_CDN=OK")
+          PY
+
+      - name: Verify SHA256SUMS.txt integrity (raw or LF/CRLF normalized)
+        run: |
+          python3 - <<'PY'
+          import hashlib, os, re
+          missing = 0
+          mismatches = 0
+          verified = 0
+          with open('SHA256SUMS.txt', 'r', encoding='utf-8-sig') as f:
+              for raw_line in f:
+                  line = raw_line.strip()
+                  if not line:
+                      continue
+                  m = re.match(r'^([0-9a-fA-F]{64})\s+\*?(.+)$', line)
+                  assert m, f"Invalid SHA256SUMS line: {line}"
+                  expected, rel = m.group(1).lower(), m.group(2).strip()
+                  if not os.path.isfile(rel):
+                      print(f"MISSING: {rel}")
+                      missing += 1
+                      continue
+                  data = open(rel, 'rb').read()
+                  h_raw = hashlib.sha256(data).hexdigest()
+                  h_lf = hashlib.sha256(data.replace(b'\r\n', b'\n')).hexdigest()
+                  h_crlf = hashlib.sha256(data.replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')).hexdigest()
+                  if expected not in (h_raw, h_lf, h_crlf):
+                      print(f"MISMATCH: {rel} expected={expected} raw={h_raw}")
+                      mismatches += 1
+                  else:
+                      verified += 1
+          print(f"SHA256_VERIFIED={verified} MISSING={missing} MISMATCHES={mismatches}")
+          assert missing == 0 and mismatches == 0
+          PY
+
+      - name: Run Node.js engineering smoke suite
+        run: node tests/smoke_test.js

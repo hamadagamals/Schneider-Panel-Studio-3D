@@ -2,6 +2,15 @@
 
 All notable changes to **Schneider 3D Switchgear Panel Studio** are documented in this file.
 
+## [2.0.1] — 2026-11-30 (Hardening, Clearance Tuning & CI Automation)
+### Fixed
+- **PowerShell 5.1 Native Command Guard (`VERIFY-AND-PUBLISH-GITHUB.ps1`):** Added `Invoke-NativeQuiet` so external CLI stderr output under `$ErrorActionPreference = "Stop"` does not abort `gh repo view`, `git rev-parse`, or GitHub Pages checks.
+- **Zero HTTP 404 Favicon (`index.html`):** Embedded an offline `data:image/svg+xml;base64,...` SVG favicon to eliminate local server `/favicon.ico` 404 network log errors while preserving `OFFLINE_ZERO_CDN=OK`.
+- **Zero-Violation `smdb_250a` Safety Clearance (`js/panel_state.js`):** Adjusted `QFMAIN` (`y=662 mm`) and busbars `BB-L1/L2/L3` (`y=586/553/520 mm`) so all 4 built-in presets pass with `0` collisions and `0` IEC safety clearance violations.
+
+### Added
+- **Offline Smoke Suite & CI Workflow Template (`tests/smoke_test.js`, `docs/ci-workflow.template.yml`):** Automated Node `vm` verification covering 76 catalog SKUs (29 EasyPact CVS 2024), 0-collision / 0-clearance across all 4 presets, 48°C `bayed_mid` thermal & ClimaSys fan sizing, Arabic AI Copilot command execution, and all 6 exporters (plus ready-to-activate GitHub Actions workflow template).
+
 ## [2.0.0] — 2026-11-29 (EasyPact CVS 2024, IEC 60890 & AI Copilot Release)
 ### Added
 - **Verified 2024 Schneider Electric EasyPact CVS Library (`29` SKUs)** extracted directly from `LVED210011EN-EasyPact CVS Catalog-2024.pdf`:

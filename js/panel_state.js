@@ -1258,13 +1258,13 @@
       state.enclosure = cloneJson(ROOT.Catalog.ENCLOSURES[2]); // Spacial CRN 800x1000x300
       buildChassisGeometry(state.enclosure);
 
-      var qfM = addDirectPresetComp("QFMAIN", "LV431630", 85, 650, null);
+      var qfM = addDirectPresetComp("QFMAIN", "LV431630", 85, 662, null);
       var pm = addDirectPresetComp("PM1", "METSEPM5350", 230, 680, null);
       var psu = addDirectPresetComp("PSU1", "ABLS1A24050", 365, 665, null);
 
-      addPresetBusbar("BB-L1", "L1", "30x5 Cu", [{ x: 100, y: 605 }, { x: 615, y: 605 }], 52);
-      addPresetBusbar("BB-L2", "L2", "30x5 Cu", [{ x: 100, y: 565 }, { x: 615, y: 565 }], 44);
-      addPresetBusbar("BB-L3", "L3", "30x5 Cu", [{ x: 100, y: 525 }, { x: 615, y: 525 }], 36);
+      addPresetBusbar("BB-L1", "L1", "30x5 Cu", [{ x: 100, y: 586 }, { x: 615, y: 586 }], 52);
+      addPresetBusbar("BB-L2", "L2", "30x5 Cu", [{ x: 100, y: 553 }, { x: 615, y: 553 }], 44);
+      addPresetBusbar("BB-L3", "L3", "30x5 Cu", [{ x: 100, y: 520 }, { x: 615, y: 520 }], 36);
 
       var r1Y = state.rails[0].y_mm;
       var q1 = addDirectPresetComp("QF1", "A9F74332", 80, r1Y - 42.5, state.rails[0].id);

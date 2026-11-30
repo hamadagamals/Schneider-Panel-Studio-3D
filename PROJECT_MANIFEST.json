@@ -1,8 +1,8 @@
 {
     "schema_version": 1,
     "project": "Schneider-Panel-Studio-3D",
-    "version": "2.0.0",
-    "release_date": "2026-11-29",
+    "version": "2.0.1",
+    "release_date": "2026-11-30",
     "owner": "Hamada Gamal",
     "github_repo_suggested": "Schneider-Panel-Studio-3D",
     "source_catalog": "D:\\LVED210011EN-EasyPact CVS Catalog-2024.pdf (162 pages)",
@@ -47,8 +47,13 @@
         },
         {
             "path": "CHANGELOG.md",
-            "size_bytes": 2779,
-            "sha256": "2e79d2679734972f18fc1185bd6eb6cd5d8ffe780c1321190e41356376b70e57"
+            "size_bytes": 3976,
+            "sha256": "8c84fa86ab391e8ede5c64c715151742e84f0ffbcc10e27f630c8332a37ec85a"
+        },
+        {
+            "path": "docs/ci-workflow.template.yml",
+            "size_bytes": 2616,
+            "sha256": "2e4d8944e227a0233d83a4604793a4a77246f0a414307f30dca7503606daf273"
         },
         {
             "path": "EXTRACT-PDF-CATALOG.ps1",
@@ -88,7 +93,7 @@
         {
             "path": "js/panel_state.js",
             "size_bytes": 65653,
-            "sha256": "a3da39d8573c4c659729e6e3164c05a58be284d24ed015cb04ef111488688ce5"
+            "sha256": "443778e508b6619bb5e64d116ca8923bc807908eb28ff0bf0fd40b347630a318"
         },
         {
             "path": "README.md",
@@ -109,6 +114,11 @@
             "path": "styles.css",
             "size_bytes": 10847,
             "sha256": "927f5bf2636773dac2db407c470bbfe5f5a57f0a255d89f419ef875246262710"
+        },
+        {
+            "path": "tests/smoke_test.js",
+            "size_bytes": 2947,
+            "sha256": "4348fdbfe44890f6dc5d5290f1522add6dca9abf04842706f341a7f12b74efa7"
         },
         {
             "path": "VERIFY-AND-PUBLISH-GITHUB.ps1",
