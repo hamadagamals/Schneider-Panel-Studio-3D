@@ -218,4 +218,49 @@ const aiDuctCmd = PS.AICopilot.executeLocalCommand("أضف مجرى أسلاك �
 assert.strictEqual(aiDuctCmd.appliedCount, 1, "AI add duct applied");
 assert.ok(aiDuctCmd.text.includes("60×60"), "AI add duct reports 60x60");
 
+// Wire routing, waypoint editing, terminal reassignment, reverse & reset tests
+PS.State.loadPreset("easypact_cvs_630a");
+const stW = PS.State.get();
+assert.ok(stW.components.length >= 3, "Expected >= 3 components for wire edit tests");
+const wC1 = stW.components[0];
+const wC2 = stW.components[1];
+const wC3 = stW.components[2];
+const rw = PS.State.routeWire(wC1.uid, "LOAD-P1", wC2.uid, "LINE-P1", "L1", 6, "TEST-W1");
+assert.ok(rw && rw.route_pts.length >= 3, "routeWire produces >= 3 route_pts (at least 1 draggable waypoint)");
+assert.ok(rw.length_mm > 60, "routeWire computes positive length_mm");
+
+const wpIdx = 1;
+const movedWp = PS.State.moveWireWaypoint(rw.uid, wpIdx, 250, 750, true);
+assert.strictEqual(movedWp, true, "moveWireWaypoint moves waypoint");
+assert.strictEqual(rw.custom_route, true, "moveWireWaypoint marks custom_route=true");
+assert.strictEqual(rw.route_pts[wpIdx].x, 250, "waypoint X snapped/updated to 250");
+assert.strictEqual(rw.route_pts[wpIdx].y, 750, "waypoint Y snapped/updated to 750");
+
+const compOrigX = wC2.x_mm;
+PS.State.moveComponent(wC2.uid, compOrigX + 20, wC2.y_mm, true);
+assert.strictEqual(rw.route_pts[wpIdx].x, 250, "custom waypoint preserved when connected component moves");
+
+const ptsBeforeAdd = rw.route_pts.length;
+assert.strictEqual(PS.State.addWireWaypoint(rw.uid), true, "addWireWaypoint inserts new waypoint");
+assert.strictEqual(rw.route_pts.length, ptsBeforeAdd + 1, "route_pts increased by 1");
+
+assert.strictEqual(PS.State.updateWireProperties(rw.uid, { to_uid: wC3.uid, from_term: "LOAD-P2", to_term: "LINE-P2", route_mode: "direct" }), true, "updateWireProperties changes terminals and mode");
+assert.strictEqual(rw.to_uid, wC3.uid, "to_uid updated");
+assert.strictEqual(rw.from_term, "LOAD-P2", "from_term updated");
+assert.strictEqual(rw.to_term, "LINE-P2", "to_term updated");
+assert.strictEqual(rw.route_mode, "direct", "route_mode updated to direct");
+assert.strictEqual(rw.custom_route, false, "endpoint/mode change recalculates auto route");
+
+assert.strictEqual(PS.State.reverseWireDirection(rw.uid), true, "reverseWireDirection swaps wire direction");
+assert.strictEqual(rw.from_uid, wC3.uid, "reverse swapped from_uid");
+assert.strictEqual(rw.to_uid, wC1.uid, "reverse swapped to_uid");
+assert.strictEqual(rw.from_term, "LINE-P2", "reverse swapped from_term");
+assert.strictEqual(rw.to_term, "LOAD-P2", "reverse swapped to_term");
+
+PS.State.moveWireWaypoint(rw.uid, 1, 300, 600, true);
+assert.strictEqual(rw.custom_route, true, "custom_route set again");
+assert.strictEqual(PS.State.resetWireRoute(rw.uid, "duct"), true, "resetWireRoute restores automatic duct route");
+assert.strictEqual(rw.custom_route, false, "resetWireRoute clears custom_route");
+assert.strictEqual(rw.route_mode, "duct", "resetWireRoute updates route_mode");
+
 console.log("SMOKE_SUITE=PASSED");

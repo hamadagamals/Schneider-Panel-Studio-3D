@@ -1,7 +1,7 @@
 {
     "schema_version": 1,
     "project": "Schneider-Panel-Studio-3D",
-    "version": "2.5.0",
+    "version": "2.6.0",
     "release_date": "2026-11-30",
     "owner": "Hamada Gamal",
     "github_repo_suggested": "Schneider-Panel-Studio-3D",
@@ -47,8 +47,8 @@
         },
         {
             "path": "CHANGELOG.md",
-            "size_bytes": 12805,
-            "sha256": "32650e655a363efed2676a803e043955f3b6386c12c64f79bdf1f7d774801951"
+            "size_bytes": 14805,
+            "sha256": "41a67bd426a6e3d1cfaf564e883d707a3372704e8d02e629851a2400f9237d27"
         },
         {
             "path": "docs/ci-workflow.template.yml",
@@ -62,8 +62,8 @@
         },
         {
             "path": "index.html",
-            "size_bytes": 26182,
-            "sha256": "eb62d4c644a48944acf222f0c5c37231039e661ca651e7770104ec7ac20aff2e"
+            "size_bytes": 26414,
+            "sha256": "da2b59ec578014026dd6774b3138ae15b1d1a1552e65e3a77370a0296bc86360"
         },
         {
             "path": "js/ai_copilot.js",
@@ -72,8 +72,8 @@
         },
         {
             "path": "js/app.js",
-            "size_bytes": 60881,
-            "sha256": "52c5eeac48f19c1721cbb094d589d0bb2d83ab2701a083b70dd349dd7048b809"
+            "size_bytes": 65869,
+            "sha256": "052238975da033422ad902bf01eae62721a05c49b64f416c7ed5009c05002047"
         },
         {
             "path": "js/catalog_schneider.js",
@@ -82,8 +82,8 @@
         },
         {
             "path": "js/engine3d.js",
-            "size_bytes": 83946,
-            "sha256": "a95b0e1db5454b854335109c20ac903b2b0b7323c5cb91d91ec8ea0a8d6057d8"
+            "size_bytes": 92917,
+            "sha256": "0327887f53393810072016093b77829277013460bc4909b077ab592590a3efd6"
         },
         {
             "path": "js/exporters.js",
@@ -92,8 +92,8 @@
         },
         {
             "path": "js/panel_state.js",
-            "size_bytes": 84351,
-            "sha256": "2e2b7f27f2c1c7ddfb020d176c9207d22bce2a186fbbb4300bd3b3f55352be70"
+            "size_bytes": 90809,
+            "sha256": "6b96d3634ea189587cd6baca4617bae5e54a65951ed734391326a1823889e757"
         },
         {
             "path": "README.md",
@@ -117,8 +117,8 @@
         },
         {
             "path": "tests/smoke_test.js",
-            "size_bytes": 11913,
-            "sha256": "fcde8b92482bff253758f41c72a8419f48c825ff4c1d50088d7e7382141597c2"
+            "size_bytes": 14718,
+            "sha256": "ef2f18a4e4b4604294fbb869cb4195e758865155e416892d3109489526af3442"
         },
         {
             "path": "VERIFY-AND-PUBLISH-GITHUB.ps1",

@@ -43,8 +43,10 @@
     // Last projected screen hit boxes / shapes for accurate picking
     this.hitBoxes = [];
     this.busbarVertexHits = [];
+    this.wireVertexHits = [];
     this.wireHitPaths = [];
     this.terminalHits = [];
+    this.hoverTerminal = null;
 
     this._bindEvents();
     this.resize();
@@ -67,27 +69,39 @@
 
   Engine.prototype.setViewMode = function (mode) {
     this.viewMode = mode || "3d";
+    this.drag = null;
     this.wireSource = null;
     this.busbarDraft = null;
     this.ductDraft = null;
+    this.hoverTerminal = null;
     this.render();
   };
 
   Engine.prototype.setToolMode = function (tool) {
     this.toolMode = tool || "select";
+    this.drag = null;
     this.wireSource = null;
     this.busbarDraft = null;
     this.ductDraft = null;
+    this.hoverTerminal = null;
+    if (this.toolMode !== "trace" && ROOT.State && ROOT.State.get().traceResult) {
+      ROOT.State.traceSelection(null, null);
+    }
     this.canvas.style.cursor = (this.toolMode === "pan" ? "grab" : (this.toolMode === "busbar" || this.toolMode === "wire" || this.toolMode === "wire3p" || this.toolMode === "rail" || this.toolMode === "duct" ? "crosshair" : "default"));
     this.render();
   };
 
   Engine.prototype.cancelActiveTool = function () {
+    this.drag = null;
     this.wireSource = null;
     this.busbarDraft = null;
     this.ductDraft = null;
+    this.hoverTerminal = null;
     this.toolMode = "select";
     this.canvas.style.cursor = "default";
+    if (ROOT.State && ROOT.State.get().traceResult) {
+      ROOT.State.traceSelection(null, null);
+    }
     if (this.cb && this.cb.onToolChange) this.cb.onToolChange("select");
     this.render();
   };
@@ -246,36 +260,77 @@
   };
 
   Engine.prototype._pickAt = function (sx, sy) {
-    // 1. Check busbar vertex grips first in 2D/select mode
+    // 1. Check draggable wire waypoint grips (when a wire is selected)
+    for (var wvi = this.wireVertexHits.length - 1; wvi >= 0; wvi--) {
+      var wvh = this.wireVertexHits[wvi];
+      if (Math.hypot(sx - wvh.sx, sy - wvh.sy) <= 10) {
+        return { kind: "wire_vertex", uid: wvh.uid, index: wvh.index };
+      }
+    }
+    // 2. Check busbar vertex grips in 2D/3D select mode
     for (var vi = this.busbarVertexHits.length - 1; vi >= 0; vi--) {
       var vh = this.busbarVertexHits[vi];
       if (Math.hypot(sx - vh.sx, sy - vh.sy) <= 9) {
         return { kind: "busbar_vertex", uid: vh.uid, index: vh.index };
       }
     }
-    // 2. Check terminal dots if wire/wire3p tool
+    // 3. Wiring modes: ONLY pick terminals (priority) or components; never hijack with wires/rails/ducts
     if (this.toolMode === "wire" || this.toolMode === "wire3p") {
+      var bestT = null, bestTDist = 13;
       for (var ti = this.terminalHits.length - 1; ti >= 0; ti--) {
         var th = this.terminalHits[ti];
-        if (Math.hypot(sx - th.sx, sy - th.sy) <= 10) {
-          return { kind: "terminal", compUid: th.compUid, termLabel: th.termLabel, sx: th.sx, sy: th.sy };
+        var dT = Math.hypot(sx - th.sx, sy - th.sy);
+        if (dT <= bestTDist) {
+          bestTDist = dT;
+          bestT = { kind: "terminal", compUid: th.compUid, termLabel: th.termLabel, compTag: th.compTag, sx: th.sx, sy: th.sy };
         }
       }
+      if (bestT) return bestT;
+      for (var ci = this.hitBoxes.length - 1; ci >= 0; ci--) {
+        var chb = this.hitBoxes[ci];
+        if (chb.type === "component" && sx >= chb.x1 && sx <= chb.x2 && sy >= chb.y1 && sy <= chb.y2) {
+          return { kind: "component", uid: chb.uid };
+        }
+      }
+      return null;
     }
-    // 3. Check wires (trace mode prioritizes wires, normal select too)
+    // 4. Trace mode prioritizes wires first
+    if (this.toolMode === "trace") {
+      for (var twi = this.wireHitPaths.length - 1; twi >= 0; twi--) {
+        var twh = this.wireHitPaths[twi];
+        for (var ts = 0; ts < twh.pts.length - 1; ts++) {
+          if (this._distPointToSeg(sx, sy, twh.pts[ts].sx, twh.pts[ts].sy, twh.pts[ts + 1].sx, twh.pts[ts + 1].sy) <= 7) {
+            return { kind: "wire", uid: twh.uid };
+          }
+        }
+      }
+      for (var thi = this.hitBoxes.length - 1; thi >= 0; thi--) {
+        var thb = this.hitBoxes[thi];
+        if (sx >= thb.x1 && sx <= thb.x2 && sy >= thb.y1 && sy <= thb.y2) {
+          return { kind: thb.type, uid: thb.uid };
+        }
+      }
+      return null;
+    }
+    // 5. Default Select / Orbit mode: front components & busbars first -> wires -> ducts & rails behind
+    for (var fi = this.hitBoxes.length - 1; fi >= 0; fi--) {
+      var fhb = this.hitBoxes[fi];
+      if ((fhb.type === "component" || fhb.type === "busbar") && sx >= fhb.x1 && sx <= fhb.x2 && sy >= fhb.y1 && sy <= fhb.y2) {
+        return { kind: fhb.type, uid: fhb.uid };
+      }
+    }
     for (var wi = this.wireHitPaths.length - 1; wi >= 0; wi--) {
       var wh = this.wireHitPaths[wi];
       for (var s = 0; s < wh.pts.length - 1; s++) {
-        if (this._distPointToSeg(sx, sy, wh.pts[s].sx, wh.pts[s].sy, wh.pts[s + 1].sx, wh.pts[s + 1].sy) <= 6.5) {
+        if (this._distPointToSeg(sx, sy, wh.pts[s].sx, wh.pts[s].sy, wh.pts[s + 1].sx, wh.pts[s + 1].sy) <= 7) {
           return { kind: "wire", uid: wh.uid };
         }
       }
     }
-    // 4. Check components & busbars in reverse draw order (front-most first)
-    for (var hi = this.hitBoxes.length - 1; hi >= 0; hi--) {
-      var hb = this.hitBoxes[hi];
-      if (sx >= hb.x1 && sx <= hb.x2 && sy >= hb.y1 && sy <= hb.y2) {
-        return { kind: hb.type, uid: hb.uid };
+    for (var bi = this.hitBoxes.length - 1; bi >= 0; bi--) {
+      var bhb = this.hitBoxes[bi];
+      if (sx >= bhb.x1 && sx <= bhb.x2 && sy >= bhb.y1 && sy <= bhb.y2) {
+        return { kind: bhb.type, uid: bhb.uid };
       }
     }
     return null;
@@ -422,7 +477,7 @@
 
       var pick = self._pickAt(pt.x, pt.y);
 
-      // Wire / Wire3P tool
+      // Wire / Wire3P tool (1st click chooses source terminal -> 2nd click creates wire & auto-exits to Select)
       if ((self.toolMode === "wire" || self.toolMode === "wire3p") && self.viewMode !== "sld") {
         var targetCompUid = null, targetTerm = "LINE";
         if (pick && pick.kind === "terminal") {
@@ -433,21 +488,42 @@
           targetTerm = self.wireSource ? "LINE" : "LOAD";
         }
         if (targetCompUid) {
+          var tcComp = ROOT.State.findCompByUid(targetCompUid);
           if (!self.wireSource) {
             self.wireSource = { compUid: targetCompUid, termLabel: targetTerm };
+            if (self.cb.onStatusMsg) {
+              self.cb.onStatusMsg("بداية التوصيل: " + (tcComp ? tcComp.tag : "") + " (" + targetTerm + ") — اضغط نقطة النهاية في الجهاز الثاني (Esc للإلغاء)");
+            }
           } else if (self.wireSource.compUid !== targetCompUid) {
             if (self.toolMode === "wire3p") {
               var bAdded = ROOT.State.routeThreePhaseBundle(self.wireSource.compUid, targetCompUid, self.wireSizeMm2);
-              if (self.cb.onStatusMsg && bAdded.length) self.cb.onStatusMsg("تم تمرير 3 فازات داخل المجرى + ترميزها (" + bAdded.map(function (w) { return w.code; }).join(", ") + ")");
+              if (self.cb.onStatusMsg && bAdded.length) self.cb.onStatusMsg("تم تمرير 3 فازات + العودة للتحديد (" + bAdded.map(function (w) { return w.code; }).join(", ") + ")");
             } else {
               var wAdded = ROOT.State.routeWire(self.wireSource.compUid, self.wireSource.termLabel, targetCompUid, targetTerm, self.wirePhase, self.wireSizeMm2, "");
-              if (self.cb.onStatusMsg && wAdded) self.cb.onStatusMsg("سلك [" + wAdded.code + "] طول " + (wAdded.length_mm / 1000).toFixed(2) + " م");
+              if (self.cb.onStatusMsg && wAdded) self.cb.onStatusMsg("تم توصيل [" + wAdded.code + "] طول " + (wAdded.length_mm / 1000).toFixed(2) + " م — تم الرجوع تلقائياً للتحديد");
             }
             self.wireSource = null;
+            self.hoverTerminal = null;
+            self.toolMode = "select";
+            self.canvas.style.cursor = "default";
+            if (self.cb.onToolChange) self.cb.onToolChange("select");
+          } else {
+            // Clicked another terminal on the same component: update source terminal
+            self.wireSource = { compUid: targetCompUid, termLabel: targetTerm };
+            if (self.cb.onStatusMsg) self.cb.onStatusMsg("تم تغيير نقطة البداية إلى: " + (tcComp ? tcComp.tag : "") + " (" + targetTerm + ")");
           }
           self.render();
           return;
         }
+        // Empty click in wire mode: cancel wireSource if started, never lock mouse or fall through
+        if (self.wireSource) {
+          self.wireSource = null;
+          if (self.cb.onStatusMsg) self.cb.onStatusMsg("تم إلغاء نقطة البداية — اختر طرف جهاز جديد أو اضغط Esc للرجوع للتحديد");
+        } else if (self.cb.onStatusMsg) {
+          self.cb.onStatusMsg("اضغط على إحدى النقاط الخضراء (الأطراف) لتوصيل السلك، أو كليك يمين / Esc للرجوع للتحديد");
+        }
+        self.render();
+        return;
       }
 
       // Trace tool
@@ -469,6 +545,13 @@
         } else {
           self.drag = { type: "pan", startX: pt.x, startY: pt.y, origPanX: self.cam2d.panX, origPanY: self.cam2d.panY };
         }
+        return;
+      }
+
+      if (pick && pick.kind === "wire_vertex") {
+        ROOT.State.setSelection({ type: "wire", uid: pick.uid });
+        self.drag = { type: "wire_vertex", uid: pick.uid, index: pick.index, committedUndo: false };
+        self.render();
         return;
       }
 
@@ -573,7 +656,17 @@
           self.ductDraft.x2 = dox;
           self.ductDraft.y2 = doy;
           self.render();
-        } else if (self.wireSource) {
+        } else if (self.wireSource || self.toolMode === "wire" || self.toolMode === "wire3p") {
+          var nextHover = null, bestHD = 13;
+          for (var hti = 0; hti < self.terminalHits.length; hti++) {
+            var hth = self.terminalHits[hti];
+            var hd = Math.hypot(pt.x - hth.sx, pt.y - hth.sy);
+            if (hd <= bestHD) { bestHD = hd; nextHover = hth; }
+          }
+          self.hoverTerminal = nextHover;
+          self.render();
+        } else if (self.hoverTerminal) {
+          self.hoverTerminal = null;
           self.render();
         }
         return;
@@ -633,6 +726,11 @@
           self.drag.committedUndo = true;
           self.render();
         }
+      } else if (self.drag.type === "wire_vertex") {
+        var mmWv = self._screenToPlateApprox(state, pt.x, pt.y);
+        ROOT.State.moveWireWaypoint(self.drag.uid, self.drag.index, mmWv.x, mmWv.y, !self.drag.committedUndo);
+        self.drag.committedUndo = true;
+        self.render();
       } else if (self.drag.type === "busbar_vertex") {
         var mmV = self._screenToPlateApprox(state, pt.x, pt.y);
         ROOT.State.moveBusbarVertex(self.drag.uid, self.drag.index, mmV.x, mmV.y, !self.drag.committedUndo);
@@ -983,6 +1081,14 @@
     ctx.restore();
   };
 
+  Engine.prototype._getCompTerminals = function (spec) {
+    var poles = spec ? (spec.poles || 1) : 1;
+    if (poles >= 4) return ["LINE-P1", "LINE-P2", "LINE-P3", "LINE-P4", "LOAD-P1", "LOAD-P2", "LOAD-P3", "LOAD-P4"];
+    if (poles === 3) return ["LINE-P1", "LINE-P2", "LINE-P3", "LOAD-P1", "LOAD-P2", "LOAD-P3"];
+    if (poles === 2) return ["LINE-P1", "LINE-P2", "LOAD-P1", "LOAD-P2"];
+    return ["LINE", "LOAD"];
+  };
+
   Engine.prototype._render3D = function (state, collisions) {
     var ctx = this.ctx;
     var prims = [];
@@ -1177,6 +1283,20 @@
         for (var pk = 1; pk < sPts.length; pk++) ctx.lineTo(sPts[pk].sx, sPts[pk].sy);
         ctx.stroke();
 
+        if (isSelW && sPts.length >= 3) {
+          for (var wvi3 = 1; wvi3 < sPts.length - 1; wvi3++) {
+            var wp3 = sPts[wvi3];
+            this.wireVertexHits.push({ uid: wr.uid, index: wvi3, sx: wp3.sx, sy: wp3.sy });
+            ctx.save();
+            ctx.fillStyle = "#FACC15";
+            ctx.strokeStyle = "#0F172A";
+            ctx.lineWidth = 1.2;
+            ctx.fillRect(wp3.sx - 4.5, wp3.sy - 4.5, 9, 9);
+            ctx.strokeRect(wp3.sx - 4.5, wp3.sy - 4.5, 9, 9);
+            ctx.restore();
+          }
+        }
+
         // Ferrule sleeve badge near start terminal or mid-segment
         if ((isSelW || (trace && isTracedW) || state.wires.length <= 28) && sPts.length >= 2) {
           var fx = (sPts[0].sx + sPts[1].sx) / 2;
@@ -1194,6 +1314,34 @@
           ctx.fillText(wr.code, fx, fy);
         }
         ctx.restore();
+      }
+    }
+
+    // 6b. 3D Clickable Component Terminals when Wire / Wire3P tool is active
+    if ((this.toolMode === "wire" || this.toolMode === "wire3p") && state.layers.components) {
+      for (var tc3 = 0; tc3 < state.components.length; tc3++) {
+        var cmp3 = state.components[tc3];
+        var sp3 = ROOT.State.getCompSpec(cmp3);
+        if (!sp3) continue;
+        var terms3 = this._getCompTerminals(sp3);
+        for (var tt3 = 0; tt3 < terms3.length; tt3++) {
+          var tLbl3 = terms3[tt3];
+          var tc3D = ROOT.State.getTerminalCoords3D(cmp3, tLbl3);
+          var wPt3 = this._plateToWorld3D(state, tc3D.x, tc3D.y, tc3D.z + 6);
+          var sPt3 = this._projectWorld(state, wPt3.x, wPt3.y, wPt3.z);
+          this.terminalHits.push({ compUid: cmp3.uid, termLabel: tLbl3, compTag: cmp3.tag, sx: sPt3.sx, sy: sPt3.sy });
+          var isSrc3 = this.wireSource && this.wireSource.compUid === cmp3.uid && this.wireSource.termLabel === tLbl3;
+          var isHov3 = this.hoverTerminal && this.hoverTerminal.compUid === cmp3.uid && this.hoverTerminal.termLabel === tLbl3;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(sPt3.sx, sPt3.sy, isSrc3 || isHov3 ? 6 : 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = isSrc3 || isHov3 ? "#FACC15" : "#4ADE80";
+          ctx.fill();
+          ctx.strokeStyle = "#0F172A";
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+          ctx.restore();
+        }
       }
     }
 
@@ -1549,18 +1697,20 @@
 
         // Clickable terminals when wiring tool active
         if (this.toolMode === "wire" || this.toolMode === "wire3p") {
-          var tTerms = ["LINE", "LOAD"];
+          var tTerms = this._getCompTerminals(spec);
           for (var tt = 0; tt < tTerms.length; tt++) {
             var tc = ROOT.State.getTerminalCoords3D(comp, tTerms[tt]);
             var ts = this._plateToScreen2D(state, tc.x, tc.y);
-            this.terminalHits.push({ compUid: comp.uid, termLabel: tTerms[tt], sx: ts.sx, sy: ts.sy });
+            this.terminalHits.push({ compUid: comp.uid, termLabel: tTerms[tt], compTag: comp.tag, sx: ts.sx, sy: ts.sy });
+            var isSrc2 = this.wireSource && this.wireSource.compUid === comp.uid && this.wireSource.termLabel === tTerms[tt];
+            var isHov2 = this.hoverTerminal && this.hoverTerminal.compUid === comp.uid && this.hoverTerminal.termLabel === tTerms[tt];
             ctx.save();
             ctx.beginPath();
-            ctx.arc(ts.sx, ts.sy, 4.5, 0, Math.PI * 2);
-            ctx.fillStyle = (this.wireSource && this.wireSource.compUid === comp.uid && this.wireSource.termLabel === tTerms[tt]) ? "#FACC15" : "#4ADE80";
+            ctx.arc(ts.sx, ts.sy, isSrc2 || isHov2 ? 6 : 4.5, 0, Math.PI * 2);
+            ctx.fillStyle = isSrc2 || isHov2 ? "#FACC15" : "#4ADE80";
             ctx.fill();
             ctx.strokeStyle = "#0F172A";
-            ctx.lineWidth = 1;
+            ctx.lineWidth = 1.1;
             ctx.stroke();
             ctx.restore();
           }
@@ -1637,6 +1787,20 @@
         ctx.moveTo(wPts[0].sx, wPts[0].sy);
         for (var pk = 1; pk < wPts.length; pk++) ctx.lineTo(wPts[pk].sx, wPts[pk].sy);
         ctx.stroke();
+
+        if (isSelW && wPts.length >= 3) {
+          for (var wvi2 = 1; wvi2 < wPts.length - 1; wvi2++) {
+            var wp2 = wPts[wvi2];
+            this.wireVertexHits.push({ uid: wr.uid, index: wvi2, sx: wp2.sx, sy: wp2.sy });
+            ctx.save();
+            ctx.fillStyle = "#FACC15";
+            ctx.strokeStyle = "#0F172A";
+            ctx.lineWidth = 1.2;
+            ctx.fillRect(wp2.sx - 4.5, wp2.sy - 4.5, 9, 9);
+            ctx.strokeRect(wp2.sx - 4.5, wp2.sy - 4.5, 9, 9);
+            ctx.restore();
+          }
+        }
 
         var mid = wPts[0];
         ctx.font = "bold 9px monospace";
@@ -1799,6 +1963,7 @@
 
     this.hitBoxes = [];
     this.busbarVertexHits = [];
+    this.wireVertexHits = [];
     this.wireHitPaths = [];
     this.terminalHits = [];
 
@@ -1890,6 +2055,26 @@
       ctx.lineWidth = 10;
       ctx.setLineDash([6, 4]);
       ctx.beginPath(); ctx.moveTo(d1.sx, d1.sy); ctx.lineTo(d2.sx, d2.sy); ctx.stroke();
+      ctx.restore();
+    }
+
+    if ((this.toolMode === "wire" || this.toolMode === "wire3p") && this.hoverTerminal && this.viewMode !== "sld") {
+      var ht = this.hoverTerminal;
+      var htTxt = (ht.compTag || "") + " : " + ht.termLabel;
+      ctx.save();
+      ctx.font = "bold 10px Consolas,monospace";
+      var htw = ctx.measureText(htTxt).width + 12;
+      var htx = Math.min(this.cssW - htw - 6, Math.max(6, ht.sx - htw / 2));
+      var hty = Math.max(6, ht.sy - 24);
+      ctx.fillStyle = "#0F172A";
+      ctx.strokeStyle = "#FACC15";
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(htx, hty, htw, 17);
+      ctx.strokeRect(htx, hty, htw, 17);
+      ctx.fillStyle = "#FACC15";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(htTxt, htx + htw / 2, hty + 8.5);
       ctx.restore();
     }
 

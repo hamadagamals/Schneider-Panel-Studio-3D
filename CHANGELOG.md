@@ -2,6 +2,20 @@
 
 All notable changes to **Schneider 3D Switchgear Panel Studio** are documented in this file.
 
+## [2.6.0] — 2026-11-30 (Smart Wire Routing, Editable 3D/2D Waypoints, Terminals & Tool Lock Fix)
+### Fixed & Added
+- **Fixed Wire Tool Mouse/Selection Lock (`js/engine3d.js`, `js/app.js`):**
+  - Fixed `_pickAt()` hit priority so clicking components or busbars in `select` mode is never hijacked by nearby wires; wiring mode now exclusively prioritizes per-pole terminals & components and auto-exits back to `select` cleanly after completing a wire.
+  - Added full reset of `drag`, `wireSource`, `hoverTerminal`, `busbarDraft`, `ductDraft`, and dimmed `traceResult` in `setToolMode()` and `cancelActiveTool()` so returning from the Wires tab or Wire tool always restores full mouse interaction immediately.
+  - Empty clicks while wiring cancel the pending `wireSource` without locking the canvas; clicking rows in the Wires table selects wires cleanly without dimming the canvas.
+- **Smart Orthogonal Wire Routing (`js/panel_state.js`):**
+  - Updated `findNearestVertDuctX()` to pick the shortest vertical duct across all ducts instead of only the outermost left/right ducts.
+  - Updated `computeDuctRoute3D()` to route adjacent vertical devices directly without unnecessary detours, collapse redundant/collinear points (`simplifyOrthogonalPts`), and support `"duct"` vs `"direct"` routing modes.
+- **Interactive 3D/2D Wire Waypoints & Terminal Reassignment (`js/panel_state.js`, `js/engine3d.js`, `js/app.js`, `index.html`):**
+  - Rendered per-pole clickable green/gold terminal dots (`LINE-P1..P4`, `LOAD-P1..P4`, `LINE`, `LOAD`) with hover badges in **both 3D and 2D**.
+  - Added draggable yellow waypoint handles on selected wires in **both 3D and 2D** via `moveWireWaypoint()` (preserved via `custom_route` when connected components move), plus `addWireWaypoint()`, `resetWireRoute()`, and `reverseWireDirection()`.
+  - Upgraded the Wire Inspector & Quick Wire Modal to change source/destination components and terminals (`from_uid`, `from_term`, `to_uid`, `to_term`, `route_mode`) directly.
+
 ## [2.5.0] — 2026-11-30 (Full Interactive DIN Rail & Cable Duct Control)
 ### Added
 - **Full CRUD, Direct Dragging & Inspector for DIN Rails & Cable Ducts (`js/panel_state.js`, `js/engine3d.js`, `index.html`, `js/app.js`):**

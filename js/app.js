@@ -234,6 +234,35 @@
     $("datasheetModal").classList.add("open");
   }
 
+  function getTerminalOptionsForComp(comp, currentVal) {
+    var spec = comp ? ROOT.State.getCompSpec(comp) : null;
+    var poles = spec ? (spec.poles || 1) : 1;
+    var opts = ["LOAD", "LINE"];
+    if (poles >= 2) {
+      for (var p = 1; p <= Math.min(4, poles); p++) {
+        opts.push("LOAD-P" + p);
+      }
+      for (var p2 = 1; p2 <= Math.min(4, poles); p2++) {
+        opts.push("LINE-P" + p2);
+      }
+    }
+    if (currentVal && opts.indexOf(currentVal) < 0) opts.push(currentVal);
+    return opts;
+  }
+
+  function fillTerminalSelect(selEl, comp, selectedVal) {
+    if (!selEl) return;
+    var opts = getTerminalOptionsForComp(comp, selectedVal);
+    selEl.innerHTML = "";
+    for (var i = 0; i < opts.length; i++) {
+      var o = document.createElement("option");
+      o.value = opts[i];
+      o.textContent = opts[i];
+      selEl.appendChild(o);
+    }
+    if (selectedVal && opts.indexOf(selectedVal) >= 0) selEl.value = selectedVal;
+  }
+
   function renderInspector(state) {
     var body = $("inspectorBody");
     var sel = state.selection;
@@ -337,26 +366,70 @@
       if (!w) return;
       var c1 = ROOT.State.findCompByUid(w.from_uid);
       var c2 = ROOT.State.findCompByUid(w.to_uid);
+      var compOptsHtml = "";
+      for (var ci = 0; ci < state.components.length; ci++) {
+        var cmpI = state.components[ci];
+        compOptsHtml += '<option value="' + escapeHtml(cmpI.uid) + '">' + escapeHtml(cmpI.tag + " (" + cmpI.part_number + ")") + '</option>';
+      }
+      var bendsCnt = Math.max(0, (w.route_pts ? w.route_pts.length : 2) - 2);
       body.innerHTML =
         '<div class="form-box"><h4>🔌 السلك والترميز: [' + escapeHtml(w.code) + ']</h4>' +
-        '<div style="font-size:11px; color:var(--accent-blue); margin-bottom:7px;">' + escapeHtml((c1 ? c1.tag : "?") + ":" + w.from_term + " → " + (c2 ? c2.tag : "?") + ":" + w.to_term) + ' | الطول: <b>' + w.length_mm + ' mm</b></div>' +
+        '<div style="font-size:11px; color:var(--accent-blue); margin-bottom:7px;">' + escapeHtml((c1 ? c1.tag : "?") + ":" + w.from_term + " → " + (c2 ? c2.tag : "?") + ":" + w.to_term) + ' | الطول: <b>' + w.length_mm + ' mm</b> | نقاط الانحناء: <b>' + bendsCnt + '</b></div>' +
         '<div class="field-row"><span>الترميز Ferrule:</span><input type="text" id="insWCode" value="' + escapeHtml(w.code) + '"/></div>' +
         '<div class="field-row"><span>الفازة:</span><select id="insWPhase">' +
         '<option value="L1">L1</option><option value="L2">L2</option><option value="L3">L3</option><option value="N">N</option><option value="PE">PE</option><option value="CTRL">CTRL</option>' +
         '</select></div>' +
         '<div class="field-row"><span>المقطع (mm²):</span><input type="number" step="0.5" id="insWSize" value="' + w.size_mm2 + '"/></div>' +
+        '<div class="field-row"><span>من جهاز:</span><select id="insWFrom">' + compOptsHtml + '</select></div>' +
+        '<div class="field-row"><span>نقطة البداية:</span><select id="insWFromTerm"></select></div>' +
+        '<div class="field-row"><span>إلى جهاز:</span><select id="insWTo">' + compOptsHtml + '</select></div>' +
+        '<div class="field-row"><span>نقطة النهاية:</span><select id="insWToTerm"></select></div>' +
+        '<div class="field-row"><span>نمط المسار:</span><select id="insWRouteMode"><option value="duct">داخل المجاري القياسية (Duct)</option><option value="direct">مسار مباشر مختصر (Direct)</option></select></div>' +
         '<div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:8px;">' +
-        '<button class="btn btn-sm btn-schneider" id="btnWApply">✓ تحديث الترميز</button>' +
+        '<button class="btn btn-sm btn-schneider" id="btnWApply">✓ حفظ التوصيل</button>' +
+        '<button class="btn btn-sm" id="btnWAddBend">➕ نقطة انحناء</button>' +
+        '<button class="btn btn-sm" id="btnWResetRoute">🔄 إعادة ضبط المسار</button>' +
+        '<button class="btn btn-sm" id="btnWReverse">⇄ عكس الاتجاه</button>' +
         '<button class="btn btn-sm" id="btnWTrace">🔍 تتبع المسار</button>' +
         '<button class="btn btn-sm btn-danger" id="btnWDel">🗑 حذف</button>' +
-        '</div></div>';
+        '</div>' +
+        '<div style="font-size:10.5px; color:var(--muted); margin-top:6px;">اسحب المربعات الصفراء على السلك بالماوس (3D و2D) لتعديل مساره بحرية، أو غيّر نقاط التوصيل من الأعلى.</div></div>';
       $("insWPhase").value = w.phase;
+      $("insWFrom").value = w.from_uid;
+      $("insWTo").value = w.to_uid;
+      $("insWRouteMode").value = w.route_mode === "direct" ? "direct" : "duct";
+      fillTerminalSelect($("insWFromTerm"), c1, w.from_term);
+      fillTerminalSelect($("insWToTerm"), c2, w.to_term);
+      $("insWFrom").onchange = function () {
+        fillTerminalSelect($("insWFromTerm"), ROOT.State.findCompByUid(this.value), "LOAD");
+      };
+      $("insWTo").onchange = function () {
+        fillTerminalSelect($("insWToTerm"), ROOT.State.findCompByUid(this.value), "LINE");
+      };
       $("btnWApply").onclick = function () {
         ROOT.State.updateWireProperties(w.uid, {
           code: $("insWCode").value,
           phase: $("insWPhase").value,
-          size_mm2: parseFloat($("insWSize").value)
+          size_mm2: parseFloat($("insWSize").value),
+          from_uid: $("insWFrom").value,
+          from_term: $("insWFromTerm").value,
+          to_uid: $("insWTo").value,
+          to_term: $("insWToTerm").value,
+          route_mode: $("insWRouteMode").value
         });
+        setStatus("تم تحديث نقاط توصيل ومسار السلك [" + w.code + "]");
+      };
+      $("btnWAddBend").onclick = function () {
+        ROOT.State.addWireWaypoint(w.uid);
+        setStatus("تمت إضافة نقطة انحناء جديدة — اسحب المربع الأصفر لتعديل المسار");
+      };
+      $("btnWResetRoute").onclick = function () {
+        ROOT.State.resetWireRoute(w.uid, $("insWRouteMode").value);
+        setStatus("تمت إعادة حساب المسار التلقائي للسلك [" + w.code + "]");
+      };
+      $("btnWReverse").onclick = function () {
+        ROOT.State.reverseWireDirection(w.uid);
+        setStatus("تم عكس اتجاه توصيل السلك [" + w.code + "]");
       };
       $("btnWTrace").onclick = function () { ROOT.State.traceSelection("wire", w.uid); };
       $("btnWDel").onclick = function () { ROOT.State.deleteSelected(); };
@@ -464,8 +537,9 @@
     for (var r = 0; r < rows.length; r++) {
       rows[r].addEventListener("click", function () {
         var uid = this.getAttribute("data-wuid");
+        ROOT.State.traceSelection(null, null);
         ROOT.State.setSelection({ type: "wire", uid: uid });
-        ROOT.State.traceSelection("wire", uid);
+        setStatus("تم تحديد السلك — يمكنك سحب نقاط مساره بالماوس أو تعديل أطرافه من تبويب الخصائص");
       });
     }
   }
@@ -629,6 +703,14 @@
       var o2 = document.createElement("option"); o2.value = c.uid; o2.textContent = lbl; toSel.appendChild(o2);
     }
     if (state.components.length >= 2) toSel.selectedIndex = 1;
+    fillTerminalSelect($("qwFromTerm"), ROOT.State.findCompByUid(fromSel.value), "LOAD");
+    fillTerminalSelect($("qwToTerm"), ROOT.State.findCompByUid(toSel.value), "LINE");
+    fromSel.onchange = function () {
+      fillTerminalSelect($("qwFromTerm"), ROOT.State.findCompByUid(this.value), "LOAD");
+    };
+    toSel.onchange = function () {
+      fillTerminalSelect($("qwToTerm"), ROOT.State.findCompByUid(this.value), "LINE");
+    };
   }
 
   function applyLanguage(lang) {
@@ -685,7 +767,7 @@
         syncActiveToolButton(t);
         engine.setToolMode(t);
         if (t === "pan") setStatus("اسحب للتحريك في أي اتجاه (أو اضغط مسافة Space + سحب بالماوس)");
-        else if (t === "wire" || t === "wire3p") setStatus("اضغط على طرف الخروج من الجهاز الأول ثم طرف الدخول في الجهاز الثاني (Esc للإلغاء)");
+        else if (t === "wire" || t === "wire3p") setStatus("اضغط على نقطة التوصيل الخضراء (أو الجهاز) الأول ثم الثاني — ويعود تلقائياً للتحديد (كليك يمين أو Esc للإلغاء)");
         else if (t === "busbar") setStatus("اضغط نقطتين (البداية والنهاية) لرسم بارة — ثم يعود تلقائياً للتحديد (كليك يمين أو Esc للإلغاء)");
         else if (t === "rail") setStatus("اضغط على اللوحة في المكان المطلوب لإضافة DIN Rail (كليك يمين أو Esc للإلغاء)");
         else if (t === "duct") setStatus("اضغط نقطتين (البداية والنهاية) لرسم مجرى أسلاك أفقي أو رأسي (كليك يمين أو Esc للإلغاء)");
@@ -947,7 +1029,9 @@
         if (mode === "3p") {
           ROOT.State.routeThreePhaseBundle(fUid, tUid, sz);
         } else {
-          ROOT.State.routeWire(fUid, "LOAD", tUid, "LINE", $("qwPhase").value, sz, $("qwCode").value);
+          var fTerm = $("qwFromTerm") ? ($("qwFromTerm").value || "LOAD") : "LOAD";
+          var tTerm = $("qwToTerm") ? ($("qwToTerm").value || "LINE") : "LINE";
+          ROOT.State.routeWire(fUid, fTerm, tUid, tTerm, $("qwPhase").value, sz, $("qwCode").value);
         }
         $("quickWireModal").classList.remove("open");
       }

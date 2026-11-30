@@ -1035,44 +1035,98 @@
   }
 
   function findNearestVertDuctX(x1, x2) {
-    var avgX = (x1 + x2) / 2;
-    var leftD = null, rightD = null;
+    var bestX = (x1 + x2) / 2;
+    var bestDist = Infinity;
     for (var i = 0; i < state.ducts.length; i++) {
       if (state.ducts[i].orientation !== "V") continue;
-      if (!leftD || state.ducts[i].x_mm < leftD.x_mm) leftD = state.ducts[i];
-      if (!rightD || state.ducts[i].x_mm > rightD.x_mm) rightD = state.ducts[i];
+      var vx = state.ducts[i].x_mm + state.ducts[i].width_mm / 2;
+      var cost = Math.abs(x1 - vx) + Math.abs(x2 - vx);
+      if (cost < bestDist) {
+        bestDist = cost;
+        bestX = vx;
+      }
     }
-    if (!leftD) return avgX;
-    var lx = leftD.x_mm + leftD.width_mm / 2;
-    var rx = rightD ? (rightD.x_mm + rightD.width_mm / 2) : lx;
-    return Math.abs(avgX - lx) <= Math.abs(avgX - rx) ? lx : rx;
+    return bestX;
   }
 
-  function computeDuctRoute3D(p1, p2, channelJitter) {
-    var jitter = (channelJitter || 0) * 3;
-    var ductZ = 52;
-    var dY1 = findNearestHorizDuctY(p1.y, p1.isTop) + jitter;
-    var dY2 = findNearestHorizDuctY(p2.y, p2.isTop) + jitter;
-    var pts = [];
-    pts.push({ x: p1.x, y: p1.y, z: p1.z });
-    pts.push({ x: p1.x, y: dY1, z: ductZ });
-
-    if (Math.abs(dY1 - dY2) < 18) {
-      // Same horizontal duct channel
-      pts.push({ x: p2.x, y: dY1, z: ductZ });
-    } else {
-      var vX = findNearestVertDuctX(p1.x, p2.x) + jitter;
-      pts.push({ x: vX, y: dY1, z: ductZ });
-      pts.push({ x: vX, y: dY2, z: ductZ });
-      pts.push({ x: p2.x, y: dY2, z: ductZ });
-    }
-    pts.push({ x: p2.x, y: p2.y, z: p2.z });
-
+  function computeWireLengthMm(pts) {
     var totalLen = 0;
     for (var i = 0; i < pts.length - 1; i++) {
-      totalLen += Math.abs(pts[i + 1].x - pts[i].x) + Math.abs(pts[i + 1].y - pts[i].y) + Math.abs(pts[i + 1].z - pts[i].z);
+      totalLen += Math.abs(pts[i + 1].x - pts[i].x) + Math.abs(pts[i + 1].y - pts[i].y) + Math.abs((pts[i + 1].z || 0) - (pts[i].z || 0));
     }
-    return { pts: pts, length_mm: Math.round(totalLen + 60) };
+    return Math.round(totalLen + 60);
+  }
+
+  function simplifyOrthogonalPts(rawPts) {
+    if (!rawPts || rawPts.length <= 2) return rawPts || [];
+    var dedup = [rawPts[0]];
+    for (var i = 1; i < rawPts.length - 1; i++) {
+      var prev = dedup[dedup.length - 1];
+      var cur = rawPts[i];
+      if (Math.hypot(cur.x - prev.x, cur.y - prev.y) >= 1.5) {
+        dedup.push(cur);
+      }
+    }
+    var last = rawPts[rawPts.length - 1];
+    if (dedup.length > 1 && Math.hypot(last.x - dedup[dedup.length - 1].x, last.y - dedup[dedup.length - 1].y) < 1.5) {
+      dedup.pop();
+    }
+    dedup.push(last);
+
+    var clean = [dedup[0]];
+    for (var j = 1; j < dedup.length - 1; j++) {
+      var a = clean[clean.length - 1];
+      var b = dedup[j];
+      var c = dedup[j + 1];
+      var colX = Math.abs(a.x - b.x) < 1.0 && Math.abs(b.x - c.x) < 1.0 && Math.abs((a.z || 0) - (b.z || 0)) < 1.0 && Math.abs((b.z || 0) - (c.z || 0)) < 1.0;
+      var colY = Math.abs(a.y - b.y) < 1.0 && Math.abs(b.y - c.y) < 1.0 && Math.abs((a.z || 0) - (b.z || 0)) < 1.0 && Math.abs((b.z || 0) - (c.z || 0)) < 1.0;
+      if (!colX && !colY) clean.push(b);
+    }
+    clean.push(dedup[dedup.length - 1]);
+    return clean;
+  }
+
+  function computeDuctRoute3D(p1, p2, channelJitter, routeMode) {
+    var jitter = (channelJitter || 0) * 3;
+    var ductZ = 52;
+    var zDirect = Math.max(p1.z || 24, p2.z || 24, 36);
+    var isShortLocal = Math.abs(p1.x - p2.x) <= 45 && Math.abs(p1.y - p2.y) <= 280;
+    var pts = [];
+
+    if (routeMode === "direct" || isShortLocal || state.ducts.length === 0) {
+      var midY = Math.round((p1.y + p2.y) / 2) + jitter;
+      pts = [
+        { x: p1.x, y: p1.y, z: p1.z },
+        { x: p1.x, y: midY, z: zDirect },
+        { x: p2.x, y: midY, z: zDirect },
+        { x: p2.x, y: p2.y, z: p2.z }
+      ];
+    } else {
+      var dY1 = findNearestHorizDuctY(p1.y, p1.isTop) + jitter;
+      var dY2 = findNearestHorizDuctY(p2.y, p2.isTop) + jitter;
+      pts.push({ x: p1.x, y: p1.y, z: p1.z });
+      pts.push({ x: p1.x, y: dY1, z: ductZ });
+
+      if (Math.abs(dY1 - dY2) < 18) {
+        pts.push({ x: p2.x, y: dY1, z: ductZ });
+      } else {
+        var vX = findNearestVertDuctX(p1.x, p2.x) + jitter;
+        pts.push({ x: vX, y: dY1, z: ductZ });
+        pts.push({ x: vX, y: dY2, z: ductZ });
+        pts.push({ x: p2.x, y: dY2, z: ductZ });
+      }
+      pts.push({ x: p2.x, y: p2.y, z: p2.z });
+    }
+
+    pts = simplifyOrthogonalPts(pts);
+    if (pts.length < 3) {
+      pts = [
+        { x: p1.x, y: p1.y, z: p1.z },
+        { x: Math.round((p1.x + p2.x) / 2), y: Math.round((p1.y + p2.y) / 2), z: zDirect },
+        { x: p2.x, y: p2.y, z: p2.z }
+      ];
+    }
+    return { pts: pts, length_mm: computeWireLengthMm(pts) };
   }
 
   function generateNextWireCode(phase, fromTag, toTag, schemeOverride) {
@@ -1109,13 +1163,14 @@
     }
   }
 
-  function addWireInternal(fromUid, fromTerm, toUid, toTerm, phase, sizeMm2, customCode, jitterIdx) {
+  function addWireInternal(fromUid, fromTerm, toUid, toTerm, phase, sizeMm2, customCode, jitterIdx, routeMode) {
     var c1 = findCompByUid(fromUid);
     var c2 = findCompByUid(toUid);
     if (!c1 || !c2 || fromUid === toUid) return null;
     var p1 = getTerminalCoords3D(c1, fromTerm || "LOAD");
     var p2 = getTerminalCoords3D(c2, toTerm || "LINE");
-    var routed = computeDuctRoute3D(p1, p2, jitterIdx || 0);
+    var mode = routeMode === "direct" ? "direct" : "duct";
+    var routed = computeDuctRoute3D(p1, p2, jitterIdx || 0, mode);
     var ph = (phase || "L1").toUpperCase();
     var code = (customCode && String(customCode).trim()) ? String(customCode).trim() : generateNextWireCode(ph, c1.tag, c2.tag);
     var w = {
@@ -1128,6 +1183,8 @@
       phase: ph,
       color_hex: PHASE_COLORS[ph] || "#F97316",
       size_mm2: parseFloat(sizeMm2) || 4,
+      route_mode: mode,
+      custom_route: false,
       route_pts: routed.pts,
       length_mm: routed.length_mm
     };
@@ -1135,9 +1192,9 @@
     return w;
   }
 
-  function routeWire(fromUid, fromTerm, toUid, toTerm, phase, sizeMm2, customCode) {
+  function routeWire(fromUid, fromTerm, toUid, toTerm, phase, sizeMm2, customCode, routeMode) {
     pushUndoSnapshot();
-    var w = addWireInternal(fromUid, fromTerm, toUid, toTerm, phase, sizeMm2, customCode, (state.wires.length % 5) - 2);
+    var w = addWireInternal(fromUid, fromTerm, toUid, toTerm, phase, sizeMm2, customCode, (state.wires.length % 5) - 2, routeMode);
     if (w) {
       state.selection = { type: "wire", uid: w.uid };
       emitChange("add_wire");
@@ -1157,7 +1214,7 @@
     ];
     var added = [];
     for (var i = 0; i < phases.length; i++) {
-      var w = addWireInternal(fromUid, phases[i].f, toUid, phases[i].t, phases[i].ph, sizeMm2 || 6, null, phases[i].j);
+      var w = addWireInternal(fromUid, phases[i].f, toUid, phases[i].t, phases[i].ph, sizeMm2 || 6, null, phases[i].j, "duct");
       if (w) added.push(w);
     }
     if (added.length > 0) {
@@ -1174,9 +1231,17 @@
         var c1 = findCompByUid(w.from_uid);
         var c2 = findCompByUid(w.to_uid);
         if (!c1 || !c2) continue;
-        var r = computeDuctRoute3D(getTerminalCoords3D(c1, w.from_term), getTerminalCoords3D(c2, w.to_term), (i % 5) - 2);
-        w.route_pts = r.pts;
-        w.length_mm = r.length_mm;
+        var p1 = getTerminalCoords3D(c1, w.from_term);
+        var p2 = getTerminalCoords3D(c2, w.to_term);
+        if (w.custom_route && w.route_pts && w.route_pts.length >= 2) {
+          w.route_pts[0] = p1;
+          w.route_pts[w.route_pts.length - 1] = p2;
+          w.length_mm = computeWireLengthMm(w.route_pts);
+        } else {
+          var r = computeDuctRoute3D(p1, p2, (i % 5) - 2, w.route_mode || "duct");
+          w.route_pts = r.pts;
+          w.length_mm = r.length_mm;
+        }
       }
     }
   }
@@ -1198,7 +1263,7 @@
 
   function updateWireProperties(uid, patch) {
     var w = findWireByUid(uid);
-    if (!w) return false;
+    if (!w || !patch || typeof patch !== "object") return false;
     pushUndoSnapshot();
     if (typeof patch.code === "string" && patch.code.trim()) w.code = patch.code.trim();
     if (typeof patch.size_mm2 !== "undefined") w.size_mm2 = Math.max(0.5, parseFloat(patch.size_mm2) || 2.5);
@@ -1206,7 +1271,111 @@
       w.phase = patch.phase.toUpperCase();
       w.color_hex = PHASE_COLORS[w.phase] || "#F97316";
     }
+
+    var endpointOrModeChanged = false;
+    var nextFromUid = typeof patch.from_uid === "string" ? patch.from_uid : w.from_uid;
+    var nextToUid = typeof patch.to_uid === "string" ? patch.to_uid : w.to_uid;
+    var c1 = findCompByUid(nextFromUid);
+    var c2 = findCompByUid(nextToUid);
+    if (c1 && c2 && nextFromUid !== nextToUid) {
+      if (nextFromUid !== w.from_uid || nextToUid !== w.to_uid) endpointOrModeChanged = true;
+      w.from_uid = nextFromUid;
+      w.to_uid = nextToUid;
+    }
+    if (typeof patch.from_term === "string" && patch.from_term.trim() && patch.from_term !== w.from_term) {
+      w.from_term = patch.from_term.trim();
+      endpointOrModeChanged = true;
+    }
+    if (typeof patch.to_term === "string" && patch.to_term.trim() && patch.to_term !== w.to_term) {
+      w.to_term = patch.to_term.trim();
+      endpointOrModeChanged = true;
+    }
+    if ((patch.route_mode === "duct" || patch.route_mode === "direct") && patch.route_mode !== w.route_mode) {
+      w.route_mode = patch.route_mode;
+      endpointOrModeChanged = true;
+    }
+
+    if (endpointOrModeChanged) {
+      var sc1 = findCompByUid(w.from_uid);
+      var sc2 = findCompByUid(w.to_uid);
+      if (sc1 && sc2) {
+        w.custom_route = false;
+        var routed = computeDuctRoute3D(getTerminalCoords3D(sc1, w.from_term), getTerminalCoords3D(sc2, w.to_term), 0, w.route_mode || "duct");
+        w.route_pts = routed.pts;
+        w.length_mm = routed.length_mm;
+      }
+    }
     emitChange("update_wire");
+    return true;
+  }
+
+  function moveWireWaypoint(uid, idx, newX, newY, commitUndo) {
+    var w = findWireByUid(uid);
+    if (!w || !w.route_pts || idx <= 0 || idx >= w.route_pts.length - 1) return false;
+    if (commitUndo) pushUndoSnapshot();
+    var pw = state.plate.width_mm;
+    var ph = state.plate.height_mm;
+    var sx = Math.max(6, Math.min(pw - 6, Math.round((newX || 0) / 5) * 5));
+    var sy = Math.max(6, Math.min(ph - 6, Math.round((newY || 0) / 5) * 5));
+    w.route_pts[idx] = { x: sx, y: sy, z: (w.route_pts[idx] && w.route_pts[idx].z) || 52 };
+    w.custom_route = true;
+    w.length_mm = computeWireLengthMm(w.route_pts);
+    emitChange("move_wire_waypoint");
+    return true;
+  }
+
+  function addWireWaypoint(uid, segIdxOpt) {
+    var w = findWireByUid(uid);
+    if (!w || !w.route_pts || w.route_pts.length < 2) return false;
+    pushUndoSnapshot();
+    var segCount = w.route_pts.length - 1;
+    var k = (typeof segIdxOpt === "number" && segIdxOpt >= 0 && segIdxOpt < segCount)
+      ? Math.floor(segIdxOpt)
+      : Math.floor(segCount / 2);
+    var a = w.route_pts[k];
+    var b = w.route_pts[k + 1];
+    var mid = {
+      x: Math.round((a.x + b.x) / 2),
+      y: Math.round((a.y + b.y) / 2),
+      z: Math.round(((a.z || 52) + (b.z || 52)) / 2)
+    };
+    w.route_pts.splice(k + 1, 0, mid);
+    w.custom_route = true;
+    w.length_mm = computeWireLengthMm(w.route_pts);
+    emitChange("add_wire_waypoint");
+    return true;
+  }
+
+  function resetWireRoute(uid, routeModeOpt) {
+    var w = findWireByUid(uid);
+    if (!w) return false;
+    var c1 = findCompByUid(w.from_uid);
+    var c2 = findCompByUid(w.to_uid);
+    if (!c1 || !c2) return false;
+    pushUndoSnapshot();
+    if (routeModeOpt === "duct" || routeModeOpt === "direct") {
+      w.route_mode = routeModeOpt;
+    }
+    w.custom_route = false;
+    var r = computeDuctRoute3D(getTerminalCoords3D(c1, w.from_term), getTerminalCoords3D(c2, w.to_term), 0, w.route_mode || "duct");
+    w.route_pts = r.pts;
+    w.length_mm = r.length_mm;
+    emitChange("reset_wire_route");
+    return true;
+  }
+
+  function reverseWireDirection(uid) {
+    var w = findWireByUid(uid);
+    if (!w) return false;
+    pushUndoSnapshot();
+    var tmpUid = w.from_uid;
+    var tmpTerm = w.from_term;
+    w.from_uid = w.to_uid;
+    w.from_term = w.to_term;
+    w.to_uid = tmpUid;
+    w.to_term = tmpTerm;
+    if (Array.isArray(w.route_pts)) w.route_pts = w.route_pts.slice().reverse();
+    emitChange("reverse_wire");
     return true;
   }
 
@@ -1948,6 +2117,10 @@
     routeThreePhaseBundle: routeThreePhaseBundle,
     recodeAllWires: recodeAllWires,
     updateWireProperties: updateWireProperties,
+    moveWireWaypoint: moveWireWaypoint,
+    addWireWaypoint: addWireWaypoint,
+    resetWireRoute: resetWireRoute,
+    reverseWireDirection: reverseWireDirection,
     getTerminalCoords3D: getTerminalCoords3D,
     traceSelection: traceSelection,
     autoOrganizePanel: autoOrganizePanel,
