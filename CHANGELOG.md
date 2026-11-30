@@ -2,6 +2,16 @@
 
 All notable changes to **Schneider 3D Switchgear Panel Studio** are documented in this file.
 
+## [2.5.0] — 2026-11-30 (Full Interactive DIN Rail & Cable Duct Control)
+### Added
+- **Full CRUD, Direct Dragging & Inspector for DIN Rails & Cable Ducts (`js/panel_state.js`, `js/engine3d.js`, `index.html`, `js/app.js`):**
+  - Added `addDinRail()`, `moveDinRail()` (automatically shifts mounted components & reroutes wires), `updateDinRailProperties()`, `addCableDuct()`, `moveCableDuct()`, `rotateCableDuct90()`, `updateCableDuctProperties()`, and delete + `Ctrl+Z` undo support in `deleteSelected()`.
+  - Added **3D & 2D interactive selection, highlight & dragging** for both DIN Rails and Cable Ducts (pushed to hitboxes before components so front breakers always take click priority).
+  - Added viewport tools **`📏 + DIN Rail`** (`tool="rail"`, 1-click Y placement + auto-exit to Select) and **`🗂 + مجرى أسلاك`** (`tool="duct"`, 2-click 5 mm Ortho draw + auto-exit to Select), plus Right-Click / `Esc` cancellation.
+  - Added Quick-Add panel box in **الخصائص (`#tab-inspector`)**: `btnQuickAddRail`, `newRailY`, `newDuctSize` (`25x40`..`80x80`), `btnQuickAddDuctH`, `btnQuickAddDuctV`, plus rich Rail & Duct Property Inspectors (`±20 mm` directional buttons, `🔄 تدوير 90°` for ducts, and keyboard Arrow nudging).
+- **AI Copilot Commands (`js/ai_copilot.js`):**
+  - Added offline Arabic/English commands to add/move/rotate/delete DIN Rails and Cable Ducts (e.g., `«أضف DIN Rail على ارتفاع 520»`, `«أضف مجرى أسلاك أفقي 60x60»`) and `add_rail` / `add_duct` cloud vision JSON actions.
+
 ## [2.4.0] — 2026-11-30 (Offline Switchgear Engineering Consultant & Smart AI Auto-Detect)
 ### Added
 - **Offline Switchgear Engineering Consultant (`js/ai_copilot.js`):**

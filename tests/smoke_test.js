@@ -170,4 +170,52 @@ const qThermal = PS.AICopilot.executeLocalCommand("كم درجة الحرارة 
 assert.strictEqual(qThermal.appliedCount, 0, "Thermal Q&A must not mutate panel");
 assert.ok(qThermal.text.includes("°C"), "Thermal Q&A reports temperatures in °C");
 
+// DIN Rail & Cable Duct CRUD, move, rotate, delete, undo & AI commands
+PS.State.loadPreset("easypact_cvs_630a");
+const stRd = PS.State.get();
+const origRailCount = stRd.rails.length;
+const newRail = PS.State.addDinRail(520);
+assert.strictEqual(stRd.rails.length, origRailCount + 1, "addDinRail adds a rail");
+assert.strictEqual(newRail.y_mm, 520, "addDinRail sets Y=520");
+
+// Verify moveDinRail moves mounted components with it
+const existingRail = stRd.rails[0];
+const mountedOnExisting = stRd.components.find((c) => c.rail_id === existingRail.id);
+if (mountedOnExisting) {
+  const cyBefore = mountedOnExisting.y_mm;
+  const ryBefore = existingRail.y_mm;
+  assert.strictEqual(PS.State.moveDinRail(existingRail.id, 0, -25, true, true), true, "moveDinRail works");
+  assert.strictEqual(existingRail.y_mm, ryBefore - 25, "moveDinRail updates rail Y");
+  assert.strictEqual(mountedOnExisting.y_mm, cyBefore - 25, "moveDinRail moves mounted component Y");
+}
+
+assert.strictEqual(PS.State.updateDinRailProperties(newRail.id, { y_mm: 560, x_start_mm: 80, x_end_mm: 760 }), true, "updateDinRailProperties works");
+assert.strictEqual(newRail.y_mm, 560, "updateDinRailProperties Y updated");
+PS.State.setSelection({ type: "rail", uid: newRail.id });
+assert.strictEqual(PS.State.deleteSelected(), true, "deleteSelected deletes rail");
+assert.strictEqual(PS.State.get().rails.length, origRailCount, "rail deleted from state");
+assert.strictEqual(PS.State.undo(), true, "undo restores deleted rail");
+assert.strictEqual(PS.State.get().rails.length, origRailCount + 1, "rail count restored by undo");
+
+const origDuctCount = PS.State.get().ducts.length;
+const newDuct = PS.State.addCableDuct("H", 80, 620, 500, 40, 60);
+assert.strictEqual(PS.State.get().ducts.length, origDuctCount + 1, "addCableDuct adds a duct");
+assert.strictEqual(PS.State.moveCableDuct(newDuct.id, 20, -20, true), true, "moveCableDuct works");
+assert.strictEqual(newDuct.x_mm, 100, "moveCableDuct updates X");
+assert.strictEqual(PS.State.rotateCableDuct90(newDuct.id), true, "rotateCableDuct90 works");
+assert.strictEqual(newDuct.orientation, "V", "rotateCableDuct90 flips orientation to V");
+assert.strictEqual(PS.State.updateCableDuctProperties(newDuct.id, { depth_mm: 80 }), true, "updateCableDuctProperties works");
+assert.strictEqual(newDuct.depth_mm, 80, "updateCableDuctProperties updates depth");
+PS.State.setSelection({ type: "duct", uid: newDuct.id });
+assert.strictEqual(PS.State.deleteSelected(), true, "deleteSelected deletes duct");
+assert.strictEqual(PS.State.get().ducts.length, origDuctCount, "duct deleted from state");
+
+const aiRailCmd = PS.AICopilot.executeLocalCommand("أضف DIN Rail على ارتفاع 520");
+assert.strictEqual(aiRailCmd.appliedCount, 1, "AI add DIN Rail applied");
+assert.ok(aiRailCmd.text.includes("520"), "AI add DIN Rail reports Y=520");
+
+const aiDuctCmd = PS.AICopilot.executeLocalCommand("أضف مجرى أسلاك أفقي 60x60");
+assert.strictEqual(aiDuctCmd.appliedCount, 1, "AI add duct applied");
+assert.ok(aiDuctCmd.text.includes("60×60"), "AI add duct reports 60x60");
+
 console.log("SMOKE_SUITE=PASSED");

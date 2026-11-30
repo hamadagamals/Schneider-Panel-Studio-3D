@@ -557,6 +557,13 @@
       state.busbars = state.busbars.filter(function (b) { return b.uid !== sel.uid; });
     } else if (sel.type === "wire") {
       state.wires = state.wires.filter(function (w) { return w.uid !== sel.uid; });
+    } else if (sel.type === "rail") {
+      state.rails = state.rails.filter(function (r) { return r.id !== sel.uid; });
+      for (var i = 0; i < state.components.length; i++) {
+        if (state.components[i].rail_id === sel.uid) state.components[i].rail_id = null;
+      }
+    } else if (sel.type === "duct") {
+      state.ducts = state.ducts.filter(function (d) { return d.id !== sel.uid; });
     }
     state.selection = null;
     state.traceResult = null;
@@ -734,6 +741,240 @@
       bb.points = pts;
     }
     emitChange("update_busbar");
+    return true;
+  }
+
+  function findRailById(id) {
+    if (!id) return null;
+    for (var i = 0; i < state.rails.length; i++) {
+      if (state.rails[i].id === id) return state.rails[i];
+    }
+    return null;
+  }
+
+  function findDuctById(id) {
+    if (!id) return null;
+    for (var i = 0; i < state.ducts.length; i++) {
+      if (state.ducts[i].id === id) return state.ducts[i];
+    }
+    return null;
+  }
+
+  function addDinRail(yOpt, xStartOpt, xEndOpt, labelOpt) {
+    pushUndoSnapshot();
+    var pw = state.plate.width_mm;
+    var ph = state.plate.height_mm;
+    var n = 1;
+    while (findRailById("RAIL-" + n)) n++;
+    var id = "RAIL-" + n;
+    var x1 = (typeof xStartOpt === "number" && !isNaN(xStartOpt)) ? xStartOpt : 66;
+    var x2 = (typeof xEndOpt === "number" && !isNaN(xEndOpt)) ? xEndOpt : Math.max(166, pw - 66);
+    x1 = Math.max(10, Math.min(pw - 70, Math.round(x1)));
+    x2 = Math.max(x1 + 60, Math.min(pw - 10, Math.round(x2)));
+
+    var y = Math.round(ph * 0.5);
+    if (typeof yOpt === "number" && !isNaN(yOpt)) {
+      y = Math.max(25, Math.min(ph - 25, Math.round(yOpt)));
+    } else {
+      var offsets = [0, -110, 110, -220, 220, -330, 330, -440, 440];
+      for (var o = 0; o < offsets.length; o++) {
+        var cand = Math.max(35, Math.min(ph - 35, Math.round(ph * 0.5) + offsets[o]));
+        var ok = true;
+        for (var r = 0; r < state.rails.length; r++) {
+          if (Math.abs(state.rails[r].y_mm - cand) < 75) { ok = false; break; }
+        }
+        if (ok) { y = cand; break; }
+      }
+    }
+
+    var rail = {
+      id: id,
+      label: (typeof labelOpt === "string" && labelOpt.trim()) ? labelOpt.trim() : ("DIN Rail " + n),
+      y_mm: y,
+      x_start_mm: x1,
+      x_end_mm: x2
+    };
+    state.rails.push(rail);
+    state.selection = { type: "rail", uid: id };
+    emitChange("add_rail");
+    return rail;
+  }
+
+  function moveDinRail(id, dx, dy, commitUndo, moveMountedComps) {
+    var rail = findRailById(id);
+    if (!rail) return false;
+    if (commitUndo) pushUndoSnapshot();
+    var pw = state.plate.width_mm;
+    var ph = state.plate.height_mm;
+    var rdx = Math.round(dx || 0);
+    var rdy = Math.round(dy || 0);
+    if (rail.x_start_mm + rdx < 10) rdx = Math.round(10 - rail.x_start_mm);
+    if (rail.x_end_mm + rdx > pw - 10) rdx = Math.round(pw - 10 - rail.x_end_mm);
+    if (rail.y_mm + rdy < 25) rdy = Math.round(25 - rail.y_mm);
+    if (rail.y_mm + rdy > ph - 25) rdy = Math.round(ph - 25 - rail.y_mm);
+    if (rdx === 0 && rdy === 0 && !commitUndo) return false;
+
+    rail.x_start_mm = Math.round(rail.x_start_mm + rdx);
+    rail.x_end_mm = Math.round(rail.x_end_mm + rdx);
+    rail.y_mm = Math.round(rail.y_mm + rdy);
+
+    if (moveMountedComps !== false) {
+      for (var i = 0; i < state.components.length; i++) {
+        var c = state.components[i];
+        if (c.rail_id !== id) continue;
+        var sp = getCompSpec(c);
+        var cw = sp ? sp.width_mm : 54;
+        var ch = sp ? sp.height_mm : 85;
+        c.x_mm = Math.max(8, Math.min(pw - cw - 8, Math.round(c.x_mm + rdx)));
+        c.y_mm = Math.max(8, Math.min(ph - ch - 8, rail.y_mm - ch / 2));
+        recomputeWireRoutesForComponent(c.uid);
+      }
+    }
+    emitChange("move_rail");
+    return true;
+  }
+
+  function updateDinRailProperties(id, patch) {
+    var rail = findRailById(id);
+    if (!rail || !patch || typeof patch !== "object") return false;
+    pushUndoSnapshot();
+    var pw = state.plate.width_mm;
+    var ph = state.plate.height_mm;
+    var oldY = rail.y_mm;
+    if (typeof patch.label === "string" && patch.label.trim()) rail.label = patch.label.trim();
+    if (typeof patch.y_mm !== "undefined" && !isNaN(parseFloat(patch.y_mm))) {
+      rail.y_mm = Math.max(25, Math.min(ph - 25, Math.round(parseFloat(patch.y_mm))));
+    }
+    if (typeof patch.x_start_mm !== "undefined" && !isNaN(parseFloat(patch.x_start_mm))) {
+      rail.x_start_mm = Math.max(10, Math.min(pw - 70, Math.round(parseFloat(patch.x_start_mm))));
+    }
+    if (typeof patch.x_end_mm !== "undefined" && !isNaN(parseFloat(patch.x_end_mm))) {
+      rail.x_end_mm = Math.max(rail.x_start_mm + 60, Math.min(pw - 10, Math.round(parseFloat(patch.x_end_mm))));
+    } else if (rail.x_end_mm < rail.x_start_mm + 60) {
+      rail.x_end_mm = Math.min(pw - 10, rail.x_start_mm + 60);
+    }
+    if (rail.y_mm !== oldY) {
+      var dy = rail.y_mm - oldY;
+      for (var i = 0; i < state.components.length; i++) {
+        var c = state.components[i];
+        if (c.rail_id !== id) continue;
+        var sp = getCompSpec(c);
+        var ch = sp ? sp.height_mm : 85;
+        c.y_mm = Math.max(8, Math.min(ph - ch - 8, Math.round(c.y_mm + dy)));
+        recomputeWireRoutesForComponent(c.uid);
+      }
+    }
+    emitChange("update_rail");
+    return true;
+  }
+
+  function addCableDuct(orientationOpt, xOpt, yOpt, wOpt, hOpt, depthOpt) {
+    pushUndoSnapshot();
+    var pw = state.plate.width_mm;
+    var ph = state.plate.height_mm;
+    var ori = String(orientationOpt || "H").toUpperCase() === "V" ? "V" : "H";
+    var prefix = ori === "V" ? "VD-" : "HD-";
+    var n = 1;
+    while (findDuctById(prefix + n)) n++;
+    var id = prefix + n;
+
+    var w = ori === "H" ? Math.max(120, pw - 120) : 40;
+    var h = ori === "H" ? 40 : Math.max(160, ph - 80);
+    var x = ori === "H" ? 60 : Math.round(pw * 0.5 - 20);
+    var y = ori === "H" ? Math.round(ph * 0.55) : 40;
+    var depth = 60;
+
+    if (typeof wOpt === "number" && !isNaN(wOpt)) w = wOpt;
+    if (typeof hOpt === "number" && !isNaN(hOpt)) h = hOpt;
+    if (typeof xOpt === "number" && !isNaN(xOpt)) x = xOpt;
+    if (typeof yOpt === "number" && !isNaN(yOpt)) y = yOpt;
+    if (typeof depthOpt === "number" && !isNaN(depthOpt)) depth = depthOpt;
+
+    w = Math.max(20, Math.min(pw - 8, Math.round(w)));
+    h = Math.max(20, Math.min(ph - 8, Math.round(h)));
+    x = Math.max(4, Math.min(pw - w - 4, Math.round(x)));
+    y = Math.max(4, Math.min(ph - h - 4, Math.round(y)));
+    depth = Math.max(25, Math.min(100, Math.round(depth)));
+
+    var duct = {
+      id: id,
+      orientation: ori,
+      x_mm: x,
+      y_mm: y,
+      width_mm: w,
+      height_mm: h,
+      depth_mm: depth
+    };
+    state.ducts.push(duct);
+    state.selection = { type: "duct", uid: id };
+    emitChange("add_duct");
+    return duct;
+  }
+
+  function moveCableDuct(id, dx, dy, commitUndo) {
+    var dk = findDuctById(id);
+    if (!dk) return false;
+    if (commitUndo) pushUndoSnapshot();
+    var pw = state.plate.width_mm;
+    var ph = state.plate.height_mm;
+    var nx = Math.max(4, Math.min(pw - dk.width_mm - 4, Math.round(dk.x_mm + (dx || 0))));
+    var ny = Math.max(4, Math.min(ph - dk.height_mm - 4, Math.round(dk.y_mm + (dy || 0))));
+    if (nx === dk.x_mm && ny === dk.y_mm && !commitUndo) return false;
+    dk.x_mm = nx;
+    dk.y_mm = ny;
+    if (state.wires.length > 0) {
+      for (var i = 0; i < state.components.length; i++) {
+        recomputeWireRoutesForComponent(state.components[i].uid);
+      }
+    }
+    emitChange("move_duct");
+    return true;
+  }
+
+  function rotateCableDuct90(id) {
+    var dk = findDuctById(id);
+    if (!dk) return false;
+    pushUndoSnapshot();
+    var pw = state.plate.width_mm;
+    var ph = state.plate.height_mm;
+    var cx = dk.x_mm + dk.width_mm / 2;
+    var cy = dk.y_mm + dk.height_mm / 2;
+    var oldW = dk.width_mm;
+    var oldH = dk.height_mm;
+    dk.orientation = dk.orientation === "H" ? "V" : "H";
+    dk.width_mm = Math.max(20, Math.min(pw - 8, oldH));
+    dk.height_mm = Math.max(20, Math.min(ph - 8, oldW));
+    dk.x_mm = Math.max(4, Math.min(pw - dk.width_mm - 4, Math.round(cx - dk.width_mm / 2)));
+    dk.y_mm = Math.max(4, Math.min(ph - dk.height_mm - 4, Math.round(cy - dk.height_mm / 2)));
+    emitChange("rotate_duct");
+    return true;
+  }
+
+  function updateCableDuctProperties(id, patch) {
+    var dk = findDuctById(id);
+    if (!dk || !patch || typeof patch !== "object") return false;
+    pushUndoSnapshot();
+    var pw = state.plate.width_mm;
+    var ph = state.plate.height_mm;
+    if (patch.orientation === "H" || patch.orientation === "V") dk.orientation = patch.orientation;
+    if (typeof patch.width_mm !== "undefined" && !isNaN(parseFloat(patch.width_mm))) {
+      dk.width_mm = Math.max(20, Math.min(pw - 8, Math.round(parseFloat(patch.width_mm))));
+    }
+    if (typeof patch.height_mm !== "undefined" && !isNaN(parseFloat(patch.height_mm))) {
+      dk.height_mm = Math.max(20, Math.min(ph - 8, Math.round(parseFloat(patch.height_mm))));
+    }
+    if (typeof patch.depth_mm !== "undefined" && !isNaN(parseFloat(patch.depth_mm))) {
+      dk.depth_mm = Math.max(25, Math.min(100, Math.round(parseFloat(patch.depth_mm))));
+    }
+    if (typeof patch.x_mm !== "undefined" && !isNaN(parseFloat(patch.x_mm))) {
+      dk.x_mm = Math.round(parseFloat(patch.x_mm));
+    }
+    if (typeof patch.y_mm !== "undefined" && !isNaN(parseFloat(patch.y_mm))) {
+      dk.y_mm = Math.round(parseFloat(patch.y_mm));
+    }
+    dk.x_mm = Math.max(4, Math.min(pw - dk.width_mm - 4, dk.x_mm));
+    dk.y_mm = Math.max(4, Math.min(ph - dk.height_mm - 4, dk.y_mm));
+    emitChange("update_duct");
     return true;
   }
 
@@ -1673,6 +1914,8 @@
     findCompByUid: findCompByUid,
     findBusbarByUid: findBusbarByUid,
     findWireByUid: findWireByUid,
+    findRailById: findRailById,
+    findDuctById: findDuctById,
     undo: undo,
     redo: redo,
     canUndo: function () { return undoStack.length > 0; },
@@ -1694,6 +1937,13 @@
     moveBusbar: moveBusbar,
     rotateBusbar90: rotateBusbar90,
     updateBusbarProperties: updateBusbarProperties,
+    addDinRail: addDinRail,
+    moveDinRail: moveDinRail,
+    updateDinRailProperties: updateDinRailProperties,
+    addCableDuct: addCableDuct,
+    moveCableDuct: moveCableDuct,
+    rotateCableDuct90: rotateCableDuct90,
+    updateCableDuctProperties: updateCableDuctProperties,
     routeWire: routeWire,
     routeThreePhaseBundle: routeThreePhaseBundle,
     recodeAllWires: recodeAllWires,

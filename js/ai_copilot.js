@@ -268,6 +268,24 @@
         if (rb && ROOT.State.rotateBusbar90(rb.uid)) {
           log.push("تم تدوير البارة " + rb.tag + " 90°");
         }
+      } else if (type === "add_rail") {
+        var addedR = ROOT.State.addDinRail(
+          typeof act.y_mm === "number" ? act.y_mm : undefined,
+          typeof act.x_start_mm === "number" ? act.x_start_mm : undefined,
+          typeof act.x_end_mm === "number" ? act.x_end_mm : undefined,
+          act.label
+        );
+        if (addedR) log.push("تمت إضافة قضيب " + addedR.id + " عند ارتفاع " + addedR.y_mm + " mm");
+      } else if (type === "add_duct") {
+        var addedD = ROOT.State.addCableDuct(
+          act.orientation || "H",
+          typeof act.x_mm === "number" ? act.x_mm : undefined,
+          typeof act.y_mm === "number" ? act.y_mm : undefined,
+          typeof act.width_mm === "number" ? act.width_mm : undefined,
+          typeof act.height_mm === "number" ? act.height_mm : undefined,
+          typeof act.depth_mm === "number" ? act.depth_mm : undefined
+        );
+        if (addedD) log.push("تمت إضافة مجرى الأسلاك " + addedD.id + " (" + addedD.width_mm + "×" + addedD.height_mm + "×" + addedD.depth_mm + " mm)");
       } else if (type === "auto_organize") {
         ROOT.State.autoOrganizePanel();
         log.push("تم تنظيم جميع مكونات اللوحة تلقائياً.");
@@ -666,6 +684,94 @@
     var engAns = answerEngineeringQuestion(txt, low);
     if (engAns) return engAns;
 
+    // 7a-bis. DIN Rail & Cable Duct Commands (Add / Move / Rotate / Delete)
+    if (/din\s*rail|دين\s*ريل|قضيب\s*تثبيت|ريل\b/i.test(low)) {
+      var railCurSt = ROOT.State.get();
+      var targetRail = null;
+      var railIdMatch = txt.match(/\b(RAIL-\d+)\b/i);
+      if (railIdMatch) targetRail = ROOT.State.findRailById(railIdMatch[1].toUpperCase());
+      if (!targetRail && railCurSt.selection && railCurSt.selection.type === "rail") targetRail = ROOT.State.findRailById(railCurSt.selection.uid);
+      if (!targetRail && railCurSt.rails.length > 0) targetRail = railCurSt.rails[railCurSt.rails.length - 1];
+
+      if (/أضف|اضف|ضف|ضع|ارسم|جديد|إضافة|اضافة|add|create|insert/i.test(low)) {
+        var ym = txt.match(/(?:ارتفاع|على|عند|y\s*=|@)\s*(\d{2,4})/i) || txt.match(/(\d{3,4})/);
+        var yVal = ym ? parseInt(ym[1], 10) : undefined;
+        var nr = ROOT.State.addDinRail(yVal);
+        return {
+          text: "📏 تمت إضافة قضيب " + nr.id + " عند ارتفاع Y=" + nr.y_mm + " mm (الطول " + (nr.x_end_mm - nr.x_start_mm) + " mm).",
+          appliedCount: 1,
+          mode: "local"
+        };
+      }
+      if (/حرك|ارفع|نزل|يمين|شمال|يسار|فوق|تحت|move/i.test(low) && targetRail) {
+        var rmDist = low.match(/(\d+(?:\.\d+)?)/);
+        var rmStep = rmDist ? Math.round(parseFloat(rmDist[1])) : 40;
+        var rdx = 0, rdy = 0;
+        if (/يمين|right/i.test(low)) rdx = rmStep;
+        else if (/شمال|يسار|left/i.test(low)) rdx = -rmStep;
+        else if (/نزل|تحت|أسفل|اسفل|down/i.test(low)) rdy = -rmStep;
+        else rdy = rmStep;
+        ROOT.State.moveDinRail(targetRail.id, rdx, rdy, true, true);
+        ROOT.State.setSelection({ type: "rail", uid: targetRail.id });
+        return { text: "📏 تم تحريك " + targetRail.id + " إلى ارتفاع Y=" + targetRail.y_mm + " mm (مع الأجهزة المركبة عليه).", appliedCount: 1, mode: "local" };
+      }
+      if (/احذف|امسح|شيل|delete|remove/i.test(low) && targetRail) {
+        var delRId = targetRail.id;
+        ROOT.State.setSelection({ type: "rail", uid: delRId });
+        ROOT.State.deleteSelected();
+        return { text: "🗑️ تم حذف قضيب " + delRId + " من اللوحة (Ctrl+Z للتراجع).", appliedCount: 1, mode: "local" };
+      }
+    }
+
+    if (/مجرى|مجاري|ضكت|دكت|duct|trunking/i.test(low)) {
+      var ductCurSt = ROOT.State.get();
+      var targetDuct = null;
+      var ductIdMatch = txt.match(/\b([HV]D-\d+)\b/i);
+      if (ductIdMatch) targetDuct = ROOT.State.findDuctById(ductIdMatch[1].toUpperCase());
+      if (!targetDuct && ductCurSt.selection && ductCurSt.selection.type === "duct") targetDuct = ROOT.State.findDuctById(ductCurSt.selection.uid);
+      if (!targetDuct && ductCurSt.ducts.length > 0) targetDuct = ductCurSt.ducts[ductCurSt.ducts.length - 1];
+
+      if (/أضف|اضف|ضف|ضع|ارسم|جديد|إضافة|اضافة|add|create|insert/i.test(low)) {
+        var oriD = /رأسي|راسي|عمودي|vertical/i.test(low) ? "V" : "H";
+        var szMatch = txt.match(/(\d{2,3})\s*[x×*]\s*(\d{2,3})/i);
+        var slotW = szMatch ? parseInt(szMatch[1], 10) : 40;
+        var slotD = szMatch ? parseInt(szMatch[2], 10) : 60;
+        var pwD = ductCurSt.plate.width_mm;
+        var phD = ductCurSt.plate.height_mm;
+        var nd = oriD === "V"
+          ? ROOT.State.addCableDuct("V", Math.round(pwD * 0.5 - slotW / 2), 40, slotW, Math.max(160, phD - 80), slotD)
+          : ROOT.State.addCableDuct("H", 60, Math.round(phD * 0.52), Math.max(120, pwD - 120), slotW, slotD);
+        return {
+          text: "🗂 تمت إضافة مجرى الأسلاك " + nd.id + " (" + (nd.orientation === "V" ? "رأسي" : "أفقي") + " " + nd.width_mm + "×" + nd.height_mm + "×" + nd.depth_mm + " mm).",
+          appliedCount: 1,
+          mode: "local"
+        };
+      }
+      if (/اقلب|دور|لف|rotate/i.test(low) && targetDuct) {
+        ROOT.State.rotateCableDuct90(targetDuct.id);
+        ROOT.State.setSelection({ type: "duct", uid: targetDuct.id });
+        return { text: "🔄 تم تدوير المجرى " + targetDuct.id + " بزاوية 90° (" + targetDuct.width_mm + "×" + targetDuct.height_mm + " mm).", appliedCount: 1, mode: "local" };
+      }
+      if (/حرك|ارفع|نزل|يمين|شمال|يسار|فوق|تحت|move/i.test(low) && targetDuct) {
+        var dmDist = low.match(/(\d+(?:\.\d+)?)/);
+        var dmStep = dmDist ? Math.round(parseFloat(dmDist[1])) : 40;
+        var ddx = 0, ddy = 0;
+        if (/يمين|right/i.test(low)) ddx = dmStep;
+        else if (/شمال|يسار|left/i.test(low)) ddx = -dmStep;
+        else if (/نزل|تحت|أسفل|اسفل|down/i.test(low)) ddy = -dmStep;
+        else ddy = dmStep;
+        ROOT.State.moveCableDuct(targetDuct.id, ddx, ddy, true);
+        ROOT.State.setSelection({ type: "duct", uid: targetDuct.id });
+        return { text: "🗂 تم تحريك المجرى " + targetDuct.id + " إلى (" + targetDuct.x_mm + ", " + targetDuct.y_mm + " mm).", appliedCount: 1, mode: "local" };
+      }
+      if (/احذف|امسح|شيل|delete|remove/i.test(low) && targetDuct) {
+        var delDId = targetDuct.id;
+        ROOT.State.setSelection({ type: "duct", uid: delDId });
+        ROOT.State.deleteSelected();
+        return { text: "🗑️ تم حذف المجرى " + delDId + " من اللوحة (Ctrl+Z للتراجع).", appliedCount: 1, mode: "local" };
+      }
+    }
+
     var busbarWord = /بارة|بارت|بارات|البارة|البار|نحاس|busbar/i.test(low);
     var isHelpQuestion = /ليه|لية|ازاي|إزاي|كيف|مش عارف|اتحكم|أتحكم|مقدرش|ما بقدرش|الطريقة|شرح|why|how|help/i.test(low);
 
@@ -794,7 +900,7 @@
     var sysPrompt = "You are a senior Schneider Electric switchgear & panel design AI integrated directly inside Schneider 3D Switchgear Panel Studio.\n" +
       "Analyze the live Digital Twin JSON and panel image. Reply concisely in Arabic (with exact numbers/catalog SKUs).\n" +
       "If structural edits are requested, include a single ```json code block at the end: {\"actions\":[{\"action\":\"add_component\",\"part_number\":\"LV510934\"},{\"action\":\"set_environment\",\"ambient_c\":50}]}.\n" +
-      "Available actions: add_component, move_component, set_environment, change_enclosure, add_busbar, move_busbar, rotate_busbar, auto_organize, toggle_layer, recode_wires.\n\nLIVE DIGITAL TWIN JSON:\n" + twinJson;
+      "Available actions: add_component, move_component, set_environment, change_enclosure, add_busbar, move_busbar, rotate_busbar, add_rail, add_duct, auto_organize, toggle_layer, recode_wires.\n\nLIVE DIGITAL TWIN JSON:\n" + twinJson;
 
     var imgBase64 = "";
     if (settings.includeVision && canvasEl) {

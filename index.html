@@ -94,6 +94,8 @@
             <button class="btn btn-sm" id="btnToolWire" data-tool="wire">🔌 سلك + ترميز</button>
             <button class="btn btn-sm" id="btnToolWire3P" data-tool="wire3p">🔌 3 فازات</button>
             <button class="btn btn-sm btn-copper" id="btnToolBusbar" data-tool="busbar">🟧 سحب بارة</button>
+            <button class="btn btn-sm" id="btnToolRail" data-tool="rail" title="اضغط على اللوحة لإضافة DIN Rail (Esc للإلغاء)">📏 + DIN Rail</button>
+            <button class="btn btn-sm" id="btnToolDuct" data-tool="duct" title="اضغط نقطتين لرسم مجرى أسلاك أفقي أو رأسي (Esc للإلغاء)">🗂 + مجرى أسلاك</button>
             <button class="btn btn-sm" id="btnToolTrace" data-tool="trace">🔍 تتبع السلك</button>
             <button class="btn btn-sm btn-danger" id="btnDeleteSelected" title="حذف العنصر أو البارة المحددة (Delete)">🗑 حذف</button>
           </div>
@@ -172,6 +174,29 @@
               <select id="newBbSpec"></select>
             </div>
             <button class="btn btn-sm btn-copper" id="btnQuickAddBusbar" style="width:100%; justify-content:center;">+ أضف بارة قابلة للشد والثني 90°</button>
+          </div>
+
+          <div class="form-box">
+            <h4>📏 إضافة سريعة: DIN Rail ومجرى أسلاك</h4>
+            <div class="field-row">
+              <span>ارتفاع DIN Rail (Y mm):</span>
+              <input type="number" id="newRailY" placeholder="تلقائي" style="width:44%;" />
+            </div>
+            <button class="btn btn-sm btn-schneider" id="btnQuickAddRail" style="width:100%; justify-content:center; margin-bottom:8px;">+ إضافة DIN Rail قياسي (35mm)</button>
+            <div class="field-row">
+              <span>مقاس المجرى (عرض×عمق):</span>
+              <select id="newDuctSize">
+                <option value="25x40">25 × 40 mm</option>
+                <option value="40x60" selected>40 × 60 mm (قياسي)</option>
+                <option value="60x60">60 × 60 mm</option>
+                <option value="60x80">60 × 80 mm</option>
+                <option value="80x80">80 × 80 mm</option>
+              </select>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-sm" id="btnQuickAddDuctH" style="flex:1; justify-content:center;">+ مجرى أفقي</button>
+              <button class="btn btn-sm" id="btnQuickAddDuctV" style="flex:1; justify-content:center;">+ مجرى رأسي</button>
+            </div>
           </div>
 
           <div class="form-box">

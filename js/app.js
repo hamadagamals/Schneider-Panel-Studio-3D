@@ -239,7 +239,7 @@
     var sel = state.selection;
     if (!sel) {
       body.innerHTML = '<div class="form-box"><h4>ℹ️ خصائص العنصر المحدد</h4>' +
-        '<div style="color:var(--muted); font-size:11.5px;">اضغط على أي قاطع أو بارة نحاس أو سلك في اللوحة لتعديل مقاسه أو ترميزه أو مكانه بالمليمتر، أو اسحب موديل جديد من مكتبة شنايدر.</div></div>';
+        '<div style="color:var(--muted); font-size:11.5px;">اضغط على أي قاطع أو بارة نحاس أو سلك أو قضيب DIN Rail أو مجرى أسلاك في اللوحة لتعديل مقاسه أو مكانه بالمليمتر، أو اسحب موديل جديد من مكتبة شنايدر.</div></div>';
       return;
     }
 
@@ -360,6 +360,81 @@
       };
       $("btnWTrace").onclick = function () { ROOT.State.traceSelection("wire", w.uid); };
       $("btnWDel").onclick = function () { ROOT.State.deleteSelected(); };
+    } else if (sel.type === "rail") {
+      var rl = ROOT.State.findRailById(sel.uid);
+      if (!rl) return;
+      var mountedCnt = 0;
+      for (var mc = 0; mc < state.components.length; mc++) {
+        if (state.components[mc].rail_id === rl.id) mountedCnt++;
+      }
+      var rlLen = Math.round(rl.x_end_mm - rl.x_start_mm);
+      body.innerHTML =
+        '<div class="form-box"><h4>📏 قضيب التثبيت: ' + escapeHtml(rl.id) + '</h4>' +
+        '<div style="font-size:11px; color:var(--muted); margin-bottom:7px;">الطول: <b style="color:#38bdf8;">' + rlLen + ' mm</b> | الارتفاع Y: <b>' + Math.round(rl.y_mm) + ' mm</b> | الأجهزة المركبة: <b>' + mountedCnt + '</b></div>' +
+        '<div class="field-row"><span>الوصف Label:</span><input type="text" id="insRailLabel" value="' + escapeHtml(rl.label || rl.id) + '"/></div>' +
+        '<div class="field-row"><span>الارتفاع Y (mm):</span><input type="number" id="insRailY" value="' + Math.round(rl.y_mm) + '"/></div>' +
+        '<div class="field-row"><span>البداية X1 / النهاية X2:</span><div style="display:flex;gap:4px;"><input type="number" id="insRailX1" style="width:64px" value="' + Math.round(rl.x_start_mm) + '"/><input type="number" id="insRailX2" style="width:64px" value="' + Math.round(rl.x_end_mm) + '"/></div></div>' +
+        '<div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:7px;">' +
+        '<button class="btn btn-sm btn-schneider" id="btnRailApply">✓ حفظ</button>' +
+        '<button class="btn btn-sm" id="btnRailUp" title="رفع 20mm (مع الأجهزة المركبة)">↑</button>' +
+        '<button class="btn btn-sm" id="btnRailDown" title="إنزال 20mm (مع الأجهزة المركبة)">↓</button>' +
+        '<button class="btn btn-sm" id="btnRailRight" title="يمين 20mm">→</button>' +
+        '<button class="btn btn-sm" id="btnRailLeft" title="يسار 20mm">←</button>' +
+        '<button class="btn btn-sm btn-danger" id="btnRailDel">🗑 حذف</button>' +
+        '</div>' +
+        '<div style="font-size:10.5px; color:var(--muted); margin-top:6px;">تلميح: تحريك الـ DIN Rail يحرك معه كل القواطع والكونتاكتورات المركبة عليه تلقائياً.</div></div>';
+
+      $("btnRailApply").onclick = function () {
+        ROOT.State.updateDinRailProperties(rl.id, {
+          label: $("insRailLabel").value,
+          y_mm: parseFloat($("insRailY").value),
+          x_start_mm: parseFloat($("insRailX1").value),
+          x_end_mm: parseFloat($("insRailX2").value)
+        });
+        setStatus("تم تحديث مقاس ومكان " + rl.id);
+      };
+      $("btnRailUp").onclick = function () { ROOT.State.moveDinRail(rl.id, 0, 20, true, true); };
+      $("btnRailDown").onclick = function () { ROOT.State.moveDinRail(rl.id, 0, -20, true, true); };
+      $("btnRailRight").onclick = function () { ROOT.State.moveDinRail(rl.id, 20, 0, true, true); };
+      $("btnRailLeft").onclick = function () { ROOT.State.moveDinRail(rl.id, -20, 0, true, true); };
+      $("btnRailDel").onclick = function () { ROOT.State.deleteSelected(); };
+    } else if (sel.type === "duct") {
+      var dk = ROOT.State.findDuctById(sel.uid);
+      if (!dk) return;
+      body.innerHTML =
+        '<div class="form-box"><h4>🗂 مجرى الأسلاك: ' + escapeHtml(dk.id) + '</h4>' +
+        '<div style="font-size:11px; color:var(--muted); margin-bottom:7px;">الاتجاه: <b style="color:#38bdf8;">' + (dk.orientation === "V" ? "رأسي (Vertical)" : "أفقي (Horizontal)") + '</b> | المقاس: <b>' + dk.width_mm + '×' + dk.height_mm + '×' + dk.depth_mm + ' mm</b></div>' +
+        '<div class="field-row"><span>الاتجاه:</span><select id="insDuctOri"><option value="H">أفقي (H)</option><option value="V">رأسي (V)</option></select></div>' +
+        '<div class="field-row"><span>X / Y (mm):</span><div style="display:flex;gap:4px;"><input type="number" id="insDuctX" style="width:64px" value="' + Math.round(dk.x_mm) + '"/><input type="number" id="insDuctY" style="width:64px" value="' + Math.round(dk.y_mm) + '"/></div></div>' +
+        '<div class="field-row"><span>العرض W / الارتفاع H:</span><div style="display:flex;gap:4px;"><input type="number" id="insDuctW" style="width:64px" value="' + Math.round(dk.width_mm) + '"/><input type="number" id="insDuctH" style="width:64px" value="' + Math.round(dk.height_mm) + '"/></div></div>' +
+        '<div class="field-row"><span>العمق Depth (mm):</span><input type="number" id="insDuctD" value="' + Math.round(dk.depth_mm || 60) + '"/></div>' +
+        '<div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:7px;">' +
+        '<button class="btn btn-sm btn-schneider" id="btnDuctApply">✓ حفظ</button>' +
+        '<button class="btn btn-sm" id="btnDuctUp" title="رفع 20mm">↑</button>' +
+        '<button class="btn btn-sm" id="btnDuctDown" title="إنزال 20mm">↓</button>' +
+        '<button class="btn btn-sm" id="btnDuctRight" title="يمين 20mm">→</button>' +
+        '<button class="btn btn-sm" id="btnDuctLeft" title="يسار 20mm">←</button>' +
+        '<button class="btn btn-sm" id="btnDuctRotate">🔄 تدوير 90°</button>' +
+        '<button class="btn btn-sm btn-danger" id="btnDuctDel">🗑 حذف</button>' +
+        '</div></div>';
+      $("insDuctOri").value = dk.orientation || "H";
+      $("btnDuctApply").onclick = function () {
+        ROOT.State.updateCableDuctProperties(dk.id, {
+          orientation: $("insDuctOri").value,
+          x_mm: parseFloat($("insDuctX").value),
+          y_mm: parseFloat($("insDuctY").value),
+          width_mm: parseFloat($("insDuctW").value),
+          height_mm: parseFloat($("insDuctH").value),
+          depth_mm: parseFloat($("insDuctD").value)
+        });
+        setStatus("تم تحديث مقاس ومكان مجرى الأسلاك " + dk.id);
+      };
+      $("btnDuctUp").onclick = function () { ROOT.State.moveCableDuct(dk.id, 0, 20, true); };
+      $("btnDuctDown").onclick = function () { ROOT.State.moveCableDuct(dk.id, 0, -20, true); };
+      $("btnDuctRight").onclick = function () { ROOT.State.moveCableDuct(dk.id, 20, 0, true); };
+      $("btnDuctLeft").onclick = function () { ROOT.State.moveCableDuct(dk.id, -20, 0, true); };
+      $("btnDuctRotate").onclick = function () { ROOT.State.rotateCableDuct90(dk.id); };
+      $("btnDuctDel").onclick = function () { ROOT.State.deleteSelected(); };
     }
   }
 
@@ -612,8 +687,10 @@
         if (t === "pan") setStatus("اسحب للتحريك في أي اتجاه (أو اضغط مسافة Space + سحب بالماوس)");
         else if (t === "wire" || t === "wire3p") setStatus("اضغط على طرف الخروج من الجهاز الأول ثم طرف الدخول في الجهاز الثاني (Esc للإلغاء)");
         else if (t === "busbar") setStatus("اضغط نقطتين (البداية والنهاية) لرسم بارة — ثم يعود تلقائياً للتحديد (كليك يمين أو Esc للإلغاء)");
+        else if (t === "rail") setStatus("اضغط على اللوحة في المكان المطلوب لإضافة DIN Rail (كليك يمين أو Esc للإلغاء)");
+        else if (t === "duct") setStatus("اضغط نقطتين (البداية والنهاية) لرسم مجرى أسلاك أفقي أو رأسي (كليك يمين أو Esc للإلغاء)");
         else if (t === "trace") setStatus("اضغط على أي سلك أو قاطع لتتبعه من البداية للنهاية");
-        else setStatus("وضع التحديد والنقل: اسحب أي قاطع أو بارة مباشرة");
+        else setStatus("وضع التحديد والنقل: اسحب أي قاطع أو بارة أو DIN Rail أو مجرى أسلاك مباشرة");
       });
     });
 
@@ -712,6 +789,45 @@
       ROOT.State.addBusbar($("newBbPhase").value, $("newBbSpec").value, 85, y, Math.max(200, st.plate.width_mm - 90), y, false);
       setStatus("تمت إضافة بارة نحاس قياسية DIN 43671.");
     });
+
+    // Quick add DIN Rail & Cable Ducts
+    function parseSelectedDuctSize() {
+      var raw = $("newDuctSize") ? String($("newDuctSize").value || "40x60") : "40x60";
+      var pts = raw.split("x");
+      return { slotW: parseInt(pts[0], 10) || 40, depth: parseInt(pts[1], 10) || 60 };
+    }
+    if ($("newDuctSize")) {
+      $("newDuctSize").addEventListener("change", function () {
+        var szD = parseSelectedDuctSize();
+        engine.ductSlotWidth = szD.slotW;
+        engine.ductDepth = szD.depth;
+      });
+    }
+    if ($("btnQuickAddRail")) {
+      $("btnQuickAddRail").addEventListener("click", function () {
+        var rawY = $("newRailY") ? parseFloat($("newRailY").value) : NaN;
+        var addedR = ROOT.State.addDinRail(isNaN(rawY) ? undefined : rawY);
+        if (addedR) setStatus("تمت إضافة " + addedR.id + " عند ارتفاع " + addedR.y_mm + " mm (اسحبه للتعديل أو Delete للحذف)");
+      });
+    }
+    if ($("btnQuickAddDuctH")) {
+      $("btnQuickAddDuctH").addEventListener("click", function () {
+        var szH = parseSelectedDuctSize();
+        var pwH = ROOT.State.get().plate.width_mm;
+        var phH = ROOT.State.get().plate.height_mm;
+        var addedDH = ROOT.State.addCableDuct("H", 60, Math.round(phH * 0.52), Math.max(120, pwH - 120), szH.slotW, szH.depth);
+        if (addedDH) setStatus("تمت إضافة مجرى أسلاك أفقي " + addedDH.id + " (" + szH.slotW + "×" + szH.depth + " mm)");
+      });
+    }
+    if ($("btnQuickAddDuctV")) {
+      $("btnQuickAddDuctV").addEventListener("click", function () {
+        var szV = parseSelectedDuctSize();
+        var pwV = ROOT.State.get().plate.width_mm;
+        var phV = ROOT.State.get().plate.height_mm;
+        var addedDV = ROOT.State.addCableDuct("V", Math.round(pwV * 0.5 - szV.slotW / 2), 40, szV.slotW, Math.max(160, phV - 80), szV.depth);
+        if (addedDV) setStatus("تمت إضافة مجرى أسلاك رأسي " + addedDV.id + " (" + szV.slotW + "×" + szV.depth + " mm)");
+      });
+    }
 
     // Wire coding scheme recode all
     $("btnRecodeAll").addEventListener("click", function () {
@@ -942,6 +1058,10 @@
         } else if (curSt.selection.type === "component") {
           var selC = ROOT.State.findCompByUid(curSt.selection.uid);
           if (selC) ROOT.State.moveComponent(selC.uid, selC.x_mm + dx, selC.y_mm + dy, true);
+        } else if (curSt.selection.type === "rail") {
+          ROOT.State.moveDinRail(curSt.selection.uid, dx, dy, true, true);
+        } else if (curSt.selection.type === "duct") {
+          ROOT.State.moveCableDuct(curSt.selection.uid, dx, dy, true);
         }
       }
     });
@@ -949,7 +1069,7 @@
     global.addEventListener("keyup", function (e) {
       if (e.key === " " || e.code === "Space") {
         engine.spacePressed = false;
-        engine.canvas.style.cursor = (engine.toolMode === "pan" ? "grab" : (engine.toolMode === "busbar" || engine.toolMode === "wire" || engine.toolMode === "wire3p" ? "crosshair" : "default"));
+        engine.canvas.style.cursor = (engine.toolMode === "pan" ? "grab" : (engine.toolMode === "busbar" || engine.toolMode === "wire" || engine.toolMode === "wire3p" || engine.toolMode === "rail" || engine.toolMode === "duct" ? "crosshair" : "default"));
       }
     });
 

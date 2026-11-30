@@ -14,6 +14,8 @@
     this.wireSizeMm2 = 4;
     this.busbarPhase = "L1";
     this.busbarSpec = "30x5 Cu";
+    this.ductSlotWidth = 40;
+    this.ductDepth = 60;
 
     // Camera for 3D
     this.cam = {
@@ -34,6 +36,7 @@
     this.snapGuides = { railY: null, snapX: null };
     this.wireSource = null; // { compUid, termLabel, x, y }
     this.busbarDraft = null; // { x1, y1, x2, y2 }
+    this.ductDraft = null; // { x1, y1, x2, y2 }
     this.cursorPlateMm = { x: 0, y: 0 };
     this.mouseScreen = { x: 0, y: 0 };
 
@@ -66,6 +69,7 @@
     this.viewMode = mode || "3d";
     this.wireSource = null;
     this.busbarDraft = null;
+    this.ductDraft = null;
     this.render();
   };
 
@@ -73,13 +77,15 @@
     this.toolMode = tool || "select";
     this.wireSource = null;
     this.busbarDraft = null;
-    this.canvas.style.cursor = (this.toolMode === "pan" ? "grab" : (this.toolMode === "busbar" || this.toolMode === "wire" || this.toolMode === "wire3p" ? "crosshair" : "default"));
+    this.ductDraft = null;
+    this.canvas.style.cursor = (this.toolMode === "pan" ? "grab" : (this.toolMode === "busbar" || this.toolMode === "wire" || this.toolMode === "wire3p" || this.toolMode === "rail" || this.toolMode === "duct" ? "crosshair" : "default"));
     this.render();
   };
 
   Engine.prototype.cancelActiveTool = function () {
     this.wireSource = null;
     this.busbarDraft = null;
+    this.ductDraft = null;
     this.toolMode = "select";
     this.canvas.style.cursor = "default";
     if (this.cb && this.cb.onToolChange) this.cb.onToolChange("select");
@@ -329,13 +335,61 @@
       var state = ROOT.State.get();
 
       // Right-click while drawing/wiring cancels tool & returns to Select; otherwise middle/right click or Pan tool pans camera
-      if (e.button === 2 && (self.busbarDraft || self.wireSource || self.toolMode === "busbar" || self.toolMode === "wire" || self.toolMode === "wire3p")) {
+      if (e.button === 2 && (self.busbarDraft || self.ductDraft || self.wireSource || self.toolMode === "busbar" || self.toolMode === "wire" || self.toolMode === "wire3p" || self.toolMode === "rail" || self.toolMode === "duct")) {
         self.cancelActiveTool();
         if (self.cb.onStatusMsg) self.cb.onStatusMsg("تم إلغاء الرسم والعودة لوضع التحديد");
         return;
       }
       if (e.button === 1 || e.button === 2 || (e.button === 0 && (self.toolMode === "pan" || self.spacePressed))) {
         self.drag = { type: "pan", startX: pt.x, startY: pt.y, origPanX: self.viewMode === "2d" || self.viewMode === "sld" ? self.cam2d.panX : self.cam.panX, origPanY: self.viewMode === "2d" || self.viewMode === "sld" ? self.cam2d.panY : self.cam.panY };
+        return;
+      }
+
+      // DIN Rail click tool (1-click at cursor Y, snaps to 5mm grid & returns to Select)
+      if (self.toolMode === "rail" && self.viewMode !== "sld") {
+        var mmR = self._screenToPlateApprox(state, pt.x, pt.y);
+        var syR = Math.max(25, Math.min(state.plate.height_mm - 25, Math.round(mmR.y / 5) * 5));
+        ROOT.State.addDinRail(syR);
+        self.toolMode = "select";
+        self.canvas.style.cursor = "default";
+        if (self.cb.onToolChange) self.cb.onToolChange("select");
+        if (self.cb.onStatusMsg) self.cb.onStatusMsg("تمت إضافة DIN Rail عند ارتفاع " + syR + " mm — اسحبه للتعديل أو اضغط Delete لحذفه");
+        self.render();
+        return;
+      }
+
+      // Cable Duct 2-click ortho draw tool (same ergonomic pattern as busbar)
+      if (self.toolMode === "duct" && self.viewMode !== "sld") {
+        var mmD = self._screenToPlateApprox(state, pt.x, pt.y);
+        var sxD = Math.max(10, Math.min(state.plate.width_mm - 10, Math.round(mmD.x / 5) * 5));
+        var syD = Math.max(10, Math.min(state.plate.height_mm - 10, Math.round(mmD.y / 5) * 5));
+        if (!self.ductDraft) {
+          self.ductDraft = { x1: sxD, y1: syD, x2: sxD, y2: syD };
+          if (self.cb.onStatusMsg) self.cb.onStatusMsg("اختر نقطة النهاية لمجرى الأسلاك (كليك يمين أو Esc للإلغاء)");
+        } else {
+          var dxD = Math.abs(sxD - self.ductDraft.x1);
+          var dyD = Math.abs(syD - self.ductDraft.y1);
+          var slotW = self.ductSlotWidth || 40;
+          var slotD = self.ductDepth || 60;
+          if (dxD >= dyD) {
+            syD = self.ductDraft.y1;
+            if (dxD >= 30) {
+              ROOT.State.addCableDuct("H", Math.min(self.ductDraft.x1, sxD), syD - slotW / 2, dxD, slotW, slotD);
+              if (self.cb.onStatusMsg) self.cb.onStatusMsg("تم رسم مجرى أسلاك أفقي — تم الرجوع تلقائياً للتحديد (اضغط Delete لحذفه)");
+            }
+          } else {
+            sxD = self.ductDraft.x1;
+            if (dyD >= 30) {
+              ROOT.State.addCableDuct("V", sxD - slotW / 2, Math.min(self.ductDraft.y1, syD), slotW, dyD, slotD);
+              if (self.cb.onStatusMsg) self.cb.onStatusMsg("تم رسم مجرى أسلاك رأسي — تم الرجوع تلقائياً للتحديد (اضغط Delete لحذفه)");
+            }
+          }
+          self.ductDraft = null;
+          self.toolMode = "select";
+          self.canvas.style.cursor = "default";
+          if (self.cb.onToolChange) self.cb.onToolChange("select");
+        }
+        self.render();
         return;
       }
 
@@ -428,7 +482,7 @@
         }
       }
 
-      if (pick && (pick.kind === "component" || pick.kind === "busbar" || pick.kind === "wire")) {
+      if (pick && (pick.kind === "component" || pick.kind === "busbar" || pick.kind === "wire" || pick.kind === "rail" || pick.kind === "duct")) {
         ROOT.State.setSelection({ type: pick.kind, uid: pick.uid });
         ROOT.State.traceSelection(null, null);
         var canDragInView = (self.viewMode === "2d" || (self.viewMode === "3d" && Math.abs(self.cam.yawDeg) < 70));
@@ -453,6 +507,30 @@
               uid: bbDrag.uid,
               lastPlateX: mmBDrag.x,
               lastPlateY: mmBDrag.y,
+              committedUndo: false
+            };
+          }
+        } else if (pick.kind === "rail" && canDragInView) {
+          var rlDrag = ROOT.State.findRailById(pick.uid);
+          var mmRDrag = self._screenToPlateApprox(state, pt.x, pt.y);
+          if (rlDrag) {
+            self.drag = {
+              type: "move_rail",
+              uid: rlDrag.id,
+              lastPlateX: mmRDrag.x,
+              lastPlateY: mmRDrag.y,
+              committedUndo: false
+            };
+          }
+        } else if (pick.kind === "duct" && canDragInView) {
+          var dkDrag = ROOT.State.findDuctById(pick.uid);
+          var mmDDrag = self._screenToPlateApprox(state, pt.x, pt.y);
+          if (dkDrag) {
+            self.drag = {
+              type: "move_duct",
+              uid: dkDrag.id,
+              lastPlateX: mmDDrag.x,
+              lastPlateY: mmDDrag.y,
               committedUndo: false
             };
           }
@@ -486,6 +564,14 @@
           else ox = self.busbarDraft.x1;
           self.busbarDraft.x2 = ox;
           self.busbarDraft.y2 = oy;
+          self.render();
+        } else if (self.ductDraft) {
+          var dox = Math.max(10, Math.min(state.plate.width_mm - 10, Math.round(self.cursorPlateMm.x / 5) * 5));
+          var doy = Math.max(10, Math.min(state.plate.height_mm - 10, Math.round(self.cursorPlateMm.y / 5) * 5));
+          if (Math.abs(dox - self.ductDraft.x1) >= Math.abs(doy - self.ductDraft.y1)) doy = self.ductDraft.y1;
+          else dox = self.ductDraft.x1;
+          self.ductDraft.x2 = dox;
+          self.ductDraft.y2 = doy;
           self.render();
         } else if (self.wireSource) {
           self.render();
@@ -522,6 +608,28 @@
           ROOT.State.moveBusbar(self.drag.uid, dxMb, dyMb, !self.drag.committedUndo);
           self.drag.lastPlateX = mmMb.x;
           self.drag.lastPlateY = mmMb.y;
+          self.drag.committedUndo = true;
+          self.render();
+        }
+      } else if (self.drag.type === "move_rail") {
+        var mmMr = self._screenToPlateApprox(state, pt.x, pt.y);
+        var dxMr = Math.round(mmMr.x - self.drag.lastPlateX);
+        var dyMr = Math.round(mmMr.y - self.drag.lastPlateY);
+        if (Math.abs(dxMr) >= 1 || Math.abs(dyMr) >= 1) {
+          ROOT.State.moveDinRail(self.drag.uid, dxMr, dyMr, !self.drag.committedUndo, true);
+          self.drag.lastPlateX += dxMr;
+          self.drag.lastPlateY += dyMr;
+          self.drag.committedUndo = true;
+          self.render();
+        }
+      } else if (self.drag.type === "move_duct") {
+        var mmMd = self._screenToPlateApprox(state, pt.x, pt.y);
+        var dxMd = Math.round(mmMd.x - self.drag.lastPlateX);
+        var dyMd = Math.round(mmMd.y - self.drag.lastPlateY);
+        if (Math.abs(dxMd) >= 1 || Math.abs(dyMd) >= 1) {
+          ROOT.State.moveCableDuct(self.drag.uid, dxMd, dyMd, !self.drag.committedUndo);
+          self.drag.lastPlateX += dxMd;
+          self.drag.lastPlateY += dyMd;
           self.drag.committedUndo = true;
           self.render();
         }
@@ -904,7 +1012,12 @@
     if (state.layers.rails) {
       for (var r = 0; r < state.rails.length; r++) {
         var rl = state.rails[r];
-        prims = prims.concat(this._buildBoxFaces3D(state, rl.x_start_mm, rl.y_mm - 17.5, 4, rl.x_end_mm - rl.x_start_mm, 35, 10, "#CBD5E1", "#475569", 1, null));
+        var isSelR = state.selection && state.selection.type === "rail" && state.selection.uid === rl.id;
+        prims = prims.concat(this._buildBoxFaces3D(
+          state, rl.x_start_mm, rl.y_mm - 17.5, 4, rl.x_end_mm - rl.x_start_mm, 35, 10,
+          isSelR ? "#38BDF8" : "#CBD5E1", isSelR ? "#E0F2FE" : "#475569", 1,
+          { hitType: "rail", uid: rl.id }
+        ));
       }
     }
 
@@ -912,9 +1025,18 @@
     if (state.layers.ducts_body) {
       for (var d = 0; d < state.ducts.length; d++) {
         var dk = state.ducts[d];
-        prims = prims.concat(this._buildBoxFaces3D(state, dk.x_mm, dk.y_mm, 4, dk.width_mm, dk.height_mm, dk.depth_mm - 6, "#475569", "#334155", 0.95, null));
+        var isSelD = state.selection && state.selection.type === "duct" && state.selection.uid === dk.id;
+        prims = prims.concat(this._buildBoxFaces3D(
+          state, dk.x_mm, dk.y_mm, 4, dk.width_mm, dk.height_mm, dk.depth_mm - 6,
+          isSelD ? "#0EA5E9" : "#475569", isSelD ? "#E0F2FE" : "#334155", 0.95,
+          { hitType: "duct", uid: dk.id }
+        ));
         if (state.layers.ducts_cover) {
-          prims = prims.concat(this._buildBoxFaces3D(state, dk.x_mm, dk.y_mm, dk.depth_mm - 2, dk.width_mm, dk.height_mm, 5, "#64748B", "#94A3B8", 0.85, null));
+          prims = prims.concat(this._buildBoxFaces3D(
+            state, dk.x_mm, dk.y_mm, dk.depth_mm - 2, dk.width_mm, dk.height_mm, 5,
+            isSelD ? "#38BDF8" : "#64748B", isSelD ? "#E0F2FE" : "#94A3B8", 0.85,
+            null
+          ));
         }
       }
     }
@@ -1218,20 +1340,31 @@
     if (state.layers.rails) {
       for (var r = 0; r < state.rails.length; r++) {
         var rl = state.rails[r];
+        var isSelR2 = state.selection && state.selection.type === "rail" && state.selection.uid === rl.id;
         var rPt = this._plateToScreen2D(state, rl.x_start_mm, rl.y_mm + 17.5);
         var rw = (rl.x_end_mm - rl.x_start_mm) * tr.scale;
         var rh = 35 * tr.scale;
+        this.hitBoxes.push({ type: "rail", uid: rl.id, x1: rPt.sx, y1: rPt.sy, x2: rPt.sx + rw, y2: rPt.sy + rh });
         ctx.save();
-        ctx.fillStyle = "#334155";
-        ctx.strokeStyle = "#CBD5E1";
+        ctx.fillStyle = isSelR2 ? "#1E40AF" : "#334155";
+        ctx.strokeStyle = isSelR2 ? "#38BDF8" : "#CBD5E1";
+        ctx.lineWidth = isSelR2 ? 2.5 : 1;
         ctx.fillRect(rPt.sx, rPt.sy, rw, rh);
         ctx.strokeRect(rPt.sx, rPt.sy, rw, rh);
         ctx.beginPath();
         ctx.setLineDash([4, 4]);
-        ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+        ctx.strokeStyle = isSelR2 ? "#7DD3FC" : "rgba(56, 189, 248, 0.35)";
         ctx.moveTo(rPt.sx, rPt.sy + rh / 2);
         ctx.lineTo(rPt.sx + rw, rPt.sy + rh / 2);
         ctx.stroke();
+        if (rw >= 65 && rh >= 10) {
+          ctx.setLineDash([]);
+          ctx.fillStyle = isSelR2 ? "#E0F2FE" : "#CBD5E1";
+          ctx.font = "bold 9px Consolas,monospace";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(rl.id + " (" + Math.round(rl.x_end_mm - rl.x_start_mm) + "mm)", rPt.sx + 5, rPt.sy + rh / 2);
+        }
         ctx.restore();
       }
     }
@@ -1240,12 +1373,24 @@
     if (state.layers.ducts_body) {
       for (var d = 0; d < state.ducts.length; d++) {
         var dk = state.ducts[d];
+        var isSelD2 = state.selection && state.selection.type === "duct" && state.selection.uid === dk.id;
         var dp = this._plateToScreen2D(state, dk.x_mm, dk.y_mm + dk.height_mm);
+        var dw2 = dk.width_mm * tr.scale;
+        var dh2 = dk.height_mm * tr.scale;
+        this.hitBoxes.push({ type: "duct", uid: dk.id, x1: dp.sx, y1: dp.sy, x2: dp.sx + dw2, y2: dp.sy + dh2 });
         ctx.save();
-        ctx.fillStyle = state.layers.ducts_cover ? "rgba(71, 85, 105, 0.78)" : "rgba(51, 65, 85, 0.45)";
-        ctx.strokeStyle = "#64748B";
-        ctx.fillRect(dp.sx, dp.sy, dk.width_mm * tr.scale, dk.height_mm * tr.scale);
-        ctx.strokeRect(dp.sx, dp.sy, dk.width_mm * tr.scale, dk.height_mm * tr.scale);
+        ctx.fillStyle = isSelD2 ? "rgba(14, 165, 233, 0.45)" : (state.layers.ducts_cover ? "rgba(71, 85, 105, 0.78)" : "rgba(51, 65, 85, 0.45)");
+        ctx.strokeStyle = isSelD2 ? "#38BDF8" : "#64748B";
+        ctx.lineWidth = isSelD2 ? 2.5 : 1;
+        ctx.fillRect(dp.sx, dp.sy, dw2, dh2);
+        ctx.strokeRect(dp.sx, dp.sy, dw2, dh2);
+        if ((dw2 >= 42 && dh2 >= 12) || (dh2 >= 42 && dw2 >= 12)) {
+          ctx.fillStyle = isSelD2 ? "#E0F2FE" : "#94A3B8";
+          ctx.font = "bold 8px Consolas,monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(dk.id, dp.sx + dw2 / 2, dp.sy + dh2 / 2);
+        }
         ctx.restore();
       }
     }
@@ -1727,6 +1872,24 @@
       ctx.strokeStyle = "#F59E0B";
       ctx.lineWidth = 6;
       ctx.beginPath(); ctx.moveTo(b1.sx, b1.sy); ctx.lineTo(b2.sx, b2.sy); ctx.stroke();
+      ctx.restore();
+    }
+    if (this.ductDraft && this.viewMode !== "sld") {
+      var d1, d2;
+      if (this.viewMode === "2d") {
+        d1 = this._plateToScreen2D(state, this.ductDraft.x1, this.ductDraft.y1);
+        d2 = this._plateToScreen2D(state, this.ductDraft.x2, this.ductDraft.y2);
+      } else {
+        var dw1 = this._plateToWorld3D(state, this.ductDraft.x1, this.ductDraft.y1, 32);
+        var dw2 = this._plateToWorld3D(state, this.ductDraft.x2, this.ductDraft.y2, 32);
+        d1 = this._projectWorld(state, dw1.x, dw1.y, dw1.z);
+        d2 = this._projectWorld(state, dw2.x, dw2.y, dw2.z);
+      }
+      ctx.save();
+      ctx.strokeStyle = "#38BDF8";
+      ctx.lineWidth = 10;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.moveTo(d1.sx, d1.sy); ctx.lineTo(d2.sx, d2.sy); ctx.stroke();
       ctx.restore();
     }
 
