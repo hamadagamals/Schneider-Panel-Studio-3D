@@ -376,7 +376,8 @@
       if (pick && (pick.kind === "component" || pick.kind === "busbar" || pick.kind === "wire")) {
         ROOT.State.setSelection({ type: pick.kind, uid: pick.uid });
         ROOT.State.traceSelection(null, null);
-        if (pick.kind === "component" && (self.viewMode === "2d" || (self.viewMode === "3d" && Math.abs(self.cam.yawDeg) < 25))) {
+        var canDragInView = (self.viewMode === "2d" || (self.viewMode === "3d" && Math.abs(self.cam.yawDeg) < 70));
+        if (pick.kind === "component" && canDragInView) {
           var c = ROOT.State.findCompByUid(pick.uid);
           var mmC = self._screenToPlateApprox(state, pt.x, pt.y);
           if (c) {
@@ -385,6 +386,18 @@
               uid: c.uid,
               offsetX: mmC.x - c.x_mm,
               offsetY: mmC.y - c.y_mm,
+              committedUndo: false
+            };
+          }
+        } else if (pick.kind === "busbar" && canDragInView) {
+          var bbDrag = ROOT.State.findBusbarByUid(pick.uid);
+          var mmBDrag = self._screenToPlateApprox(state, pt.x, pt.y);
+          if (bbDrag) {
+            self.drag = {
+              type: "move_busbar",
+              uid: bbDrag.uid,
+              lastPlateX: mmBDrag.x,
+              lastPlateY: mmBDrag.y,
               committedUndo: false
             };
           }
@@ -442,6 +455,17 @@
         self.drag.committedUndo = true;
         self.snapGuides = (res && res.guides) ? res.guides : { railY: null, snapX: null };
         self.render();
+      } else if (self.drag.type === "move_busbar") {
+        var mmMb = self._screenToPlateApprox(state, pt.x, pt.y);
+        var dxMb = mmMb.x - self.drag.lastPlateX;
+        var dyMb = mmMb.y - self.drag.lastPlateY;
+        if (Math.abs(dxMb) >= 0.5 || Math.abs(dyMb) >= 0.5) {
+          ROOT.State.moveBusbar(self.drag.uid, dxMb, dyMb, !self.drag.committedUndo);
+          self.drag.lastPlateX = mmMb.x;
+          self.drag.lastPlateY = mmMb.y;
+          self.drag.committedUndo = true;
+          self.render();
+        }
       } else if (self.drag.type === "busbar_vertex") {
         var mmV = self._screenToPlateApprox(state, pt.x, pt.y);
         ROOT.State.moveBusbarVertex(self.drag.uid, self.drag.index, mmV.x, mmV.y, !self.drag.committedUndo);
@@ -774,6 +798,30 @@
     for (var vc = 0; vc < visibleComps.length; vc++) {
       var item = visibleComps[vc];
       this._drawComponentFaceplate(ctx, state, item.comp, item.spec, item.isSel, item.isCol, item.dim);
+    }
+
+    // 5b. 3D Copper Busbar Vertex Grips (draggable in 3D just like 2D!)
+    if (state.layers.busbars && (this.toolMode === "select" || (state.selection && state.selection.type === "busbar"))) {
+      for (var bg = 0; bg < state.busbars.length; bg++) {
+        var bbg = state.busbars[bg];
+        var isSelBg = state.selection && state.selection.type === "busbar" && state.selection.uid === bbg.uid;
+        if (!isSelBg && this.toolMode !== "select") continue;
+        var gz = (bbg.z_mm || 48) + 8;
+        for (var gv = 0; gv < bbg.points.length; gv++) {
+          var gp = bbg.points[gv];
+          var gw3 = this._plateToWorld3D(state, gp.x, gp.y, gz);
+          var gss = this._projectWorld(state, gw3.x, gw3.y, gw3.z);
+          this.busbarVertexHits.push({ uid: bbg.uid, index: gv, sx: gss.sx, sy: gss.sy });
+          var gHalf = isSelBg ? 4.5 : 3;
+          ctx.save();
+          ctx.fillStyle = isSelBg ? "#FACC15" : "#F59E0B";
+          ctx.strokeStyle = "#0F172A";
+          ctx.lineWidth = 1;
+          ctx.fillRect(gss.sx - gHalf, gss.sy - gHalf, gHalf * 2, gHalf * 2);
+          ctx.strokeRect(gss.sx - gHalf, gss.sy - gHalf, gHalf * 2, gHalf * 2);
+          ctx.restore();
+        }
+      }
     }
 
     // 6. Routed 3D Wires + Ferrule Coding Tags (drawn cleanly in front/along ducts)
@@ -1375,8 +1423,16 @@
       }
     }
     if (this.busbarDraft && this.viewMode !== "sld") {
-      var b1 = this.viewMode === "2d" ? this._plateToScreen2D(state, this.busbarDraft.x1, this.busbarDraft.y1) : { sx: this.mouseScreen.x, sy: this.mouseScreen.y };
-      var b2 = this.viewMode === "2d" ? this._plateToScreen2D(state, this.busbarDraft.x2, this.busbarDraft.y2) : { sx: this.mouseScreen.x, sy: this.mouseScreen.y };
+      var b1, b2;
+      if (this.viewMode === "2d") {
+        b1 = this._plateToScreen2D(state, this.busbarDraft.x1, this.busbarDraft.y1);
+        b2 = this._plateToScreen2D(state, this.busbarDraft.x2, this.busbarDraft.y2);
+      } else {
+        var bw1 = this._plateToWorld3D(state, this.busbarDraft.x1, this.busbarDraft.y1, 48);
+        var bw2 = this._plateToWorld3D(state, this.busbarDraft.x2, this.busbarDraft.y2, 48);
+        b1 = this._projectWorld(state, bw1.x, bw1.y, bw1.z);
+        b2 = this._projectWorld(state, bw2.x, bw2.y, bw2.z);
+      }
       ctx.save();
       ctx.strokeStyle = "#F59E0B";
       ctx.lineWidth = 6;

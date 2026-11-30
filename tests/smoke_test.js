@@ -84,4 +84,25 @@ assert.ok(PS.Exporters.buildCncDrillingCsv(st).length > 100, "CNC CSV check");
 assert.strictEqual(JSON.parse(PS.Exporters.buildAiEngPanelJson(st)).components.length, 32, "AIENGPANEL JSON count");
 assert.strictEqual(JSON.parse(PS.Exporters.buildUnifiedCatalogJson()).components.length, 76, "Unified catalog count");
 
+// Busbar full control + AI Copilot help/busbar tests
+const barCountBefore = st.busbars.length;
+const bb0 = st.busbars[0];
+const origY0 = bb0.points[0].y;
+assert.strictEqual(PS.State.moveBusbar(bb0.uid, 0, -30, true), true, "moveBusbar works");
+assert.strictEqual(bb0.points[0].y, origY0 - 30, "moveBusbar Y updated");
+assert.strictEqual(PS.State.updateBusbarProperties(bb0.uid, { phase: "L2", z_mm: 64 }), true, "updateBusbarProperties works");
+assert.strictEqual(bb0.z_mm, 64, "busbar Z updated");
+assert.strictEqual(PS.State.rotateBusbar90(bb0.uid), true, "rotateBusbar90 works");
+
+const helpRes = PS.AICopilot.executeLocalCommand("لية مش عارف اتحكم في بارت النحاس");
+assert.strictEqual(helpRes.appliedCount, 0, "Help question should not mutate panel");
+assert.strictEqual(PS.State.get().busbars.length, barCountBefore, "Help question must not add a busbar");
+assert.ok(helpRes.text.includes("3D") && helpRes.text.includes("السحب المباشر"), "Help response gives actionable busbar steps");
+
+PS.State.setSelection({ type: "busbar", uid: bb0.uid });
+const yBeforeAi = bb0.points[0].y;
+const aiMoveRes = PS.AICopilot.executeLocalCommand("ارفع البارة 40");
+assert.strictEqual(aiMoveRes.appliedCount, 1, "AI move busbar applies");
+assert.strictEqual(bb0.points[0].y, yBeforeAi + 40, "AI move busbar shifts Y by +40");
+
 console.log("SMOKE_SUITE=PASSED");

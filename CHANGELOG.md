@@ -2,6 +2,18 @@
 
 All notable changes to **Schneider 3D Switchgear Panel Studio** are documented in this file.
 
+## [2.1.0] — 2026-11-30 (Full 3D/2D Busbar Control & Smarter AI Copilot)
+### Added
+- **Direct 3D & 2D Busbar Manipulation (`js/panel_state.js`, `js/engine3d.js`):**
+  - Drag copper busbars directly by body in both **3D Isometric** (widened drag threshold to `|yaw| < 70°`) and **2D CAD** views via new `moveBusbar(uid, dx, dy, commitUndo)`.
+  - Added 3D projected yellow endpoint grips (`busbarVertexHits`) so busbar ends can be stretched/shortened in **3D** just like 2D, plus fixed 3D live preview while drawing new busbars.
+  - Added `rotateBusbar90(uid)` and `updateBusbarProperties(uid, patch)` (phase, depth `Z`, start/end `X1/Y1/X2/Y2`).
+- **Upgraded Busbar Inspector & Keyboard Nudging (`js/app.js`):**
+  - Added Phase selector, `Z` depth input, `X1/Y1/X2/Y2` coordinate inputs, quick directional nudge buttons (`↑ ↓ ← →` 20 mm), `Rotate 90°`, and global `ArrowUp/Down/Left/Right` (`15 mm` / `Shift+Arrow` `2 mm`) nudging for selected busbars and components.
+- **Smarter AI Panel Copilot (`js/ai_copilot.js`):**
+  - Recognizes Arabic help/how-to questions (e.g. `"لية مش عارف اتحكم في بارت النحاس"`) and gives exact control guidance without accidentally mutating the panel or dumping the full audit report.
+  - Added offline & cloud actions for `move_busbar` and `rotate_busbar` (`"ارفع البارة 40"`, `"اقلب البارة رأسي"`, `"احذف البارة"`), and restricted `"add_busbar"` strictly to explicit add/draw commands.
+
 ## [2.0.1] — 2026-11-30 (Hardening, Clearance Tuning & CI Automation)
 ### Fixed
 - **PowerShell 5.1 Native Command Guard (`VERIFY-AND-PUBLISH-GITHUB.ps1`):** Added `Invoke-NativeQuiet` so external CLI stderr output under `$ErrorActionPreference = "Stop"` does not abort `gh repo view`, `git rev-parse`, or GitHub Pages checks.

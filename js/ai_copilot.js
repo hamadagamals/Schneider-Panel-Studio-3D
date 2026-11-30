@@ -234,6 +234,26 @@
         var pl = ROOT.State.get().plate;
         ROOT.State.addBusbar(act.phase || "L1", act.spec || "40x5 Cu", act.x1_mm || 90, act.y1_mm || Math.round(pl.height_mm * 0.65), act.x2_mm || (pl.width_mm - 90), act.y2_mm || Math.round(pl.height_mm * 0.65), !!act.bent);
         log.push("تمت إضافة بارة " + (act.phase || "L1") + " (" + (act.spec || "40x5 Cu") + ")");
+      } else if (type === "move_busbar") {
+        var bSt = ROOT.State.get();
+        var tb = null;
+        if (act.uid) tb = ROOT.State.findBusbarByUid(act.uid);
+        if (!tb && act.tag) tb = bSt.busbars.filter(function (x) { return String(x.tag).toUpperCase() === String(act.tag).toUpperCase(); })[0];
+        if (!tb && bSt.selection && bSt.selection.type === "busbar") tb = ROOT.State.findBusbarByUid(bSt.selection.uid);
+        if (!tb && bSt.busbars.length > 0) tb = bSt.busbars[0];
+        if (tb && ROOT.State.moveBusbar(tb.uid, act.dx_mm || 0, act.dy_mm || 0, true)) {
+          log.push("تم تحريك البارة " + tb.tag + " (" + (act.dx_mm || 0) + ", " + (act.dy_mm || 0) + " mm)");
+        }
+      } else if (type === "rotate_busbar") {
+        var rSt = ROOT.State.get();
+        var rb = null;
+        if (act.uid) rb = ROOT.State.findBusbarByUid(act.uid);
+        if (!rb && act.tag) rb = rSt.busbars.filter(function (x) { return String(x.tag).toUpperCase() === String(act.tag).toUpperCase(); })[0];
+        if (!rb && rSt.selection && rSt.selection.type === "busbar") rb = ROOT.State.findBusbarByUid(rSt.selection.uid);
+        if (!rb && rSt.busbars.length > 0) rb = rSt.busbars[0];
+        if (rb && ROOT.State.rotateBusbar90(rb.uid)) {
+          log.push("تم تدوير البارة " + rb.tag + " 90°");
+        }
       } else if (type === "auto_organize") {
         ROOT.State.autoOrganizePanel();
         log.push("تم تنظيم جميع مكونات اللوحة تلقائياً.");
@@ -320,8 +340,83 @@
       return { text: "🏷️ تم إعادة ترميز جميع الأسلاك تلقائياً بنظام (" + scheme + ").", appliedCount: 1, mode: "local" };
     }
 
-    // 8. Add Busbar
-    if (/بارة|بارات|busbar/i.test(low)) {
+    var busbarWord = /بارة|بارت|بارات|البارة|البار|نحاس|busbar/i.test(low);
+    var isHelpQuestion = /ليه|لية|ازاي|إزاي|كيف|مش عارف|اتحكم|أتحكم|مقدرش|ما بقدرش|الطريقة|شرح|why|how|help/i.test(low);
+
+    // 0. Interactive Help / Q&A (Busbar control & AI mode explanation)
+    if (isHelpQuestion && busbarWord) {
+      return {
+        text:
+          "🟧 طرق التحكم الكاملة في بارات النحاس باللوحة:\n" +
+          "1️⃣ السحب المباشر بالماوس (3D و2D): اضغط على أداة «🖱️ تحديد / نقل»، ثم اسحب أي بارة نحاس أو اسحب المربعات الصفراء عند طرفيها لتطويلها أو تقصيرها.\n" +
+          "2️⃣ لوحة الخصائص والأسهم: عند تحديد أي بارة، يمكنك تعديل الفازة والعمق Z والإحداثيات X1/Y1/X2/Y2، أو استخدام أزرار الاتجاه (↑ ↓ ← →) أو أسهم الكيبورد، وتدويرها 90° (أفقي/رأسي) أو إضافة زاوية ثني 90°.\n" +
+          "3️⃣ عبر أوامر المساعد هنا: اكتب مثلاً «ارفع البارة 50» أو «نزل البارة 30» أو «اقلب البارة رأسي» أو «اضف بارة 60x10».\n" +
+          "4️⃣ لرسم بارة حرة: اختر «🟧 سحب بارة» من الشريط العلوي واضغط نقطتين على اللوحة.",
+        appliedCount: 0,
+        mode: "local"
+      };
+    }
+
+    if (/رد جاهز|سحابي|api|gemini|openai|ذكاء/i.test(low) && !/أضف|اضف|add/i.test(low)) {
+      return {
+        text:
+          "ℹ️ الوضع الحالي هو «المحرك الهندسي الفوري Offline» (يعمل بدون إنترنت عبر قواعد هندسية سريعة لتعديل اللوحة وفحص الحرارة والخلوص، ولا يملك محادثة حرة كاملة).\n" +
+          "🔌 لتفعيل المحادثة الحرة بالذكاء الاصطناعي مع رؤية صورة اللوحة، افتح «⚙️ إعدادات الربط السحابي (Gemini / OpenAI)» بالأسفل وأدخل API Key الخاص بك.",
+        appliedCount: 0,
+        mode: "local"
+      };
+    }
+
+    // 7b. Manipulate existing Busbar (Move / Rotate / Bend / Delete)
+    var stCur = ROOT.State.get();
+    var targetBb = null;
+    var tagBbMatch = txt.match(/\b(BB-[A-Z0-9_-]+|DROP-[A-Z0-9_-]+|RISER-[A-Z0-9_-]+)\b/i);
+    if (tagBbMatch) {
+      targetBb = stCur.busbars.filter(function (x) { return String(x.tag).toUpperCase() === tagBbMatch[1].toUpperCase(); })[0];
+    }
+    if (!targetBb && stCur.selection && stCur.selection.type === "busbar") {
+      targetBb = ROOT.State.findBusbarByUid(stCur.selection.uid);
+    }
+    if (!targetBb && stCur.busbars.length > 0) targetBb = stCur.busbars[0];
+
+    if (busbarWord || (stCur.selection && stCur.selection.type === "busbar")) {
+      if (/اقلب|دور|لف|رأسي|راسي|أفقي|افقي|rotate/i.test(low) && targetBb) {
+        ROOT.State.rotateBusbar90(targetBb.uid);
+        ROOT.State.setSelection({ type: "busbar", uid: targetBb.uid });
+        return { text: "🔄 تم تدوير البارة " + targetBb.tag + " بزاوية 90° وتحديث اتجاهها على اللوحة.", appliedCount: 1, mode: "local" };
+      }
+      if (/ثني|زاوية|كوع|bend/i.test(low) && targetBb) {
+        ROOT.State.addOrToggle90Bend(targetBb.uid);
+        ROOT.State.setSelection({ type: "busbar", uid: targetBb.uid });
+        return { text: "📐 تم تبديل زاوية الثني 90° للبارة " + targetBb.tag + ".", appliedCount: 1, mode: "local" };
+      }
+      if ((/حرك|ارفع|نزل|يمين|شمال|يسار|فوق|تحت|move/i.test(low)) && targetBb) {
+        var distM = low.match(/(\d+(?:\.\d+)?)/);
+        var stepMm = distM ? Math.round(parseFloat(distM[1])) : 40;
+        var dx = 0, dy = 0;
+        if (/يمين|right/i.test(low)) dx = stepMm;
+        else if (/شمال|يسار|left/i.test(low)) dx = -stepMm;
+        else if (/نزل|تحت|أسفل|اسفل|down/i.test(low)) dy = -stepMm;
+        else dy = stepMm; // ارفع / فوق / move default up
+        ROOT.State.moveBusbar(targetBb.uid, dx, dy, true);
+        ROOT.State.setSelection({ type: "busbar", uid: targetBb.uid });
+        var p0 = targetBb.points[0] || { x: 0, y: 0 };
+        return {
+          text: "🟧 تم تحريك البارة " + targetBb.tag + " بمقدار (" + dx + ", " + dy + " mm) — الموضع الحالي: X=" + p0.x + ", Y=" + p0.y + " mm.",
+          appliedCount: 1,
+          mode: "local"
+        };
+      }
+      if (/احذف|امسح|شيل|delete|remove/i.test(low) && busbarWord && targetBb) {
+        var delTag = targetBb.tag;
+        ROOT.State.setSelection({ type: "busbar", uid: targetBb.uid });
+        ROOT.State.deleteSelected();
+        return { text: "🗑️ تم حذف البارة " + delTag + " من اللوحة (Ctrl+Z للتراجع).", appliedCount: 1, mode: "local" };
+      }
+    }
+
+    // 8. Add Busbar (explicit add/draw intent only)
+    if (busbarWord && /أضف|اضف|ضف|إضافة|اضافة|ارسم|ضع|جديد|جديدة|add|create|draw|insert/i.test(low)) {
       var bbSpecMatch = txt.match(/(\d+(?:\.\d+)?\s*[x×]\s*\d+(?:\.\d+)?|\d+\s*A)/i);
       var bbSpec = bbSpecMatch ? bbSpecMatch[1] : "40x5 Cu";
       var plB = ROOT.State.get().plate;
@@ -344,9 +439,15 @@
       return { text: "❓ لم أتمكن من تحديد الموديل بدقة. جرب كتابة الكود (مثل LV525333 أو LV510934) أو الاسم (مثل: أضف قاطع CVS100BS 40A أو CVS400F 3P).", appliedCount: 0, mode: "local" };
     }
 
-    // Fallback: Run live audit + help hints
+    // Fallback: Concise guidance instead of blindly dumping the full audit report
     return {
-      text: runFullEngineeringAudit() + "\n\n💡 أمثلة أوامر سريعة: «أضف قاطع CVS100BS 40A» | «حرارة خارجية 50» | «تفعيل تخريم CNC» | «إضافة بارة 60x10» | «تنظيم تلقائي».",
+      text:
+        "💬 لم أفهم هذا الطلب كأمر هندسي مباشر في وضع Offline المحلي.\n" +
+        "يمكنك تجربة أوامر مثل:\n" +
+        "• «فحص الأخطاء والحرارة» أو «تنظيم تلقائي»\n" +
+        "• «أضف قاطع CVS100BS 40A» | «حرارة خارجية 50»\n" +
+        "• «ارفع البارة 40» | «اقلب البارة رأسي» | «أضف بارة 60x10»\n\n" +
+        "🔌 أو اربط Gemini / OpenAI API Key من «⚙️ إعدادات الربط السحابي» بالأسفل للمحادثة الحرة مع رؤية اللوحة.",
       appliedCount: 0,
       mode: "local"
     };
@@ -367,7 +468,7 @@
     var sysPrompt = "You are a senior Schneider Electric switchgear & panel design AI integrated directly inside Schneider 3D Switchgear Panel Studio.\n" +
       "Analyze the live Digital Twin JSON and panel image. Reply concisely in Arabic (with exact numbers/catalog SKUs).\n" +
       "If structural edits are requested, include a single ```json code block at the end: {\"actions\":[{\"action\":\"add_component\",\"part_number\":\"LV510934\"},{\"action\":\"set_environment\",\"ambient_c\":50}]}.\n" +
-      "Available actions: add_component, move_component, set_environment, change_enclosure, add_busbar, auto_organize, toggle_layer, recode_wires.\n\nLIVE DIGITAL TWIN JSON:\n" + twinJson;
+      "Available actions: add_component, move_component, set_environment, change_enclosure, add_busbar, move_busbar, rotate_busbar, auto_organize, toggle_layer, recode_wires.\n\nLIVE DIGITAL TWIN JSON:\n" + twinJson;
 
     var imgBase64 = "";
     if (settings.includeVision && canvasEl) {

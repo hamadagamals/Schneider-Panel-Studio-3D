@@ -277,21 +277,52 @@
       for (var i = 0; i < b.points.length - 1; i++) {
         lenMm += Math.hypot(b.points[i + 1].x - b.points[i].x, b.points[i + 1].y - b.points[i].y);
       }
+      var pStart = b.points[0] || { x: 0, y: 0 };
+      var pEnd = b.points[b.points.length - 1] || pStart;
       body.innerHTML =
         '<div class="form-box"><h4>🟧 البارة النحاس: ' + escapeHtml(b.tag) + ' (' + escapeHtml(b.spec_label) + ')</h4>' +
         '<div style="font-size:11px; color:var(--muted); margin-bottom:7px;">السعة: <b style="color:#fbbf24;">' + b.ampacity_a + ' A</b> | الطول: <b>' + Math.round(lenMm) + ' mm</b> | نقاط الثني: <b>' + b.points.length + '</b></div>' +
+        '<div class="field-row"><span>الفازة:</span><select id="insBbPhase"><option value="L1">L1</option><option value="L2">L2</option><option value="L3">L3</option><option value="N">N</option><option value="PE">PE</option></select></div>' +
+        '<div class="field-row"><span>العمق Z (mm):</span><input type="number" id="insBbZ" value="' + Math.round(b.z_mm || 48) + '"/></div>' +
+        '<div class="field-row"><span>البداية X1 / Y1:</span><div style="display:flex;gap:4px;"><input type="number" id="insBbX1" style="width:64px" value="' + Math.round(pStart.x) + '"/><input type="number" id="insBbY1" style="width:64px" value="' + Math.round(pStart.y) + '"/></div></div>' +
+        '<div class="field-row"><span>النهاية X2 / Y2:</span><div style="display:flex;gap:4px;"><input type="number" id="insBbX2" style="width:64px" value="' + Math.round(pEnd.x) + '"/><input type="number" id="insBbY2" style="width:64px" value="' + Math.round(pEnd.y) + '"/></div></div>' +
         '<div class="field-row"><span>أدخل مقاس (أو 28x6):</span><input type="text" id="insBbInput" value="' + escapeHtml(b.spec_label) + '"/></div>' +
-        '<div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:8px;">' +
+        '<div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:7px;">' +
+        '<button class="btn btn-sm btn-schneider" id="btnBbApplyPos">✓ تطبيق الإحداثيات</button>' +
+        '<button class="btn btn-sm" id="btnBbUp" title="تحريك لأعلى 20mm">↑</button>' +
+        '<button class="btn btn-sm" id="btnBbDown" title="تحريك لأسفل 20mm">↓</button>' +
+        '<button class="btn btn-sm" id="btnBbRight" title="تحريك لليمين 20mm">→</button>' +
+        '<button class="btn btn-sm" id="btnBbLeft" title="تحريك لليسار 20mm">←</button>' +
+        '</div>' +
+        '<div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:6px;">' +
         '<button class="btn btn-sm btn-copper" id="btnBbResize">📏 ضبط لأقرب مقاس DIN</button>' +
+        '<button class="btn btn-sm" id="btnBbRotate">🔄 تدوير 90° (أفقي/رأسي)</button>' +
         '<button class="btn btn-sm" id="btnBbBend">📐 ' + (b.points.length > 2 ? "إزالة زاوية 90°" : "إضافة زاوية 90°") + '</button>' +
         '<button class="btn btn-sm btn-danger" id="btnBbDel">🗑 حذف البارة</button>' +
         '</div>' +
-        '<div style="font-size:10.5px; color:var(--muted); margin-top:6px;">ملاحظة: في وضع 2D CAD يمكنك سحب المربعات الصفراء على طرفي البارة لتطويلها أو تقصيرها بالماوس.</div></div>';
+        '<div style="font-size:10.5px; color:var(--muted); margin-top:6px;">تلميح: اسحب البارة مباشرة بالماوس (في وضع 3D و2D)، أو اسحب المربعات الصفراء عند طرفيها لتطويلها، أو استخدم أسهم الكيبورد.</div></div>';
 
+      $("insBbPhase").value = b.phase || "L1";
+      $("btnBbApplyPos").onclick = function () {
+        ROOT.State.updateBusbarProperties(b.uid, {
+          phase: $("insBbPhase").value,
+          z_mm: parseFloat($("insBbZ").value),
+          x1: parseFloat($("insBbX1").value),
+          y1: parseFloat($("insBbY1").value),
+          x2: parseFloat($("insBbX2").value),
+          y2: parseFloat($("insBbY2").value)
+        });
+        setStatus("تم تحديث إحداثيات وعمق البارة " + b.tag);
+      };
+      $("btnBbUp").onclick = function () { ROOT.State.moveBusbar(b.uid, 0, 20, true); };
+      $("btnBbDown").onclick = function () { ROOT.State.moveBusbar(b.uid, 0, -20, true); };
+      $("btnBbRight").onclick = function () { ROOT.State.moveBusbar(b.uid, 20, 0, true); };
+      $("btnBbLeft").onclick = function () { ROOT.State.moveBusbar(b.uid, -20, 0, true); };
       $("btnBbResize").onclick = function () {
         var matched = ROOT.State.resizeBusbarStandard(b.uid, $("insBbInput").value);
         if (matched) setStatus("تم ضبط البارة لأقرب مقاس قياسي DIN 43671: " + matched.spec + " (" + matched.ampacity_a + "A)");
       };
+      $("btnBbRotate").onclick = function () { ROOT.State.rotateBusbar90(b.uid); };
       $("btnBbBend").onclick = function () { ROOT.State.addOrToggle90Bend(b.uid); };
       $("btnBbDel").onclick = function () { ROOT.State.deleteSelected(); };
     } else if (sel.type === "wire") {
@@ -832,11 +863,28 @@
       });
     }
 
-    // Global Delete / Ctrl+Z shortcut
+    // Global Delete / Ctrl+Z / Arrow nudge shortcuts
     global.addEventListener("keydown", function (e) {
       if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
-      if (e.key === "Delete") ROOT.State.deleteSelected();
-      else if (e.ctrlKey && e.key.toLowerCase() === "z") { e.preventDefault(); ROOT.State.undo(); }
+      if (e.key === "Delete") {
+        ROOT.State.deleteSelected();
+      } else if (e.ctrlKey && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        ROOT.State.undo();
+      } else if (e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        var curSt = ROOT.State.get();
+        if (!curSt.selection) return;
+        e.preventDefault();
+        var step = e.shiftKey ? 2 : 15;
+        var dx = e.key === "ArrowRight" ? step : (e.key === "ArrowLeft" ? -step : 0);
+        var dy = e.key === "ArrowUp" ? step : (e.key === "ArrowDown" ? -step : 0);
+        if (curSt.selection.type === "busbar") {
+          ROOT.State.moveBusbar(curSt.selection.uid, dx, dy, true);
+        } else if (curSt.selection.type === "component") {
+          var selC = ROOT.State.findCompByUid(curSt.selection.uid);
+          if (selC) ROOT.State.moveComponent(selC.uid, selC.x_mm + dx, selC.y_mm + dy, true);
+        }
+      }
     });
 
     ROOT.UI = {

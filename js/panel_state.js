@@ -640,10 +640,101 @@
     var bb = findBusbarByUid(uid);
     if (!bb || idx < 0 || idx >= bb.points.length) return;
     if (commitUndo) pushUndoSnapshot();
-    var cx = Math.max(55, Math.min(state.plate.width_mm - 55, Math.round(newX)));
-    var cy = Math.max(40, Math.min(state.plate.height_mm - 40, Math.round(newY)));
+    var cx = Math.max(10, Math.min(state.plate.width_mm - 10, Math.round(newX)));
+    var cy = Math.max(10, Math.min(state.plate.height_mm - 10, Math.round(newY)));
     bb.points[idx] = { x: cx, y: cy };
     emitChange("move_busbar_vertex");
+  }
+
+  function moveBusbar(uid, dx, dy, commitUndo) {
+    var bb = findBusbarByUid(uid);
+    if (!bb || !bb.points || bb.points.length === 0) return false;
+    if (commitUndo) pushUndoSnapshot();
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (var i = 0; i < bb.points.length; i++) {
+      if (bb.points[i].x < minX) minX = bb.points[i].x;
+      if (bb.points[i].x > maxX) maxX = bb.points[i].x;
+      if (bb.points[i].y < minY) minY = bb.points[i].y;
+      if (bb.points[i].y > maxY) maxY = bb.points[i].y;
+    }
+    var margin = 10;
+    var rdx = Math.round(dx || 0);
+    var rdy = Math.round(dy || 0);
+    if (minX + rdx < margin) rdx = Math.round(margin - minX);
+    if (maxX + rdx > state.plate.width_mm - margin) rdx = Math.round(state.plate.width_mm - margin - maxX);
+    if (minY + rdy < margin) rdy = Math.round(margin - minY);
+    if (maxY + rdy > state.plate.height_mm - margin) rdy = Math.round(state.plate.height_mm - margin - maxY);
+    if (rdx === 0 && rdy === 0 && !commitUndo) return false;
+    for (var k = 0; k < bb.points.length; k++) {
+      bb.points[k] = { x: Math.round(bb.points[k].x + rdx), y: Math.round(bb.points[k].y + rdy) };
+    }
+    emitChange("move_busbar");
+    return true;
+  }
+
+  function rotateBusbar90(uid) {
+    var bb = findBusbarByUid(uid);
+    if (!bb || !bb.points || bb.points.length < 2) return false;
+    pushUndoSnapshot();
+    var cx = 0, cy = 0;
+    for (var i = 0; i < bb.points.length; i++) {
+      cx += bb.points[i].x;
+      cy += bb.points[i].y;
+    }
+    cx /= bb.points.length;
+    cy /= bb.points.length;
+    var rotated = [];
+    for (var j = 0; j < bb.points.length; j++) {
+      var rx = cx - (bb.points[j].y - cy);
+      var ry = cy + (bb.points[j].x - cx);
+      rotated.push({
+        x: Math.max(10, Math.min(state.plate.width_mm - 10, Math.round(rx))),
+        y: Math.max(10, Math.min(state.plate.height_mm - 10, Math.round(ry)))
+      });
+    }
+    bb.points = rotated;
+    emitChange("rotate_busbar");
+    return true;
+  }
+
+  function updateBusbarProperties(uid, patch) {
+    var bb = findBusbarByUid(uid);
+    if (!bb || !patch || typeof patch !== "object") return false;
+    pushUndoSnapshot();
+    if (typeof patch.tag === "string" && patch.tag.trim()) bb.tag = patch.tag.trim();
+    if (typeof patch.phase === "string" && PHASE_COLORS[patch.phase]) {
+      bb.phase = patch.phase;
+      bb.color = PHASE_COLORS[patch.phase];
+    }
+    if (typeof patch.z_mm !== "undefined" && !isNaN(parseFloat(patch.z_mm))) {
+      var maxZ = Math.max(40, ((state.enclosure && state.enclosure.depth_mm) || 300) - 40);
+      bb.z_mm = Math.max(15, Math.min(maxZ, Math.round(parseFloat(patch.z_mm))));
+    }
+    if (Array.isArray(patch.points) && patch.points.length >= 2) {
+      bb.points = patch.points.map(function (pt) {
+        return {
+          x: Math.max(10, Math.min(state.plate.width_mm - 10, Math.round(pt.x))),
+          y: Math.max(10, Math.min(state.plate.height_mm - 10, Math.round(pt.y)))
+        };
+      });
+    } else if (
+      typeof patch.x1 !== "undefined" && typeof patch.y1 !== "undefined" &&
+      typeof patch.x2 !== "undefined" && typeof patch.y2 !== "undefined" &&
+      bb.points.length >= 2
+    ) {
+      var pts = cloneJson(bb.points);
+      pts[0] = {
+        x: Math.max(10, Math.min(state.plate.width_mm - 10, Math.round(patch.x1))),
+        y: Math.max(10, Math.min(state.plate.height_mm - 10, Math.round(patch.y1)))
+      };
+      pts[pts.length - 1] = {
+        x: Math.max(10, Math.min(state.plate.width_mm - 10, Math.round(patch.x2))),
+        y: Math.max(10, Math.min(state.plate.height_mm - 10, Math.round(patch.y2)))
+      };
+      bb.points = pts;
+    }
+    emitChange("update_busbar");
+    return true;
   }
 
   function getTerminalCoords3D(comp, termLabel) {
@@ -1522,6 +1613,9 @@
     resizeBusbarStandard: resizeBusbarStandard,
     addOrToggle90Bend: addOrToggle90Bend,
     moveBusbarVertex: moveBusbarVertex,
+    moveBusbar: moveBusbar,
+    rotateBusbar90: rotateBusbar90,
+    updateBusbarProperties: updateBusbarProperties,
     routeWire: routeWire,
     routeThreePhaseBundle: routeThreePhaseBundle,
     recodeAllWires: recodeAllWires,
