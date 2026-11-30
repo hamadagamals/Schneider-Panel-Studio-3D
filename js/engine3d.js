@@ -1,0 +1,1391 @@
+(function (global) {
+  "use strict";
+
+  var ROOT = global.PanelStudio = global.PanelStudio || {};
+
+  function Engine(canvas, callbacks) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d");
+    this.cb = callbacks || {};
+
+    this.viewMode = "3d"; // '3d' | '2d' | 'sld'
+    this.toolMode = "select"; // 'select' | 'orbit' | 'wire' | 'wire3p' | 'busbar' | 'trace'
+    this.wirePhase = "L1";
+    this.wireSizeMm2 = 4;
+    this.busbarPhase = "L1";
+    this.busbarSpec = "30x5 Cu";
+
+    // Camera for 3D
+    this.cam = {
+      yawDeg: -26,
+      pitchDeg: 16,
+      zoom: 1.0,
+      panX: 0,
+      panY: 0
+    };
+
+    // Camera for 2D CAD & SLD
+    this.cam2d = { zoom: 1.0, panX: 0, panY: 0 };
+
+    // Interaction state
+    this.drag = null;
+    this.hoverItem = null;
+    this.snapGuides = { railY: null, snapX: null };
+    this.wireSource = null; // { compUid, termLabel, x, y }
+    this.busbarDraft = null; // { x1, y1, x2, y2 }
+    this.cursorPlateMm = { x: 0, y: 0 };
+    this.mouseScreen = { x: 0, y: 0 };
+
+    // Last projected screen hit boxes / shapes for accurate picking
+    this.hitBoxes = [];
+    this.busbarVertexHits = [];
+    this.wireHitPaths = [];
+    this.terminalHits = [];
+
+    this._bindEvents();
+    this.resize();
+  }
+
+  Engine.prototype.resize = function () {
+    var rect = this.canvas.parentElement.getBoundingClientRect();
+    var dpr = Math.min(2, global.devicePixelRatio || 1);
+    var w = Math.max(320, Math.floor(rect.width));
+    var h = Math.max(240, Math.floor(rect.height));
+    if (this.canvas.width !== w * dpr || this.canvas.height !== h * dpr) {
+      this.canvas.width = w * dpr;
+      this.canvas.height = h * dpr;
+    }
+    this.cssW = w;
+    this.cssH = h;
+    this.dpr = dpr;
+    this.render();
+  };
+
+  Engine.prototype.setViewMode = function (mode) {
+    this.viewMode = mode || "3d";
+    this.wireSource = null;
+    this.busbarDraft = null;
+    this.render();
+  };
+
+  Engine.prototype.setToolMode = function (tool) {
+    this.toolMode = tool || "select";
+    this.wireSource = null;
+    this.busbarDraft = null;
+    this.render();
+  };
+
+  Engine.prototype.setCameraPreset = function (preset) {
+    if (preset === "iso" || preset === "reset") {
+      this.cam.yawDeg = -26;
+      this.cam.pitchDeg = 16;
+      this.cam.zoom = 1.0;
+      this.cam.panX = 0;
+      this.cam.panY = 0;
+    } else if (preset === "front") {
+      this.cam.yawDeg = 0;
+      this.cam.pitchDeg = 0;
+    } else if (preset === "side" || preset === "left") {
+      this.cam.yawDeg = -88;
+      this.cam.pitchDeg = 4;
+    } else if (preset === "right") {
+      this.cam.yawDeg = 88;
+      this.cam.pitchDeg = 4;
+    } else if (preset === "top") {
+      this.cam.yawDeg = 0;
+      this.cam.pitchDeg = 82;
+    } else if (preset === "back") {
+      this.cam.yawDeg = 180;
+      this.cam.pitchDeg = 4;
+    }
+    this.cam2d.zoom = 1.0;
+    this.cam2d.panX = 0;
+    this.cam2d.panY = 0;
+    this.render();
+  };
+
+  Engine.prototype._getLocalPt = function (ev) {
+    var rect = this.canvas.getBoundingClientRect();
+    return { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+  };
+
+  Engine.prototype._plateToWorld3D = function (state, px, py, pz) {
+    var enc = state.enclosure;
+    var pl = state.plate;
+    return {
+      x: (pl.offset_x_mm + px) - enc.width_mm / 2,
+      y: (pl.offset_y_mm + py) - enc.height_mm / 2,
+      z: (45 + pz) - enc.depth_mm / 2
+    };
+  };
+
+  Engine.prototype._projectWorld = function (state, wx, wy, wz) {
+    var enc = state.enclosure;
+    var yaw = this.cam.yawDeg * Math.PI / 180;
+    var pitch = this.cam.pitchDeg * Math.PI / 180;
+    var cy = Math.cos(yaw), sy = Math.sin(yaw);
+    var cp = Math.cos(pitch), sp = Math.sin(pitch);
+
+    // Yaw around Y
+    var x1 = wx * cy + wz * sy;
+    var z1 = -wx * sy + wz * cy;
+    // Pitch around X
+    var y2 = wy * cp - z1 * sp;
+    var z2 = wy * sp + z1 * cp;
+
+    var maxDim = Math.max(enc.height_mm, enc.width_mm, 800);
+    var camDist = maxDim * 2.55;
+    var denom = Math.max(200, camDist - z2);
+    var fitScale = Math.min((this.cssW - 90) / Math.max(enc.width_mm, enc.depth_mm * 0.9), (this.cssH - 90) / Math.max(enc.height_mm, 600)) * this.cam.zoom;
+    var persp = camDist / denom;
+
+    return {
+      sx: this.cssW / 2 + this.cam.panX + x1 * fitScale * persp,
+      sy: this.cssH / 2 + this.cam.panY - y2 * fitScale * persp,
+      z: z2,
+      scale: fitScale * persp
+    };
+  };
+
+  Engine.prototype._get2dTransform = function (state) {
+    var enc = state.enclosure;
+    var baseScale = Math.min((this.cssW - 110) / enc.width_mm, (this.cssH - 90) / enc.height_mm);
+    var scale = baseScale * this.cam2d.zoom;
+    var cx = this.cssW / 2 + this.cam2d.panX;
+    var cy = this.cssH / 2 + this.cam2d.panY;
+    var originX = cx - (enc.width_mm / 2 - state.plate.offset_x_mm) * scale;
+    var originY = cy + (enc.height_mm / 2 - state.plate.offset_y_mm) * scale;
+    return { scale: scale, originX: originX, originY: originY, encOriginX: cx - (enc.width_mm / 2) * scale, encOriginY: cy + (enc.height_mm / 2) * scale };
+  };
+
+  Engine.prototype._screenToPlate2D = function (state, sx, sy) {
+    var tr = this._get2dTransform(state);
+    return {
+      x: (sx - tr.originX) / tr.scale,
+      y: (tr.originY - sy) / tr.scale
+    };
+  };
+
+  Engine.prototype._plateToScreen2D = function (state, px, py) {
+    var tr = this._get2dTransform(state);
+    return {
+      sx: tr.originX + px * tr.scale,
+      sy: tr.originY - py * tr.scale,
+      scale: tr.scale
+    };
+  };
+
+  Engine.prototype._screenToPlateApprox = function (state, sx, sy) {
+    if (this.viewMode === "2d") return this._screenToPlate2D(state, sx, sy);
+    // Project 3D plate corners (z=22) and linearly map if near front; else fallback proportional
+    var p0 = this._plateToWorld3D(state, 0, 0, 22);
+    var pX = this._plateToWorld3D(state, state.plate.width_mm, 0, 22);
+    var pY = this._plateToWorld3D(state, 0, state.plate.height_mm, 22);
+    var s0 = this._projectWorld(state, p0.x, p0.y, p0.z);
+    var sX = this._projectWorld(state, pX.x, pX.y, pX.z);
+    var sY = this._projectWorld(state, pY.x, pY.y, pY.z);
+    var vx = sX.sx - s0.sx, vy = sX.sy - s0.sy;
+    var ux = sY.sx - s0.sx, uy = sY.sy - s0.sy;
+    var det = vx * uy - vy * ux;
+    if (Math.abs(det) < 1e-3) return { x: state.plate.width_mm / 2, y: state.plate.height_mm / 2 };
+    var dx = sx - s0.sx, dy = sy - s0.sy;
+    var a = (dx * uy - dy * ux) / det;
+    var b = (vx * dy - vy * dx) / det;
+    return { x: a * state.plate.width_mm, y: b * state.plate.height_mm };
+  };
+
+  Engine.prototype._distPointToSeg = function (px, py, x1, y1, x2, y2) {
+    var dx = x2 - x1, dy = y2 - y1;
+    var len2 = dx * dx + dy * dy;
+    if (len2 < 1e-6) return Math.hypot(px - x1, py - y1);
+    var t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / len2));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  };
+
+  Engine.prototype._pickAt = function (sx, sy) {
+    // 1. Check busbar vertex grips first in 2D/select mode
+    for (var vi = this.busbarVertexHits.length - 1; vi >= 0; vi--) {
+      var vh = this.busbarVertexHits[vi];
+      if (Math.hypot(sx - vh.sx, sy - vh.sy) <= 9) {
+        return { kind: "busbar_vertex", uid: vh.uid, index: vh.index };
+      }
+    }
+    // 2. Check terminal dots if wire/wire3p tool
+    if (this.toolMode === "wire" || this.toolMode === "wire3p") {
+      for (var ti = this.terminalHits.length - 1; ti >= 0; ti--) {
+        var th = this.terminalHits[ti];
+        if (Math.hypot(sx - th.sx, sy - th.sy) <= 10) {
+          return { kind: "terminal", compUid: th.compUid, termLabel: th.termLabel, sx: th.sx, sy: th.sy };
+        }
+      }
+    }
+    // 3. Check wires (trace mode prioritizes wires, normal select too)
+    for (var wi = this.wireHitPaths.length - 1; wi >= 0; wi--) {
+      var wh = this.wireHitPaths[wi];
+      for (var s = 0; s < wh.pts.length - 1; s++) {
+        if (this._distPointToSeg(sx, sy, wh.pts[s].sx, wh.pts[s].sy, wh.pts[s + 1].sx, wh.pts[s + 1].sy) <= 6.5) {
+          return { kind: "wire", uid: wh.uid };
+        }
+      }
+    }
+    // 4. Check components & busbars in reverse draw order (front-most first)
+    for (var hi = this.hitBoxes.length - 1; hi >= 0; hi--) {
+      var hb = this.hitBoxes[hi];
+      if (sx >= hb.x1 && sx <= hb.x2 && sy >= hb.y1 && sy <= hb.y2) {
+        return { kind: hb.type, uid: hb.uid };
+      }
+    }
+    return null;
+  };
+
+  Engine.prototype._bindEvents = function () {
+    var self = this;
+
+    this.canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+    this.canvas.addEventListener("dragover", function (e) {
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+      var pt = self._getLocalPt(e);
+      var state = ROOT.State.get();
+      var mm = self._screenToPlateApprox(state, pt.x, pt.y);
+      self.cursorPlateMm = mm;
+      var part = e.dataTransfer ? e.dataTransfer.getData("text/plain") : "";
+      if (!part && ROOT.dragPartNumber) part = ROOT.dragPartNumber;
+      var spec = ROOT.Catalog.findComponent(part);
+      if (spec) {
+        var snapped = ROOT.State.snapComponentPosition(spec, mm.x - spec.width_mm / 2, mm.y - spec.height_mm / 2, null);
+        self.snapGuides = snapped.guides || { railY: null, snapX: null };
+        self.dragGhost = { spec: spec, x: snapped.x_mm, y: snapped.y_mm };
+      }
+      self.render();
+    });
+
+    this.canvas.addEventListener("dragleave", function () {
+      self.dragGhost = null;
+      self.snapGuides = { railY: null, snapX: null };
+      self.render();
+    });
+
+    this.canvas.addEventListener("drop", function (e) {
+      e.preventDefault();
+      var part = (e.dataTransfer && e.dataTransfer.getData("text/plain")) || ROOT.dragPartNumber;
+      self.dragGhost = null;
+      self.snapGuides = { railY: null, snapX: null };
+      if (!part) return;
+      var pt = self._getLocalPt(e);
+      var state = ROOT.State.get();
+      var spec = ROOT.Catalog.findComponent(part);
+      if (!spec) return;
+      var mm = self._screenToPlateApprox(state, pt.x, pt.y);
+      var added = ROOT.State.addComponent(part, mm.x - spec.width_mm / 2, mm.y - spec.height_mm / 2);
+      ROOT.dragPartNumber = null;
+      if (added && self.cb.onStatusMsg) {
+        self.cb.onStatusMsg("تمت إضافة " + added.tag + " (" + spec.part_number + ")");
+      }
+      self.render();
+    });
+
+    this.canvas.addEventListener("mousedown", function (e) {
+      var pt = self._getLocalPt(e);
+      self.mouseScreen = pt;
+      var state = ROOT.State.get();
+
+      // Pan with middle or right mouse
+      if (e.button === 1 || e.button === 2) {
+        self.drag = { type: "pan", startX: pt.x, startY: pt.y, origPanX: self.viewMode === "2d" || self.viewMode === "sld" ? self.cam2d.panX : self.cam.panX, origPanY: self.viewMode === "2d" || self.viewMode === "sld" ? self.cam2d.panY : self.cam.panY };
+        return;
+      }
+
+      // Busbar draw tool
+      if (self.toolMode === "busbar" && self.viewMode !== "sld") {
+        var mmB = self._screenToPlateApprox(state, pt.x, pt.y);
+        if (!self.busbarDraft) {
+          self.busbarDraft = { x1: mmB.x, y1: mmB.y, x2: mmB.x, y2: mmB.y };
+        } else {
+          ROOT.State.addBusbar(self.busbarPhase, self.busbarSpec, self.busbarDraft.x1, self.busbarDraft.y1, mmB.x, mmB.y, false);
+          self.busbarDraft = null;
+          if (self.cb.onStatusMsg) self.cb.onStatusMsg("تم رسم بارة نحاس " + self.busbarSpec);
+        }
+        self.render();
+        return;
+      }
+
+      var pick = self._pickAt(pt.x, pt.y);
+
+      // Wire / Wire3P tool
+      if ((self.toolMode === "wire" || self.toolMode === "wire3p") && self.viewMode !== "sld") {
+        var targetCompUid = null, targetTerm = "LINE";
+        if (pick && pick.kind === "terminal") {
+          targetCompUid = pick.compUid;
+          targetTerm = pick.termLabel;
+        } else if (pick && pick.kind === "component") {
+          targetCompUid = pick.uid;
+          targetTerm = self.wireSource ? "LINE" : "LOAD";
+        }
+        if (targetCompUid) {
+          if (!self.wireSource) {
+            self.wireSource = { compUid: targetCompUid, termLabel: targetTerm };
+          } else if (self.wireSource.compUid !== targetCompUid) {
+            if (self.toolMode === "wire3p") {
+              var bAdded = ROOT.State.routeThreePhaseBundle(self.wireSource.compUid, targetCompUid, self.wireSizeMm2);
+              if (self.cb.onStatusMsg && bAdded.length) self.cb.onStatusMsg("تم تمرير 3 فازات داخل المجرى + ترميزها (" + bAdded.map(function (w) { return w.code; }).join(", ") + ")");
+            } else {
+              var wAdded = ROOT.State.routeWire(self.wireSource.compUid, self.wireSource.termLabel, targetCompUid, targetTerm, self.wirePhase, self.wireSizeMm2, "");
+              if (self.cb.onStatusMsg && wAdded) self.cb.onStatusMsg("سلك [" + wAdded.code + "] طول " + (wAdded.length_mm / 1000).toFixed(2) + " م");
+            }
+            self.wireSource = null;
+          }
+          self.render();
+          return;
+        }
+      }
+
+      // Trace tool
+      if (self.toolMode === "trace") {
+        if (pick && (pick.kind === "wire" || pick.kind === "component")) {
+          ROOT.State.setSelection({ type: pick.kind, uid: pick.uid });
+          ROOT.State.traceSelection(pick.kind, pick.uid);
+        } else {
+          ROOT.State.traceSelection(null, null);
+        }
+        self.render();
+        return;
+      }
+
+      // Orbit mode forced or empty space in 3D
+      if (self.toolMode === "orbit" || (self.viewMode === "3d" && !pick)) {
+        if (self.viewMode === "3d") {
+          self.drag = { type: "orbit", startX: pt.x, startY: pt.y, origYaw: self.cam.yawDeg, origPitch: self.cam.pitchDeg };
+        } else {
+          self.drag = { type: "pan", startX: pt.x, startY: pt.y, origPanX: self.cam2d.panX, origPanY: self.cam2d.panY };
+        }
+        return;
+      }
+
+      if (pick && pick.kind === "busbar_vertex") {
+        var bb = ROOT.State.findBusbarByUid(pick.uid);
+        if (bb) {
+          ROOT.State.setSelection({ type: "busbar", uid: bb.uid });
+          self.drag = { type: "busbar_vertex", uid: bb.uid, index: pick.index, committedUndo: false };
+          self.render();
+          return;
+        }
+      }
+
+      if (pick && (pick.kind === "component" || pick.kind === "busbar" || pick.kind === "wire")) {
+        ROOT.State.setSelection({ type: pick.kind, uid: pick.uid });
+        ROOT.State.traceSelection(null, null);
+        if (pick.kind === "component" && (self.viewMode === "2d" || (self.viewMode === "3d" && Math.abs(self.cam.yawDeg) < 25))) {
+          var c = ROOT.State.findCompByUid(pick.uid);
+          var mmC = self._screenToPlateApprox(state, pt.x, pt.y);
+          if (c) {
+            self.drag = {
+              type: "move_comp",
+              uid: c.uid,
+              offsetX: mmC.x - c.x_mm,
+              offsetY: mmC.y - c.y_mm,
+              committedUndo: false
+            };
+          }
+        }
+        self.render();
+        return;
+      }
+
+      ROOT.State.setSelection(null);
+      ROOT.State.traceSelection(null, null);
+      if (self.viewMode === "3d") {
+        self.drag = { type: "orbit", startX: pt.x, startY: pt.y, origYaw: self.cam.yawDeg, origPitch: self.cam.pitchDeg };
+      } else {
+        self.drag = { type: "pan", startX: pt.x, startY: pt.y, origPanX: self.cam2d.panX, origPanY: self.cam2d.panY };
+      }
+      self.render();
+    });
+
+    global.addEventListener("mousemove", function (e) {
+      var pt = self._getLocalPt(e);
+      self.mouseScreen = pt;
+      var state = ROOT.State.get();
+      self.cursorPlateMm = self._screenToPlateApprox(state, pt.x, pt.y);
+      if (self.cb.onCursorMove) self.cb.onCursorMove(self.cursorPlateMm);
+
+      if (!self.drag) {
+        if (self.busbarDraft) {
+          self.busbarDraft.x2 = self.cursorPlateMm.x;
+          self.busbarDraft.y2 = self.cursorPlateMm.y;
+          self.render();
+        } else if (self.wireSource) {
+          self.render();
+        }
+        return;
+      }
+
+      if (self.drag.type === "orbit") {
+        var dyaw = (pt.x - self.drag.startX) * 0.45;
+        var dpitch = (pt.y - self.drag.startY) * 0.35;
+        self.cam.yawDeg = ((self.drag.origYaw + dyaw + 540) % 360) - 180;
+        self.cam.pitchDeg = Math.max(-85, Math.min(85, self.drag.origPitch + dpitch));
+        self.render();
+      } else if (self.drag.type === "pan") {
+        if (self.viewMode === "3d") {
+          self.cam.panX = self.drag.origPanX + (pt.x - self.drag.startX);
+          self.cam.panY = self.drag.origPanY + (pt.y - self.drag.startY);
+        } else {
+          self.cam2d.panX = self.drag.origPanX + (pt.x - self.drag.startX);
+          self.cam2d.panY = self.drag.origPanY + (pt.y - self.drag.startY);
+        }
+        self.render();
+      } else if (self.drag.type === "move_comp") {
+        var mm = self._screenToPlateApprox(state, pt.x, pt.y);
+        var res = ROOT.State.moveComponent(self.drag.uid, mm.x - self.drag.offsetX, mm.y - self.drag.offsetY, !self.drag.committedUndo);
+        self.drag.committedUndo = true;
+        self.snapGuides = (res && res.guides) ? res.guides : { railY: null, snapX: null };
+        self.render();
+      } else if (self.drag.type === "busbar_vertex") {
+        var mmV = self._screenToPlateApprox(state, pt.x, pt.y);
+        ROOT.State.moveBusbarVertex(self.drag.uid, self.drag.index, mmV.x, mmV.y, !self.drag.committedUndo);
+        self.drag.committedUndo = true;
+        self.render();
+      }
+    });
+
+    global.addEventListener("mouseup", function () {
+      if (self.drag) {
+        self.drag = null;
+        self.snapGuides = { railY: null, snapX: null };
+        self.render();
+      }
+    });
+
+    this.canvas.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      var factor = e.deltaY < 0 ? 1.12 : 0.89;
+      if (self.viewMode === "3d") {
+        self.cam.zoom = Math.max(0.35, Math.min(4.5, self.cam.zoom * factor));
+      } else {
+        self.cam2d.zoom = Math.max(0.35, Math.min(5.0, self.cam2d.zoom * factor));
+      }
+      self.render();
+    }, { passive: false });
+  };
+
+  Engine.prototype._shadeHex = function (hex, factor) {
+    var c = String(hex || "#64748B").replace("#", "");
+    if (c.length !== 6) return hex;
+    var r = Math.min(255, Math.max(0, Math.round(parseInt(c.slice(0, 2), 16) * factor)));
+    var g = Math.min(255, Math.max(0, Math.round(parseInt(c.slice(2, 4), 16) * factor)));
+    var b = Math.min(255, Math.max(0, Math.round(parseInt(c.slice(4, 6), 16) * factor)));
+    return "rgb(" + r + "," + g + "," + b + ")";
+  };
+
+  Engine.prototype._buildBoxFaces3D = function (state, px, py, pz, w, h, d, baseColor, strokeColor, alpha, tagObj) {
+    var p = [
+      this._plateToWorld3D(state, px, py, pz),
+      this._plateToWorld3D(state, px + w, py, pz),
+      this._plateToWorld3D(state, px + w, py + h, pz),
+      this._plateToWorld3D(state, px, py + h, pz),
+      this._plateToWorld3D(state, px, py, pz + d),
+      this._plateToWorld3D(state, px + w, py, pz + d),
+      this._plateToWorld3D(state, px + w, py + h, pz + d),
+      this._plateToWorld3D(state, px, py + h, pz + d)
+    ];
+    var sp = [];
+    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (var i = 0; i < 8; i++) {
+      var pr = this._projectWorld(state, p[i].x, p[i].y, p[i].z);
+      sp.push(pr);
+      if (pr.sx < minX) minX = pr.sx;
+      if (pr.sx > maxX) maxX = pr.sx;
+      if (pr.sy < minY) minY = pr.sy;
+      if (pr.sy > maxY) maxY = pr.sy;
+    }
+
+    if (tagObj && tagObj.hitType) {
+      this.hitBoxes.push({ type: tagObj.hitType, uid: tagObj.uid, x1: minX, y1: minY, x2: maxX, y2: maxY, z: sp[4].z });
+    }
+
+    // 6 faces with shade factors
+    var faceDefs = [
+      { idx: [3, 2, 1, 0], shade: 0.58, name: "back" },
+      { idx: [4, 5, 6, 7], shade: 1.00, name: "front" },
+      { idx: [0, 4, 7, 3], shade: 0.72, name: "left" },
+      { idx: [1, 2, 6, 5], shade: 0.80, name: "right" },
+      { idx: [3, 7, 6, 2], shade: 1.08, name: "top" },
+      { idx: [0, 1, 5, 4], shade: 0.65, name: "bottom" }
+    ];
+
+    var out = [];
+    for (var f = 0; f < faceDefs.length; f++) {
+      var fd = faceDefs[f];
+      var pts = [sp[fd.idx[0]], sp[fd.idx[1]], sp[fd.idx[2]], sp[fd.idx[3]]];
+      var zAvg = (pts[0].z + pts[1].z + pts[2].z + pts[3].z) * 0.25;
+      // Backface check in screen space (CCW winding or skip backface when solid opaque)
+      var cross = (pts[1].sx - pts[0].sx) * (pts[2].sy - pts[0].sy) - (pts[1].sy - pts[0].sy) * (pts[2].sx - pts[0].sx);
+      if (alpha >= 0.99 && cross > 0) continue; // CW in screen Y-down = front-facing depends on vertex order; check!
+      out.push({
+        type: "poly",
+        pts: pts,
+        z: zAvg + (tagObj && tagObj.zBias ? tagObj.zBias : 0),
+        fill: this._shadeHex(baseColor, fd.shade),
+        stroke: strokeColor || "#0F172A",
+        alpha: alpha,
+        frontDetail: fd.name === "front" ? tagObj : null,
+        compBounds: tagObj ? { px: px, py: py, pz: pz, w: w, h: h, d: d } : null
+      });
+    }
+    return out;
+  };
+
+  Engine.prototype._getComponentVisualColors = function (spec) {
+    var sch = (spec.manufacturer || "").toLowerCase().indexOf("schneider") >= 0;
+    var isCvs = (spec.catalog_source === "LVED210011EN-2024") || (spec.series || "").indexOf("EasyPact CVS") >= 0;
+    var accent = sch ? "#3DCD58" : ((spec.manufacturer || "").toLowerCase().indexOf("abb") >= 0 ? "#EF4444" : "#06B6D4");
+    var bodyMap = {
+      mcb: "#E2E8F0",
+      rccb: "#E2E8F0",
+      mccb: isCvs ? "#CBD5E1" : "#2D3748",
+      acb: "#1E293B",
+      contactor: "#334155",
+      overload: "#475569",
+      fuse: "#CBD5E1",
+      vfd: "#1E293B",
+      relay_plc: "#334155",
+      meter: "#1F2937",
+      terminal: (spec.part_number || "").indexOf("PE") >= 0 ? "#22C55E" : "#94A3B8"
+    };
+    return { body: bodyMap[spec.category] || "#475569", accent: accent, isCvs: isCvs };
+  };
+
+  Engine.prototype._drawComponentFaceplate = function (ctx, state, comp, spec, isSelected, isColliding, dimFactor) {
+    // Draws Schneider stripe, toggle/dial, LCD, and label on the front face in 3D
+    var pTL = this._plateToWorld3D(state, comp.x_mm, comp.y_mm + spec.height_mm, comp.z_mm + spec.depth_mm + 0.5);
+    var pTR = this._plateToWorld3D(state, comp.x_mm + spec.width_mm, comp.y_mm + spec.height_mm, comp.z_mm + spec.depth_mm + 0.5);
+    var pBL = this._plateToWorld3D(state, comp.x_mm, comp.y_mm, comp.z_mm + spec.depth_mm + 0.5);
+    var pBR = this._plateToWorld3D(state, comp.x_mm + spec.width_mm, comp.y_mm, comp.z_mm + spec.depth_mm + 0.5);
+
+    var sTL = this._projectWorld(state, pTL.x, pTL.y, pTL.z);
+    var sTR = this._projectWorld(state, pTR.x, pTR.y, pTR.z);
+    var sBL = this._projectWorld(state, pBL.x, pBL.y, pBL.z);
+    var sBR = this._projectWorld(state, pBR.x, pBR.y, pBR.z);
+
+    // Check facing camera: cross product in screen coords
+    var vx = sTR.sx - sTL.sx, vy = sTR.sy - sTL.sy;
+    var ux = sBL.sx - sTL.sx, uy = sBL.sy - sTL.sy;
+    if ((vx * uy - vy * ux) <= 0) return; // facing away
+
+    ctx.save();
+    ctx.globalAlpha = dimFactor;
+    var mapPt = function (u, v) {
+      return {
+        x: sTL.sx + u * vx + v * ux,
+        y: sTL.sy + u * vy + v * uy
+      };
+    };
+    var quad = function (u0, v0, u1, v1, fill, stroke) {
+      var a = mapPt(u0, v0), b = mapPt(u1, v0), c = mapPt(u1, v1), d = mapPt(u0, v1);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y);
+      ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+    };
+
+    var colors = this._getComponentVisualColors(spec);
+    quad(0.02, 0.08, 0.98, 0.14, colors.accent, null); // Schneider green header bar
+
+    if (spec.category === "mcb" || spec.category === "rccb") {
+      quad(0.18, 0.42, 0.82, 0.58, "#0F172A", "#334155");
+      if (spec.category === "rccb") quad(0.12, 0.24, 0.38, 0.34, "#F59E0B", null);
+    } else if (spec.category === "mccb" || spec.category === "acb") {
+      var isCvsF = colors.isCvs;
+      quad(0.14, 0.25, 0.86, 0.72, isCvsF ? "#94A3B8" : "#1E293B", "#475569");
+      quad(0.32, 0.38, 0.68, 0.56, "#090D16", "#CBD5E1");
+      if (isCvsF) {
+        var isEts = (spec.series || "").indexOf("ETS") >= 0;
+        quad(0.18, 0.62, 0.54, 0.70, "#0F172A", isEts ? "#3DCD58" : "#64748B");
+        var polesC = Math.min(4, Math.max(3, spec.poles || 3));
+        for (var pk = 0; pk < polesC; pk++) {
+          var u0 = 0.08 + pk * (0.84 / polesC) + 0.04;
+          quad(u0, -0.03, u0 + 0.09, 0.03, "#D97736", null);
+          quad(u0, 0.97, u0 + 0.09, 1.03, "#D97736", null);
+        }
+      }
+      quad(0.64, 0.62, 0.78, 0.70, "#EF4444", null);
+    } else if (spec.category === "vfd") {
+      quad(0.14, 0.18, 0.86, 0.44, "#020617", "#475569");
+      quad(0.24, 0.25, 0.76, 0.36, "#EF4444", null);
+    } else if (spec.category === "meter") {
+      quad(0.14, 0.18, 0.86, 0.62, "#0EA5E9", "#7DD3FC");
+    } else if (spec.category === "fuse") {
+      quad(0.16, 0.24, 0.84, 0.74, "#475569", "#94A3B8");
+      quad(0.24, 0.42, 0.76, 0.56, "#F59E0B", null);
+    } else if (spec.category === "contactor" || spec.category === "overload") {
+      quad(0.22, 0.34, 0.78, 0.62, "#0F172A", "#64748B");
+    } else if (spec.category === "relay_plc") {
+      quad(0.14, 0.26, 0.86, 0.40, "#0F172A", null);
+      quad(0.20, 0.30, 0.32, 0.36, "#3DCD58", null);
+      quad(0.40, 0.30, 0.52, 0.36, "#F59E0B", null);
+    }
+
+    if (isSelected || isColliding) {
+      quad(0, 0, 1, 1, null, isColliding ? "#EF4444" : "#38BDF8");
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+    }
+
+    var boxW = Math.hypot(vx, vy);
+    if (boxW >= 18) {
+      var cen = mapPt(0.5, 0.86);
+      ctx.fillStyle = (spec.category === "mcb" || spec.category === "rccb" || spec.category === "fuse" || colors.isCvs) ? "#0F172A" : "#F8FAFC";
+      ctx.font = "bold " + Math.max(8, Math.min(11, Math.round(boxW * 0.22))) + "px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(comp.tag, cen.x, cen.y);
+    }
+    ctx.restore();
+  };
+
+  Engine.prototype._render3D = function (state, collisions) {
+    var ctx = this.ctx;
+    var prims = [];
+    var enc = state.enclosure;
+    var pl = state.plate;
+    var trace = state.traceResult;
+
+    // 0. Enclosure Box (housing back + sides + top + bottom frame)
+    if (state.layers.enclosure) {
+      var ew = enc.width_mm, eh = enc.height_mm, ed = enc.depth_mm;
+      // Back wall
+      prims = prims.concat(this._buildBoxFaces3D(state, -pl.offset_x_mm, -pl.offset_y_mm, -45, ew, eh, 12, "#334155", "#475569", 1, null));
+      // Left & Right steel walls
+      prims = prims.concat(this._buildBoxFaces3D(state, -pl.offset_x_mm, -pl.offset_y_mm, -33, 10, eh, ed - 20, "#475569", "#64748B", 0.55, null));
+      prims = prims.concat(this._buildBoxFaces3D(state, ew - pl.offset_x_mm - 10, -pl.offset_y_mm, -33, 10, eh, ed - 20, "#475569", "#64748B", 0.55, null));
+      // Top & Bottom enclosure walls
+      prims = prims.concat(this._buildBoxFaces3D(state, -pl.offset_x_mm, eh - pl.offset_y_mm - 10, -33, ew, 10, ed - 20, "#64748B", "#94A3B8", 0.65, null));
+      prims = prims.concat(this._buildBoxFaces3D(state, -pl.offset_x_mm, -pl.offset_y_mm, -33, ew, 10, ed - 20, "#475569", "#64748B", 0.65, null));
+    }
+
+    // 1. Galvanized Steel Mounting Plate
+    if (state.layers.plate) {
+      prims = prims.concat(this._buildBoxFaces3D(state, 0, 0, -2, pl.width_mm, pl.height_mm, 4, "#94A3B8", "#64748B", 1, null));
+    }
+
+    // 2. DIN Rails (z = 2..14)
+    if (state.layers.rails) {
+      for (var r = 0; r < state.rails.length; r++) {
+        var rl = state.rails[r];
+        prims = prims.concat(this._buildBoxFaces3D(state, rl.x_start_mm, rl.y_mm - 17.5, 4, rl.x_end_mm - rl.x_start_mm, 35, 10, "#CBD5E1", "#475569", 1, null));
+      }
+    }
+
+    // 3. Slotted Wire Ducts Body + Separate Cover (z = 4..64)
+    if (state.layers.ducts_body) {
+      for (var d = 0; d < state.ducts.length; d++) {
+        var dk = state.ducts[d];
+        prims = prims.concat(this._buildBoxFaces3D(state, dk.x_mm, dk.y_mm, 4, dk.width_mm, dk.height_mm, dk.depth_mm - 6, "#475569", "#334155", 0.95, null));
+        if (state.layers.ducts_cover) {
+          prims = prims.concat(this._buildBoxFaces3D(state, dk.x_mm, dk.y_mm, dk.depth_mm - 2, dk.width_mm, dk.height_mm, 5, "#64748B", "#94A3B8", 0.85, null));
+        }
+      }
+    }
+
+    // 4. Switchgear Components
+    var visibleComps = [];
+    if (state.layers.components) {
+      for (var c = 0; c < state.components.length; c++) {
+        var comp = state.components[c];
+        var spec = ROOT.State.getCompSpec(comp);
+        if (!spec) continue;
+        var isSel = state.selection && state.selection.type === "component" && state.selection.uid === comp.uid;
+        var isCol = !!collisions.uids[comp.uid];
+        var dim = trace ? (trace.compUids[comp.uid] ? 1.0 : 0.25) : 1.0;
+        var colors = this._getComponentVisualColors(spec);
+        var faces = this._buildBoxFaces3D(
+          state, comp.x_mm, comp.y_mm, comp.z_mm || 16,
+          spec.width_mm, spec.height_mm, spec.depth_mm,
+          colors.body, isCol ? "#EF4444" : (isSel ? "#38BDF8" : "#0F172A"), dim,
+          { hitType: "component", uid: comp.uid, comp: comp, spec: spec, isSel: isSel, isCol: isCol, dim: dim }
+        );
+        prims = prims.concat(faces);
+        visibleComps.push({ comp: comp, spec: spec, isSel: isSel, isCol: isCol, dim: dim });
+      }
+    }
+
+    // 5. Copper Busbars (with 90° bend segments!)
+    if (state.layers.busbars) {
+      for (var b = 0; b < state.busbars.length; b++) {
+        var bb = state.busbars[b];
+        var isSelB = state.selection && state.selection.type === "busbar" && state.selection.uid === bb.uid;
+        var bw = bb.width_mm || 30;
+        var bt = (bb.thickness_mm || 5) * (bb.runs || 1);
+        for (var p = 0; p < bb.points.length - 1; p++) {
+          var p1 = bb.points[p], p2 = bb.points[p + 1];
+          var rx = Math.min(p1.x, p2.x) - bw * 0.25;
+          var ry = Math.min(p1.y, p2.y) - bw * 0.25;
+          var rw = Math.max(bw * 0.5, Math.abs(p2.x - p1.x) + bw * 0.5);
+          var rh = Math.max(bw * 0.5, Math.abs(p2.y - p1.y) + bw * 0.5);
+          if (Math.abs(p2.x - p1.x) >= Math.abs(p2.y - p1.y)) {
+            ry = ((p1.y + p2.y) / 2) - bw / 2;
+            rh = bw;
+            rx = Math.min(p1.x, p2.x);
+            rw = Math.max(12, Math.abs(p2.x - p1.x));
+          } else {
+            rx = ((p1.x + p2.x) / 2) - bw / 2;
+            rw = bw;
+            ry = Math.min(p1.y, p2.y);
+            rh = Math.max(12, Math.abs(p2.y - p1.y));
+          }
+          prims = prims.concat(this._buildBoxFaces3D(
+            state, rx, ry, bb.z_mm || 48, rw, rh, bt + 6,
+            isSelB ? "#FBBF24" : "#D97736", isSelB ? "#FEF08A" : "#78350F", 1,
+            { hitType: "busbar", uid: bb.uid }
+          ));
+        }
+      }
+    }
+
+    // 7. Front Door Frame & Glass (z = ed - 62)
+    if (state.layers.door) {
+      var doorZ = enc.depth_mm - 60;
+      prims = prims.concat(this._buildBoxFaces3D(state, -pl.offset_x_mm + 6, -pl.offset_y_mm + 6, doorZ, enc.width_mm - 12, enc.height_mm - 12, 10, "#94A3B8", "#38BDF8", 0.14, null));
+    }
+
+    // Painter's sort back-to-front
+    prims.sort(function (a, b) { return a.z - b.z; });
+
+    for (var i = 0; i < prims.length; i++) {
+      var pr = prims[i];
+      ctx.save();
+      ctx.globalAlpha = pr.alpha;
+      ctx.beginPath();
+      ctx.moveTo(pr.pts[0].sx, pr.pts[0].sy);
+      for (var k = 1; k < pr.pts.length; k++) ctx.lineTo(pr.pts[k].sx, pr.pts[k].sy);
+      ctx.closePath();
+      ctx.fillStyle = pr.fill;
+      ctx.fill();
+      ctx.strokeStyle = pr.stroke;
+      ctx.lineWidth = 0.85;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Component Front Faceplates
+    for (var vc = 0; vc < visibleComps.length; vc++) {
+      var item = visibleComps[vc];
+      this._drawComponentFaceplate(ctx, state, item.comp, item.spec, item.isSel, item.isCol, item.dim);
+    }
+
+    // 6. Routed 3D Wires + Ferrule Coding Tags (drawn cleanly in front/along ducts)
+    if (state.layers.wires) {
+      for (var wi = 0; wi < state.wires.length; wi++) {
+        var wr = state.wires[wi];
+        if (!wr.route_pts || wr.route_pts.length < 2) continue;
+        var isSelW = state.selection && state.selection.type === "wire" && state.selection.uid === wr.uid;
+        var isTracedW = trace ? !!trace.wireUids[wr.uid] : true;
+        var sPts = [];
+        for (var pi = 0; pi < wr.route_pts.length; pi++) {
+          var rp = wr.route_pts[pi];
+          var w3 = this._plateToWorld3D(state, rp.x, rp.y, rp.z);
+          sPts.push(this._projectWorld(state, w3.x, w3.y, w3.z));
+        }
+        this.wireHitPaths.push({ uid: wr.uid, pts: sPts });
+
+        ctx.save();
+        ctx.globalAlpha = trace ? (isTracedW ? 1.0 : 0.16) : 0.92;
+        ctx.strokeStyle = isSelW ? "#FFFFFF" : (wr.color_hex || "#F97316");
+        ctx.lineWidth = isSelW || (trace && isTracedW) ? 3.4 : 2.1;
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(sPts[0].sx, sPts[0].sy);
+        for (var pk = 1; pk < sPts.length; pk++) ctx.lineTo(sPts[pk].sx, sPts[pk].sy);
+        ctx.stroke();
+
+        // Ferrule sleeve badge near start terminal or mid-segment
+        if ((isSelW || (trace && isTracedW) || state.wires.length <= 28) && sPts.length >= 2) {
+          var fx = (sPts[0].sx + sPts[1].sx) / 2;
+          var fy = (sPts[0].sy + sPts[1].sy) / 2;
+          ctx.font = "bold 9px monospace";
+          var tw = ctx.measureText(wr.code).width + 6;
+          ctx.fillStyle = "#FACC15";
+          ctx.fillRect(fx - tw / 2, fy - 6.5, tw, 13);
+          ctx.strokeStyle = "#854D0E";
+          ctx.lineWidth = 0.8;
+          ctx.strokeRect(fx - tw / 2, fy - 6.5, tw, 13);
+          ctx.fillStyle = "#0F172A";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(wr.code, fx, fy);
+        }
+        ctx.restore();
+      }
+    }
+
+    // Exact CNC Drilling Crosshairs Layer (2xØ6, 4xØ6, 2xØ3.65 M4 from datasheet)
+    if (state.layers.cnc_holes) {
+      ctx.save();
+      ctx.strokeStyle = "#22D3EE";
+      ctx.lineWidth = 1.2;
+      for (var c2 = 0; c2 < state.components.length; c2++) {
+        var cmp = state.components[c2];
+        var holes = ROOT.State.getComponentMountingHolesPlate(cmp);
+        for (var hi = 0; hi < holes.length; hi++) {
+          var hw = this._plateToWorld3D(state, holes[hi].x, holes[hi].y, 6);
+          var hs = this._projectWorld(state, hw.x, hw.y, hw.z);
+          var rad = Math.max(2.6, (holes[hi].dia_mm / 2) * hs.scale);
+          ctx.beginPath();
+          ctx.arc(hs.sx, hs.sy, rad, 0, Math.PI * 2);
+          ctx.moveTo(hs.sx - rad - 2, hs.sy); ctx.lineTo(hs.sx + rad + 2, hs.sy);
+          ctx.moveTo(hs.sx, hs.sy - rad - 2); ctx.lineTo(hs.sx, hs.sy + rad + 2);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    // Safety / Arc Clearance Zones (D1/D2 top & bottom from Schneider B-6)
+    if (state.layers.safety_zones) {
+      var safety = ROOT.State.detectSafetyClearanceViolations();
+      ctx.save();
+      for (var cs = 0; cs < state.components.length; cs++) {
+        var cmpS = state.components[cs];
+        var spS = ROOT.State.getCompSpec(cmpS);
+        if (!spS) continue;
+        var scS = spS.safety_clearance_mm;
+        var topC = scS ? (scS.top || 0) : (spS.category === "mccb" || spS.category === "acb" ? (spS.arc_clearance_top_mm || 0) : 0);
+        var botC = scS ? (scS.bottom || 0) : (spS.category === "mccb" || spS.category === "acb" ? (spS.arc_clearance_top_mm || 0) * 0.7 : 0);
+        if (topC <= 0 && botC <= 0) continue;
+        var isViol = !!safety.uids[cmpS.uid];
+        var zPlanes = [];
+        if (topC > 0) zPlanes.push({ x: cmpS.x_mm, y: cmpS.y_mm + spS.height_mm, w: spS.width_mm, h: topC });
+        if (botC > 0) zPlanes.push({ x: cmpS.x_mm, y: cmpS.y_mm - botC, w: spS.width_mm, h: botC });
+        for (var zp = 0; zp < zPlanes.length; zp++) {
+          var zq = zPlanes[zp];
+          var p0 = this._plateToWorld3D(state, zq.x, zq.y, 12);
+          var p1 = this._plateToWorld3D(state, zq.x + zq.w, zq.y, 12);
+          var p2 = this._plateToWorld3D(state, zq.x + zq.w, zq.y + zq.h, 12);
+          var p3 = this._plateToWorld3D(state, zq.x, zq.y + zq.h, 12);
+          var q0 = this._projectWorld(state, p0.x, p0.y, p0.z);
+          var q1 = this._projectWorld(state, p1.x, p1.y, p1.z);
+          var q2 = this._projectWorld(state, p2.x, p2.y, p2.z);
+          var q3 = this._projectWorld(state, p3.x, p3.y, p3.z);
+          ctx.beginPath();
+          ctx.moveTo(q0.sx, q0.sy); ctx.lineTo(q1.sx, q1.sy); ctx.lineTo(q2.sx, q2.sy); ctx.lineTo(q3.sx, q3.sy);
+          ctx.closePath();
+          ctx.fillStyle = isViol ? "rgba(239, 68, 68, 0.28)" : "rgba(245, 158, 11, 0.16)";
+          ctx.strokeStyle = isViol ? "#EF4444" : "#F59E0B";
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([4, 3]);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    // Side section Z-depth Door Clearance annotation when near -90 or +90 yaw
+    if (Math.abs(Math.abs(this.cam.yawDeg) - 90) <= 18) {
+      var stats = ROOT.State.computeThermalAndStats();
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+      ctx.fillRect(14, 14, 290, 44);
+      ctx.strokeStyle = "#3DCD58";
+      ctx.strokeRect(14, 14, 290, 44);
+      ctx.fillStyle = "#F8FAFC";
+      ctx.font = "bold 12px sans-serif";
+      ctx.fillText("Side Section | Z-Depth Layers (Back -> Door)", 24, 32);
+      ctx.fillStyle = stats.doorClearanceMm >= 25 ? "#4ADE80" : "#EF4444";
+      ctx.font = "11px monospace";
+      ctx.fillText("Door Clearance: " + stats.doorClearanceMm + " mm  (Depth: " + enc.depth_mm + " mm)", 24, 49);
+      ctx.restore();
+    }
+  };
+
+  Engine.prototype._render2D = function (state, collisions) {
+    var ctx = this.ctx;
+    var enc = state.enclosure;
+    var pl = state.plate;
+    var tr = this._get2dTransform(state);
+    var trace = state.traceResult;
+
+    // 1. Millimeter Background Grid (50mm minor)
+    ctx.save();
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
+    ctx.lineWidth = 1;
+    var stepPx = 50 * tr.scale;
+    if (stepPx >= 8) {
+      for (var gx = 0; gx <= pl.width_mm; gx += 50) {
+        var sx = tr.originX + gx * tr.scale;
+        ctx.beginPath(); ctx.moveTo(sx, tr.originY); ctx.lineTo(sx, tr.originY - pl.height_mm * tr.scale); ctx.stroke();
+      }
+      for (var gy = 0; gy <= pl.height_mm; gy += 50) {
+        var sy = tr.originY - gy * tr.scale;
+        ctx.beginPath(); ctx.moveTo(tr.originX, sy); ctx.lineTo(tr.originX + pl.width_mm * tr.scale, sy); ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // 2. Enclosure Outline & Mounting Plate
+    if (state.layers.enclosure) {
+      ctx.save();
+      ctx.strokeStyle = "#64748B";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(tr.encOriginX, tr.encOriginY - enc.height_mm * tr.scale, enc.width_mm * tr.scale, enc.height_mm * tr.scale);
+      ctx.restore();
+    }
+    if (state.layers.plate) {
+      ctx.save();
+      ctx.fillStyle = "#1E293B";
+      ctx.strokeStyle = "#94A3B8";
+      ctx.lineWidth = 1.4;
+      ctx.fillRect(tr.originX, tr.originY - pl.height_mm * tr.scale, pl.width_mm * tr.scale, pl.height_mm * tr.scale);
+      ctx.strokeRect(tr.originX, tr.originY - pl.height_mm * tr.scale, pl.width_mm * tr.scale, pl.height_mm * tr.scale);
+      ctx.restore();
+    }
+
+    // 3. DIN Rails
+    if (state.layers.rails) {
+      for (var r = 0; r < state.rails.length; r++) {
+        var rl = state.rails[r];
+        var rPt = this._plateToScreen2D(state, rl.x_start_mm, rl.y_mm + 17.5);
+        var rw = (rl.x_end_mm - rl.x_start_mm) * tr.scale;
+        var rh = 35 * tr.scale;
+        ctx.save();
+        ctx.fillStyle = "#334155";
+        ctx.strokeStyle = "#CBD5E1";
+        ctx.fillRect(rPt.sx, rPt.sy, rw, rh);
+        ctx.strokeRect(rPt.sx, rPt.sy, rw, rh);
+        ctx.beginPath();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+        ctx.moveTo(rPt.sx, rPt.sy + rh / 2);
+        ctx.lineTo(rPt.sx + rw, rPt.sy + rh / 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // 4. Wire Ducts
+    if (state.layers.ducts_body) {
+      for (var d = 0; d < state.ducts.length; d++) {
+        var dk = state.ducts[d];
+        var dp = this._plateToScreen2D(state, dk.x_mm, dk.y_mm + dk.height_mm);
+        ctx.save();
+        ctx.fillStyle = state.layers.ducts_cover ? "rgba(71, 85, 105, 0.78)" : "rgba(51, 65, 85, 0.45)";
+        ctx.strokeStyle = "#64748B";
+        ctx.fillRect(dp.sx, dp.sy, dk.width_mm * tr.scale, dk.height_mm * tr.scale);
+        ctx.strokeRect(dp.sx, dp.sy, dk.width_mm * tr.scale, dk.height_mm * tr.scale);
+        ctx.restore();
+      }
+    }
+
+    // 5. Components + Terminals
+    if (state.layers.components) {
+      for (var c = 0; c < state.components.length; c++) {
+        var comp = state.components[c];
+        var spec = ROOT.State.getCompSpec(comp);
+        if (!spec) continue;
+        var isSel = state.selection && state.selection.type === "component" && state.selection.uid === comp.uid;
+        var isCol = !!collisions.uids[comp.uid];
+        var isTr = trace ? !!trace.compUids[comp.uid] : true;
+        var cp = this._plateToScreen2D(state, comp.x_mm, comp.y_mm + spec.height_mm);
+        var cw = spec.width_mm * tr.scale;
+        var ch = spec.height_mm * tr.scale;
+        this.hitBoxes.push({ type: "component", uid: comp.uid, x1: cp.sx, y1: cp.sy, x2: cp.sx + cw, y2: cp.sy + ch });
+
+        var colors = this._getComponentVisualColors(spec);
+        ctx.save();
+        ctx.globalAlpha = trace ? (isTr ? 1.0 : 0.22) : 1.0;
+        ctx.fillStyle = colors.body;
+        ctx.fillRect(cp.sx, cp.sy, cw, ch);
+        ctx.fillStyle = colors.accent;
+        ctx.fillRect(cp.sx, cp.sy + ch * 0.06, cw, Math.max(2, ch * 0.08));
+        ctx.strokeStyle = isCol ? "#EF4444" : (isSel ? "#38BDF8" : "#0F172A");
+        ctx.lineWidth = isCol || isSel ? 2.4 : 1.1;
+        ctx.strokeRect(cp.sx, cp.sy, cw, ch);
+
+        if (cw >= 14) {
+          ctx.fillStyle = (spec.category === "mcb" || spec.category === "rccb" || spec.category === "fuse" || colors.isCvs) ? "#0F172A" : "#F8FAFC";
+          ctx.font = "bold " + Math.max(8, Math.min(11, Math.round(cw * 0.25))) + "px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(comp.tag, cp.sx + cw / 2, cp.sy + ch * 0.5);
+        }
+        ctx.restore();
+
+        // Safety / Arc Clearance Zones in 2D CAD (D1/D2 top/bottom)
+        if (state.layers.safety_zones) {
+          var sc2 = spec.safety_clearance_mm;
+          var topC2 = sc2 ? (sc2.top || 0) : (spec.category === "mccb" || spec.category === "acb" ? (spec.arc_clearance_top_mm || 0) : 0);
+          var botC2 = sc2 ? (sc2.bottom || 0) : (spec.category === "mccb" || spec.category === "acb" ? (spec.arc_clearance_top_mm || 0) * 0.7 : 0);
+          if (topC2 > 0 || botC2 > 0) {
+            var safety2 = ROOT.State.detectSafetyClearanceViolations();
+            var viol2 = !!safety2.uids[comp.uid];
+            ctx.save();
+            ctx.fillStyle = viol2 ? "rgba(239, 68, 68, 0.25)" : "rgba(245, 158, 11, 0.14)";
+            ctx.strokeStyle = viol2 ? "#EF4444" : "#F59E0B";
+            ctx.lineWidth = 1.1;
+            ctx.setLineDash([4, 3]);
+            if (topC2 > 0) {
+              var thPx = topC2 * tr.scale;
+              ctx.fillRect(cp.sx, cp.sy - thPx, cw, thPx);
+              ctx.strokeRect(cp.sx, cp.sy - thPx, cw, thPx);
+              if (thPx >= 11 && cw >= 28) {
+                ctx.fillStyle = viol2 ? "#FCA5A5" : "#FDE68A";
+                ctx.font = "9px monospace";
+                ctx.textAlign = "center";
+                ctx.fillText("D1=" + topC2, cp.sx + cw / 2, cp.sy - thPx / 2 + 3);
+              }
+            }
+            if (botC2 > 0) {
+              var bhPx = botC2 * tr.scale;
+              ctx.fillStyle = viol2 ? "rgba(239, 68, 68, 0.25)" : "rgba(245, 158, 11, 0.14)";
+              ctx.fillRect(cp.sx, cp.sy + ch, cw, bhPx);
+              ctx.strokeRect(cp.sx, cp.sy + ch, cw, bhPx);
+            }
+            ctx.restore();
+          }
+        }
+
+        // Exact CNC Backplate Drilling Holes in 2D CAD
+        if (state.layers.cnc_holes) {
+          var holes2 = ROOT.State.getComponentMountingHolesPlate(comp);
+          ctx.save();
+          ctx.strokeStyle = "#22D3EE";
+          ctx.fillStyle = "#22D3EE";
+          ctx.lineWidth = 1.2;
+          for (var hi2 = 0; hi2 < holes2.length; hi2++) {
+            var hp2 = this._plateToScreen2D(state, holes2[hi2].x, holes2[hi2].y);
+            var rad2 = Math.max(2.5, (holes2[hi2].dia_mm / 2) * tr.scale);
+            ctx.beginPath();
+            ctx.arc(hp2.sx, hp2.sy, rad2, 0, Math.PI * 2);
+            ctx.moveTo(hp2.sx - rad2 - 3, hp2.sy); ctx.lineTo(hp2.sx + rad2 + 3, hp2.sy);
+            ctx.moveTo(hp2.sx, hp2.sy - rad2 - 3); ctx.lineTo(hp2.sx, hp2.sy + rad2 + 3);
+            ctx.stroke();
+            if (hi2 === 0 && tr.scale >= 0.4 && !spec.din_rail) {
+              ctx.font = "8px monospace";
+              ctx.fillText("Ø" + holes2[hi2].dia_mm, hp2.sx + rad2 + 3, hp2.sy - 2);
+            }
+          }
+          ctx.restore();
+        }
+
+        // Clickable terminals when wiring tool active
+        if (this.toolMode === "wire" || this.toolMode === "wire3p") {
+          var tTerms = ["LINE", "LOAD"];
+          for (var tt = 0; tt < tTerms.length; tt++) {
+            var tc = ROOT.State.getTerminalCoords3D(comp, tTerms[tt]);
+            var ts = this._plateToScreen2D(state, tc.x, tc.y);
+            this.terminalHits.push({ compUid: comp.uid, termLabel: tTerms[tt], sx: ts.sx, sy: ts.sy });
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(ts.sx, ts.sy, 4.5, 0, Math.PI * 2);
+            ctx.fillStyle = (this.wireSource && this.wireSource.compUid === comp.uid && this.wireSource.termLabel === tTerms[tt]) ? "#FACC15" : "#4ADE80";
+            ctx.fill();
+            ctx.strokeStyle = "#0F172A";
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
+    }
+
+    // 6. Copper Busbars + Draggable Vertex Grips
+    if (state.layers.busbars) {
+      for (var b = 0; b < state.busbars.length; b++) {
+        var bb = state.busbars[b];
+        if (!bb.points || bb.points.length < 2) continue;
+        var isSelB = state.selection && state.selection.type === "busbar" && state.selection.uid === bb.uid;
+        var sPts = bb.points.map(function (pt) { return this._plateToScreen2D(state, pt.x, pt.y); }.bind(this));
+        var lw = Math.max(4, (bb.width_mm || 25) * tr.scale * 0.55);
+
+        ctx.save();
+        ctx.strokeStyle = isSelB ? "#FBBF24" : "#D97736";
+        ctx.lineWidth = lw;
+        ctx.lineCap = "butt";
+        ctx.lineJoin = "miter";
+        ctx.beginPath();
+        ctx.moveTo(sPts[0].sx, sPts[0].sy);
+        for (var k = 1; k < sPts.length; k++) ctx.lineTo(sPts[k].sx, sPts[k].sy);
+        ctx.stroke();
+        ctx.strokeStyle = "#FEF08A";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+
+        // Hit box & vertex grips
+        for (var s = 0; s < sPts.length - 1; s++) {
+          this.hitBoxes.push({
+            type: "busbar", uid: bb.uid,
+            x1: Math.min(sPts[s].sx, sPts[s + 1].sx) - lw, y1: Math.min(sPts[s].sy, sPts[s + 1].sy) - lw,
+            x2: Math.max(sPts[s].sx, sPts[s + 1].sx) + lw, y2: Math.max(sPts[s].sy, sPts[s + 1].sy) + lw
+          });
+        }
+        if (isSelB || this.toolMode === "select") {
+          for (var g = 0; g < sPts.length; g++) {
+            this.busbarVertexHits.push({ uid: bb.uid, index: g, sx: sPts[g].sx, sy: sPts[g].sy });
+            ctx.save();
+            ctx.fillStyle = isSelB ? "#FACC15" : "#F59E0B";
+            ctx.strokeStyle = "#0F172A";
+            ctx.fillRect(sPts[g].sx - 4, sPts[g].sy - 4, 8, 8);
+            ctx.strokeRect(sPts[g].sx - 4, sPts[g].sy - 4, 8, 8);
+            ctx.restore();
+          }
+        }
+      }
+    }
+
+    // 7. Routed Wires + Ferrule Coding Tags
+    if (state.layers.wires) {
+      for (var wi = 0; wi < state.wires.length; wi++) {
+        var wr = state.wires[wi];
+        if (!wr.route_pts || wr.route_pts.length < 2) continue;
+        var isSelW = state.selection && state.selection.type === "wire" && state.selection.uid === wr.uid;
+        var isTrW = trace ? !!trace.wireUids[wr.uid] : true;
+        var wPts = wr.route_pts.map(function (pt) { return this._plateToScreen2D(state, pt.x, pt.y); }.bind(this));
+        this.wireHitPaths.push({ uid: wr.uid, pts: wPts });
+
+        ctx.save();
+        ctx.globalAlpha = trace ? (isTrW ? 1.0 : 0.16) : 0.92;
+        ctx.strokeStyle = isSelW ? "#FFFFFF" : (wr.color_hex || "#F97316");
+        ctx.lineWidth = isSelW || (trace && isTrW) ? 3.5 : 2.0;
+        ctx.beginPath();
+        ctx.moveTo(wPts[0].sx, wPts[0].sy);
+        for (var pk = 1; pk < wPts.length; pk++) ctx.lineTo(wPts[pk].sx, wPts[pk].sy);
+        ctx.stroke();
+
+        var mid = wPts[0];
+        ctx.font = "bold 9px monospace";
+        var bw2 = ctx.measureText(wr.code).width + 6;
+        ctx.fillStyle = "#FACC15";
+        ctx.fillRect(mid.sx - bw2 / 2, mid.sy - 6, bw2, 12);
+        ctx.fillStyle = "#0F172A";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(wr.code, mid.sx, mid.sy);
+        ctx.restore();
+      }
+    }
+
+    // 8. Cyan Alignment Snap Guides during Drag / Drop
+    if (this.snapGuides.railY !== null) {
+      var sg = this._plateToScreen2D(state, 0, this.snapGuides.railY);
+      ctx.save();
+      ctx.strokeStyle = "#22D3EE";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(tr.originX, sg.sy);
+      ctx.lineTo(tr.originX + pl.width_mm * tr.scale, sg.sy);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (this.snapGuides.snapX !== null) {
+      var sxG = this._plateToScreen2D(state, this.snapGuides.snapX, 0);
+      ctx.save();
+      ctx.strokeStyle = "#3DCD58";
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(sxG.sx, tr.originY);
+      ctx.lineTo(sxG.sx, tr.originY - pl.height_mm * tr.scale);
+      ctx.stroke();
+      ctx.restore();
+    }
+  };
+
+  Engine.prototype._renderSLD = function (state) {
+    var ctx = this.ctx;
+    var cx = this.cssW / 2 + this.cam2d.panX;
+    var topY = 58 + this.cam2d.panY;
+
+    // Find incoming main breaker (ACB / highest MCCB)
+    var mains = [], feeders = [], downstream = [];
+    for (var i = 0; i < state.components.length; i++) {
+      var c = state.components[i];
+      var s = ROOT.State.getCompSpec(c);
+      if (!s) continue;
+      if (c.tag.indexOf("MAIN") >= 0 || s.category === "acb") mains.push({ c: c, s: s });
+      else if (s.category === "mccb" || s.category === "mcb" || s.category === "rccb" || s.category === "fuse" || s.category === "overload") feeders.push({ c: c, s: s });
+      else downstream.push({ c: c, s: s });
+    }
+    if (mains.length === 0 && feeders.length > 0) mains.push(feeders.shift());
+
+    // Header
+    ctx.save();
+    ctx.fillStyle = "#94A3B8";
+    ctx.font = "bold 13px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("SINGLE LINE DIAGRAM (SLD) — " + state.panelName + " (" + state.enclosure.series + ")", cx, topY - 26);
+
+    // Main Incomer
+    var mainBusY = topY + 125;
+    if (mains.length > 0) {
+      var m = mains[0];
+      ctx.strokeStyle = "#3DCD58";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(cx, topY); ctx.lineTo(cx, mainBusY); ctx.stroke();
+      ctx.fillStyle = "#1E293B";
+      ctx.strokeStyle = "#3DCD58";
+      ctx.fillRect(cx - 56, topY + 26, 112, 46);
+      ctx.strokeRect(cx - 56, topY + 26, 112, 46);
+      this.hitBoxes.push({ type: "component", uid: m.c.uid, x1: cx - 56, y1: topY + 26, x2: cx + 56, y2: topY + 72 });
+      ctx.fillStyle = "#F8FAFC";
+      ctx.font = "bold 12px monospace";
+      ctx.fillText(m.c.tag + " (" + m.s.rated_amps + "A)", cx, topY + 46);
+      ctx.fillStyle = "#94A3B8";
+      ctx.font = "10px monospace";
+      ctx.fillText(m.s.part_number, cx, topY + 62);
+    }
+
+    // Main Copper Busbar Line
+    var items = feeders.slice(0, 12);
+    var spacing = Math.max(78, Math.min(120, (this.cssW - 100) / Math.max(1, items.length)));
+    var busW = Math.max(260, (items.length - 1) * spacing + 90);
+    ctx.strokeStyle = "#D97736";
+    ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(cx - busW / 2, mainBusY); ctx.lineTo(cx + busW / 2, mainBusY); ctx.stroke();
+
+    var busLabel = state.busbars.length > 0 ? state.busbars[0].spec_label + " (" + state.busbars[0].ampacity_a + "A)" : "Main Copper Busbar";
+    ctx.fillStyle = "#FBBF24";
+    ctx.font = "bold 11px monospace";
+    ctx.fillText(busLabel, cx, mainBusY - 12);
+
+    // Branch Feeders + Downstream Linked Loads
+    var startX = cx - ((items.length - 1) * spacing) / 2;
+    for (var fi = 0; fi < items.length; fi++) {
+      var fd = items[fi];
+      var fx = items.length === 1 ? cx : (startX + fi * spacing);
+      var by = mainBusY + 55;
+      ctx.strokeStyle = "#38BDF8";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(fx, mainBusY); ctx.lineTo(fx, by + 95); ctx.stroke();
+
+      var isSelF = state.selection && state.selection.type === "component" && state.selection.uid === fd.c.uid;
+      ctx.fillStyle = "#1E293B";
+      ctx.strokeStyle = isSelF ? "#FACC15" : "#38BDF8";
+      ctx.fillRect(fx - 34, by, 68, 42);
+      ctx.strokeRect(fx - 34, by, 68, 42);
+      this.hitBoxes.push({ type: "component", uid: fd.c.uid, x1: fx - 34, y1: by, x2: fx + 34, y2: by + 42 });
+
+      ctx.fillStyle = "#F8FAFC";
+      ctx.font = "bold 10px monospace";
+      ctx.fillText(fd.c.tag, fx, by + 16);
+      ctx.fillStyle = "#4ADE80";
+      ctx.font = "9px monospace";
+      ctx.fillText(fd.s.rated_amps + "A " + fd.s.category.toUpperCase(), fx, by + 31);
+
+      // Find first connected downstream device via wires
+      var linked = null, wireCode = "";
+      for (var w = 0; w < state.wires.length; w++) {
+        if (state.wires[w].from_uid === fd.c.uid) {
+          linked = ROOT.State.findCompByUid(state.wires[w].to_uid);
+          wireCode = state.wires[w].code;
+          break;
+        }
+      }
+      if (linked) {
+        var ls = ROOT.State.getCompSpec(linked);
+        var dy = by + 95;
+        ctx.fillStyle = "#0F172A";
+        ctx.strokeStyle = "#F97316";
+        ctx.fillRect(fx - 34, dy, 68, 36);
+        ctx.strokeRect(fx - 34, dy, 68, 36);
+        this.hitBoxes.push({ type: "component", uid: linked.uid, x1: fx - 34, y1: dy, x2: fx + 34, y2: dy + 36 });
+        ctx.fillStyle = "#FACC15";
+        ctx.font = "9px monospace";
+        ctx.fillText("[" + wireCode + "]", fx, by + 68);
+        ctx.fillStyle = "#F8FAFC";
+        ctx.font = "bold 10px monospace";
+        ctx.fillText(linked.tag, fx, dy + 14);
+        if (ls) {
+          ctx.fillStyle = "#94A3B8";
+          ctx.font = "8px monospace";
+          ctx.fillText(ls.part_number.slice(0, 10), fx, dy + 27);
+        }
+      }
+    }
+    ctx.restore();
+  };
+
+  Engine.prototype.render = function () {
+    var ctx = this.ctx;
+    var state = ROOT.State.get();
+    var collisions = ROOT.State.detectCollisions();
+
+    this.hitBoxes = [];
+    this.busbarVertexHits = [];
+    this.wireHitPaths = [];
+    this.terminalHits = [];
+
+    ctx.save();
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+
+    // Dark CAD gradient backdrop
+    var grad = ctx.createLinearGradient(0, 0, 0, this.cssH);
+    grad.addColorStop(0, "#090E1A");
+    grad.addColorStop(1, "#111A2E");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, this.cssW, this.cssH);
+
+    if (this.viewMode === "sld") {
+      this._renderSLD(state);
+    } else if (this.viewMode === "2d") {
+      this._render2D(state, collisions);
+    } else {
+      this._render3D(state, collisions);
+    }
+
+    // Live Drag Ghost Preview from Catalog
+    if (this.dragGhost && this.viewMode !== "sld") {
+      var gs = this._plateToScreen2D(state, this.dragGhost.x, this.dragGhost.y + this.dragGhost.spec.height_mm);
+      if (this.viewMode === "2d") {
+        ctx.save();
+        ctx.fillStyle = "rgba(61, 205, 88, 0.35)";
+        ctx.strokeStyle = "#3DCD58";
+        ctx.lineWidth = 2;
+        ctx.fillRect(gs.sx, gs.sy, this.dragGhost.spec.width_mm * gs.scale, this.dragGhost.spec.height_mm * gs.scale);
+        ctx.strokeRect(gs.sx, gs.sy, this.dragGhost.spec.width_mm * gs.scale, this.dragGhost.spec.height_mm * gs.scale);
+        ctx.restore();
+      }
+    }
+
+    // Live Rubberband Wire / Busbar Draft
+    if (this.wireSource && this.viewMode !== "sld") {
+      var srcC = ROOT.State.findCompByUid(this.wireSource.compUid);
+      if (srcC) {
+        var tc = ROOT.State.getTerminalCoords3D(srcC, this.wireSource.termLabel);
+        var ss;
+        if (this.viewMode === "2d") ss = this._plateToScreen2D(state, tc.x, tc.y);
+        else {
+          var w3 = this._plateToWorld3D(state, tc.x, tc.y, tc.z);
+          ss = this._projectWorld(state, w3.x, w3.y, w3.z);
+        }
+        ctx.save();
+        ctx.strokeStyle = ROOT.State.PHASE_COLORS[this.wirePhase] || "#FACC15";
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(ss.sx, ss.sy);
+        ctx.lineTo(this.mouseScreen.x, this.mouseScreen.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    if (this.busbarDraft && this.viewMode !== "sld") {
+      var b1 = this.viewMode === "2d" ? this._plateToScreen2D(state, this.busbarDraft.x1, this.busbarDraft.y1) : { sx: this.mouseScreen.x, sy: this.mouseScreen.y };
+      var b2 = this.viewMode === "2d" ? this._plateToScreen2D(state, this.busbarDraft.x2, this.busbarDraft.y2) : { sx: this.mouseScreen.x, sy: this.mouseScreen.y };
+      ctx.save();
+      ctx.strokeStyle = "#F59E0B";
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(b1.sx, b1.sy); ctx.lineTo(b2.sx, b2.sy); ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.restore();
+  };
+
+  ROOT.ViewportEngine = Engine;
+})(window);

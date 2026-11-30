@@ -1,0 +1,1549 @@
+(function (global) {
+  "use strict";
+
+  var ROOT = global.PanelStudio = global.PanelStudio || {};
+
+  var PHASE_COLORS = {
+    L1: "#EF4444",
+    L2: "#EAB308",
+    L3: "#3B82F6",
+    N: "#38BDF8",
+    PE: "#22C55E",
+    CTRL: "#F97316"
+  };
+
+  var _uidSeq = 1;
+  function nextUid(prefix) {
+    return (prefix || "id") + "_" + (_uidSeq++);
+  }
+
+  function cloneJson(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  var state = {
+    panelName: "MCC-SCH-400A",
+    codingScheme: "circuit_phase", // circuit_phase | numeric | iec_motor
+    numericStart: 101,
+    enclosure: null,
+    plate: { width_mm: 720, height_mm: 1880, offset_x_mm: 40, offset_y_mm: 60 },
+    rails: [],
+    ducts: [],
+    components: [],
+    busbars: [],
+    wires: [],
+    layers: {
+      enclosure: true,
+      plate: true,
+      rails: true,
+      ducts_body: true,
+      ducts_cover: true,
+      components: true,
+      busbars: true,
+      wires: true,
+      door: true,
+      cnc_holes: false,
+      safety_zones: false
+    },
+    environment: {
+      ambient_c: 35,
+      mounting_type: "free_standing", // free_standing | wall_mounted | bayed_end | bayed_mid
+      max_internal_c: 55
+    },
+    selection: null, // { type: 'component'|'busbar'|'wire', uid: string }
+    traceResult: null
+  };
+
+  var undoStack = [];
+  var redoStack = [];
+  var listeners = [];
+
+  function subscribe(fn) {
+    if (typeof fn === "function") listeners.push(fn);
+  }
+
+  function emitChange(reason) {
+    for (var i = 0; i < listeners.length; i++) {
+      try { listeners[i](state, reason || "update"); } catch (e) { }
+    }
+  }
+
+  function createSnapshot() {
+    return cloneJson({
+      panelName: state.panelName,
+      codingScheme: state.codingScheme,
+      numericStart: state.numericStart,
+      enclosure: state.enclosure,
+      plate: state.plate,
+      rails: state.rails,
+      ducts: state.ducts,
+      components: state.components,
+      busbars: state.busbars,
+      wires: state.wires,
+      layers: state.layers,
+      environment: state.environment
+    });
+  }
+
+  function pushUndoSnapshot() {
+    undoStack.push(createSnapshot());
+    if (undoStack.length > 40) undoStack.shift();
+    redoStack = [];
+  }
+
+  function restoreSnapshot(snap) {
+    state.panelName = snap.panelName;
+    state.codingScheme = snap.codingScheme;
+    state.numericStart = snap.numericStart;
+    state.enclosure = snap.enclosure;
+    state.plate = snap.plate;
+    state.rails = snap.rails;
+    state.ducts = snap.ducts;
+    state.components = snap.components;
+    state.busbars = snap.busbars;
+    state.wires = snap.wires;
+    state.layers = snap.layers;
+    state.environment = snap.environment || { ambient_c: 35, mounting_type: "free_standing", max_internal_c: 55 };
+    state.selection = null;
+    state.traceResult = null;
+    emitChange("undo_redo");
+  }
+
+  function undo() {
+    if (undoStack.length === 0) return false;
+    redoStack.push(createSnapshot());
+    restoreSnapshot(undoStack.pop());
+    return true;
+  }
+
+  function redo() {
+    if (redoStack.length === 0) return false;
+    undoStack.push(createSnapshot());
+    restoreSnapshot(redoStack.pop());
+    return true;
+  }
+
+  function setEnvironment(patch) {
+    if (!patch || typeof patch !== "object") return;
+    pushUndoSnapshot();
+    if (typeof patch.ambient_c !== "undefined" && !isNaN(parseFloat(patch.ambient_c))) {
+      state.environment.ambient_c = Math.max(10, Math.min(65, parseFloat(patch.ambient_c)));
+    }
+    if (typeof patch.max_internal_c !== "undefined" && !isNaN(parseFloat(patch.max_internal_c))) {
+      state.environment.max_internal_c = Math.max(40, Math.min(75, parseFloat(patch.max_internal_c)));
+    }
+    if (typeof patch.mounting_type === "string" && patch.mounting_type) {
+      state.environment.mounting_type = patch.mounting_type;
+    }
+    emitChange("environment");
+  }
+
+  function getComponentMountingHolesPlate(comp) {
+    var spec = getCompSpec(comp);
+    if (!comp || !spec) return [];
+    if (Array.isArray(spec.mounting_holes_mm) && spec.mounting_holes_mm.length > 0) {
+      return spec.mounting_holes_mm.map(function (h) {
+        return {
+          x: Math.round((comp.x_mm + h.x) * 10) / 10,
+          y: Math.round((comp.y_mm + h.y) * 10) / 10,
+          dia_mm: h.dia_mm || 6.0,
+          screw: h.screw || "M5/Ø6"
+        };
+      });
+    }
+    if (spec.din_rail) {
+      return [
+        { x: Math.round((comp.x_mm + 4) * 10) / 10, y: Math.round((comp.y_mm + spec.height_mm / 2) * 10) / 10, dia_mm: 4.5, screw: "DIN" },
+        { x: Math.round((comp.x_mm + spec.width_mm - 4) * 10) / 10, y: Math.round((comp.y_mm + spec.height_mm / 2) * 10) / 10, dia_mm: 4.5, screw: "DIN" }
+      ];
+    }
+    return [
+      { x: Math.round((comp.x_mm + 12) * 10) / 10, y: Math.round((comp.y_mm + 12) * 10) / 10, dia_mm: 5.5, screw: "M5" },
+      { x: Math.round((comp.x_mm + spec.width_mm - 12) * 10) / 10, y: Math.round((comp.y_mm + 12) * 10) / 10, dia_mm: 5.5, screw: "M5" },
+      { x: Math.round((comp.x_mm + 12) * 10) / 10, y: Math.round((comp.y_mm + spec.height_mm - 12) * 10) / 10, dia_mm: 5.5, screw: "M5" },
+      { x: Math.round((comp.x_mm + spec.width_mm - 12) * 10) / 10, y: Math.round((comp.y_mm + spec.height_mm - 12) * 10) / 10, dia_mm: 5.5, screw: "M5" }
+    ];
+  }
+
+  function getCompSpec(comp) {
+    if (!comp) return null;
+    return ROOT.Catalog.findComponent(comp.part_number) || comp._inline_spec || null;
+  }
+
+  function buildChassisGeometry(enc) {
+    var w = Math.max(350, enc.width_mm);
+    var h = Math.max(450, enc.height_mm);
+    var plateW = Math.max(280, w - 80);
+    var plateH = Math.max(360, h - 120);
+    state.plate = { width_mm: plateW, height_mm: plateH, offset_x_mm: (w - plateW) / 2, offset_y_mm: (h - plateH) / 2 };
+
+    var ductW = plateW >= 560 ? 40 : 30;
+    var sideMargin = 12;
+    var innerLeft = sideMargin + ductW + 8;
+    var innerRight = plateW - sideMargin - ductW - 8;
+    var horizW = Math.max(120, innerRight - innerLeft - 6);
+    var horizX = innerLeft + 3;
+
+    var ducts = [];
+    ducts.push({ id: "VD-L", orientation: "V", x_mm: sideMargin, y_mm: 24, width_mm: ductW, height_mm: plateH - 48, depth_mm: 60 });
+    ducts.push({ id: "VD-R", orientation: "V", x_mm: plateW - sideMargin - ductW, y_mm: 24, width_mm: ductW, height_mm: plateH - 48, depth_mm: 60 });
+
+    var rails = [];
+    if (plateH >= 1400) {
+      // Tall floor-standing enclosure (e.g. 2000mm -> plate 1880mm)
+      var hDuctYs = [plateH - 70, 1480, 1230, 1040, 850, 630, 290, 40];
+      for (var i = 0; i < hDuctYs.length; i++) {
+        ducts.push({ id: "HD-" + (i + 1), orientation: "H", x_mm: horizX, y_mm: hDuctYs[i], width_mm: horizW, height_mm: 40, depth_mm: 60 });
+      }
+      rails.push({ id: "RAIL-1", label: "DIN Rail 1 (Feeders / MCB / Fuses)", y_mm: 1155, x_start_mm: innerLeft + 6, x_end_mm: innerRight - 6 });
+      rails.push({ id: "RAIL-2", label: "DIN Rail 2 (Contactors / Overloads)", y_mm: 965, x_start_mm: innerLeft + 6, x_end_mm: innerRight - 6 });
+      rails.push({ id: "RAIL-3", label: "DIN Rail 3 (Spare Expansion Rail)", y_mm: 760, x_start_mm: innerLeft + 6, x_end_mm: innerRight - 6 });
+      rails.push({ id: "RAIL-4", label: "DIN Rail 4 (Linergy Terminals)", y_mm: 165, x_start_mm: innerLeft + 6, x_end_mm: innerRight - 6 });
+    } else if (plateH >= 800) {
+      // Medium SMDB enclosure (e.g. 1000mm -> plate 880mm)
+      var topY = plateH - 55;
+      var stepYs = [topY, Math.round(plateH * 0.62), Math.round(plateH * 0.42), Math.round(plateH * 0.22), 35];
+      for (var j = 0; j < stepYs.length; j++) {
+        ducts.push({ id: "HD-" + (j + 1), orientation: "H", x_mm: horizX, y_mm: stepYs[j], width_mm: horizW, height_mm: 36, depth_mm: 55 });
+      }
+      rails.push({ id: "RAIL-1", label: "DIN Rail 1 (Acti9 MCB / RCCB)", y_mm: Math.round(plateH * 0.52), x_start_mm: innerLeft + 6, x_end_mm: innerRight - 6 });
+      rails.push({ id: "RAIL-2", label: "DIN Rail 2 (Control / Relays)", y_mm: Math.round(plateH * 0.32), x_start_mm: innerLeft + 6, x_end_mm: innerRight - 6 });
+      rails.push({ id: "RAIL-3", label: "DIN Rail 3 (Linergy Terminals)", y_mm: Math.round(plateH * 0.13), x_start_mm: innerLeft + 6, x_end_mm: innerRight - 6 });
+    } else {
+      // Compact enclosure (e.g. 600..800mm)
+      ducts.push({ id: "HD-1", orientation: "H", x_mm: horizX, y_mm: plateH - 52, width_mm: horizW, height_mm: 34, depth_mm: 50 });
+      ducts.push({ id: "HD-2", orientation: "H", x_mm: horizX, y_mm: Math.round(plateH * 0.56), width_mm: horizW, height_mm: 34, depth_mm: 50 });
+      ducts.push({ id: "HD-3", orientation: "H", x_mm: horizX, y_mm: Math.round(plateH * 0.28), width_mm: horizW, height_mm: 34, depth_mm: 50 });
+      ducts.push({ id: "HD-4", orientation: "H", x_mm: horizX, y_mm: 24, width_mm: horizW, height_mm: 34, depth_mm: 50 });
+      rails.push({ id: "RAIL-1", label: "DIN Rail 1", y_mm: Math.round(plateH * 0.72), x_start_mm: innerLeft + 6, x_end_mm: innerRight - 6 });
+      rails.push({ id: "RAIL-2", label: "DIN Rail 2", y_mm: Math.round(plateH * 0.42), x_start_mm: innerLeft + 6, x_end_mm: innerRight - 6 });
+      rails.push({ id: "RAIL-3", label: "DIN Rail 3", y_mm: Math.round(plateH * 0.16), x_start_mm: innerLeft + 6, x_end_mm: innerRight - 6 });
+    }
+
+    state.ducts = ducts;
+    state.rails = rails;
+  }
+
+  function findCompByUid(uid) {
+    for (var i = 0; i < state.components.length; i++) {
+      if (state.components[i].uid === uid) return state.components[i];
+    }
+    return null;
+  }
+
+  function findBusbarByUid(uid) {
+    for (var i = 0; i < state.busbars.length; i++) {
+      if (state.busbars[i].uid === uid) return state.busbars[i];
+    }
+    return null;
+  }
+
+  function findWireByUid(uid) {
+    for (var i = 0; i < state.wires.length; i++) {
+      if (state.wires[i].uid === uid) return state.wires[i];
+    }
+    return null;
+  }
+
+  function snapComponentPosition(spec, targetX, targetY, excludeUid) {
+    var pw = state.plate.width_mm;
+    var ph = state.plate.height_mm;
+    var cw = spec ? spec.width_mm : 50;
+    var ch = spec ? spec.height_mm : 80;
+    var x = Math.max(54, Math.min(pw - 54 - cw, targetX));
+    var y = Math.max(30, Math.min(ph - 30 - ch, targetY));
+    var railId = null;
+    var guides = { railY: null, snapX: null };
+
+    if (spec && spec.din_rail && state.rails.length > 0) {
+      var cy = y + ch / 2;
+      var bestRail = null;
+      var bestDist = Infinity;
+      for (var r = 0; r < state.rails.length; r++) {
+        var d = Math.abs(state.rails[r].y_mm - cy);
+        if (d < bestDist) {
+          bestDist = d;
+          bestRail = state.rails[r];
+        }
+      }
+      if (bestRail && bestDist <= 95) {
+        y = bestRail.y_mm - ch / 2;
+        railId = bestRail.id;
+        guides.railY = bestRail.y_mm;
+        x = Math.max(bestRail.x_start_mm, Math.min(bestRail.x_end_mm - cw, x));
+
+        // Magnetic horizontal snap next to neighboring components on the same rail
+        for (var i = 0; i < state.components.length; i++) {
+          var o = state.components[i];
+          if (o.uid === excludeUid) continue;
+          var oSpec = getCompSpec(o);
+          if (!oSpec || Math.abs((o.y_mm + oSpec.height_mm / 2) - bestRail.y_mm) > 20) continue;
+          var rightEdge = o.x_mm + oSpec.width_mm;
+          if (Math.abs(x - (rightEdge + 4)) <= 12) {
+            x = rightEdge + 4;
+            guides.snapX = x;
+            break;
+          }
+          if (Math.abs(x - rightEdge) <= 6 && oSpec.din_rail && spec.din_rail) {
+            x = rightEdge + 2;
+            guides.snapX = x;
+            break;
+          }
+          if (Math.abs((x + cw + 4) - o.x_mm) <= 12) {
+            x = o.x_mm - cw - 4;
+            guides.snapX = x + cw;
+            break;
+          }
+        }
+      }
+    }
+
+    return { x_mm: Math.round(x * 10) / 10, y_mm: Math.round(y * 10) / 10, rail_id: railId, guides: guides };
+  }
+
+  function findFirstFreePosition(spec) {
+    var cw = spec.width_mm;
+    var ch = spec.height_mm;
+    if (spec.din_rail && state.rails.length > 0) {
+      // Prefer spare rails (like RAIL-3 or whichever has space)
+      var order = [];
+      for (var r = 0; r < state.rails.length; r++) order.push(state.rails[r]);
+      // Sort rails with fewer items first if non-terminal, or terminal rail for terminals
+      if (spec.category === "terminal") {
+        order.sort(function (a, b) { return a.y_mm - b.y_mm; });
+      }
+      for (var ri = 0; ri < order.length; ri++) {
+        var rail = order[ri];
+        var y = rail.y_mm - ch / 2;
+        for (var cx = rail.x_start_mm; cx <= rail.x_end_mm - cw; cx += 12) {
+          if (!overlapsAnything(cx, y, cw, ch, null)) {
+            return { x_mm: cx, y_mm: y, rail_id: rail.id };
+          }
+        }
+      }
+    }
+    // Backplate non-DIN search
+    for (var py = Math.max(90, state.plate.height_mm - 260); py >= 90; py -= 35) {
+      for (var px = 70; px <= state.plate.width_mm - 70 - cw; px += 25) {
+        if (!overlapsAnything(px, py, cw, ch, null)) {
+          return { x_mm: px, y_mm: py, rail_id: null };
+        }
+      }
+    }
+    return { x_mm: 80, y_mm: 120, rail_id: null };
+  }
+
+  function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh, pad) {
+    var p = pad || 0;
+    return (ax < bx + bw + p) && (ax + aw + p > bx) && (ay < by + bh + p) && (ay + ah + p > by);
+  }
+
+  function overlapsAnything(x, y, w, h, excludeUid) {
+    for (var i = 0; i < state.components.length; i++) {
+      var o = state.components[i];
+      if (o.uid === excludeUid) continue;
+      var os = getCompSpec(o);
+      if (!os) continue;
+      if (rectsOverlap(x, y, w, h, o.x_mm, o.y_mm, os.width_mm, os.height_mm, 3)) return true;
+    }
+    for (var d = 0; d < state.ducts.length; d++) {
+      var dk = state.ducts[d];
+      if (rectsOverlap(x, y, w, h, dk.x_mm, dk.y_mm, dk.width_mm, dk.height_mm, 1)) return true;
+    }
+    for (var b = 0; b < state.busbars.length; b++) {
+      var bb = state.busbars[b];
+      if (bb.is_comb) continue;
+      if (componentHitsBusbar(x, y, w, h, bb)) return true;
+    }
+    return false;
+  }
+
+  function componentHitsBusbar(x, y, w, h, bb) {
+    if (!bb.points || bb.points.length < 2) return false;
+    var halfW = (bb.width_mm || 20) / 2;
+    for (var i = 0; i < bb.points.length - 1; i++) {
+      var p1 = bb.points[i];
+      var p2 = bb.points[i + 1];
+      var minX = Math.min(p1.x, p2.x) - halfW;
+      var maxX = Math.max(p1.x, p2.x) + halfW;
+      var minY = Math.min(p1.y, p2.y) - halfW;
+      var maxY = Math.max(p1.y, p2.y) + halfW;
+      if (rectsOverlap(x, y, w, h, minX, minY, maxX - minX, maxY - minY, 2)) return true;
+    }
+    return false;
+  }
+
+  function detectCollisions() {
+    var collidingUids = {};
+    var details = [];
+    for (var i = 0; i < state.components.length; i++) {
+      var a = state.components[i];
+      var as = getCompSpec(a);
+      if (!as) continue;
+      for (var j = i + 1; j < state.components.length; j++) {
+        var b = state.components[j];
+        var bs = getCompSpec(b);
+        if (!bs) continue;
+        if (rectsOverlap(a.x_mm, a.y_mm, as.width_mm, as.height_mm, b.x_mm, b.y_mm, bs.width_mm, bs.height_mm, -0.5)) {
+          collidingUids[a.uid] = true;
+          collidingUids[b.uid] = true;
+          details.push(a.tag + " ↔ " + b.tag);
+        }
+      }
+      for (var d = 0; d < state.ducts.length; d++) {
+        var dk = state.ducts[d];
+        if (rectsOverlap(a.x_mm, a.y_mm, as.width_mm, as.height_mm, dk.x_mm, dk.y_mm, dk.width_mm, dk.height_mm, -1)) {
+          collidingUids[a.uid] = true;
+          details.push(a.tag + " ↔ " + dk.id);
+        }
+      }
+    }
+    return { count: details.length, uids: collidingUids, details: details };
+  }
+
+  function detectSafetyClearanceViolations() {
+    var violatingUids = {};
+    var details = [];
+    for (var i = 0; i < state.components.length; i++) {
+      var a = state.components[i];
+      var as = getCompSpec(a);
+      if (!as) continue;
+      var sc = as.safety_clearance_mm;
+      var topC = sc ? (sc.top || 0) : (as.category === "mccb" || as.category === "acb" ? (as.arc_clearance_top_mm || 0) : 0);
+      var botC = sc ? (sc.bottom || 0) : (as.category === "mccb" || as.category === "acb" ? (as.arc_clearance_top_mm || 0) * 0.7 : 0);
+      if (topC <= 0 && botC <= 0) continue;
+
+      for (var j = 0; j < state.components.length; j++) {
+        if (i === j) continue;
+        var b = state.components[j];
+        var bs = getCompSpec(b);
+        if (!bs) continue;
+        if (topC > 0 && rectsOverlap(a.x_mm, a.y_mm + as.height_mm, as.width_mm, topC, b.x_mm, b.y_mm, bs.width_mm, bs.height_mm, -0.5)) {
+          violatingUids[a.uid] = true;
+          details.push(a.tag + " D1(" + topC + "mm) ↔ " + b.tag);
+        }
+        if (botC > 0 && rectsOverlap(a.x_mm, a.y_mm - botC, as.width_mm, botC, b.x_mm, b.y_mm, bs.width_mm, bs.height_mm, -0.5)) {
+          violatingUids[a.uid] = true;
+          details.push(a.tag + " D2(" + botC + "mm) ↔ " + b.tag);
+        }
+      }
+
+      for (var bi = 0; bi < state.busbars.length; bi++) {
+        var bb = state.busbars[bi];
+        if (!bb.points || bb.points.length < 2) continue;
+        // Skip direct terminal dropper/riser busbars anchored to this breaker's poles
+        var isDirectDropper = false;
+        for (var p = 0; p < bb.points.length; p++) {
+          var pt = bb.points[p];
+          if (pt.x >= a.x_mm - 5 && pt.x <= a.x_mm + as.width_mm + 5 && pt.y >= a.y_mm - 10 && pt.y <= a.y_mm + as.height_mm + 25) {
+            isDirectDropper = true;
+            break;
+          }
+        }
+        if (isDirectDropper) continue;
+        if (topC > 0 && componentHitsBusbar(a.x_mm, a.y_mm + as.height_mm, as.width_mm, topC, bb)) {
+          violatingUids[a.uid] = true;
+          details.push(a.tag + " D1(" + topC + "mm) ↔ " + bb.tag);
+        }
+        if (botC > 0 && componentHitsBusbar(a.x_mm, a.y_mm - botC, as.width_mm, botC, bb)) {
+          violatingUids[a.uid] = true;
+          details.push(a.tag + " D2(" + botC + "mm) ↔ " + bb.tag);
+        }
+      }
+    }
+    return { count: details.length, uids: violatingUids, details: details };
+  }
+
+  function generateNextTag(category) {
+    var prefixMap = {
+      mcb: "QF",
+      rccb: "QRD",
+      mccb: "QF",
+      acb: "QA",
+      contactor: "KM",
+      overload: "FR",
+      fuse: "FU",
+      vfd: "VFD",
+      relay_plc: "KA",
+      meter: "PM",
+      terminal: "XT"
+    };
+    var pref = prefixMap[category] || "K";
+    var num = 1;
+    while (true) {
+      var candidate = pref + num;
+      var used = false;
+      for (var i = 0; i < state.components.length; i++) {
+        if (String(state.components[i].tag).toUpperCase() === candidate.toUpperCase()) {
+          used = true;
+          break;
+        }
+      }
+      if (!used) return candidate;
+      num++;
+    }
+  }
+
+  function addComponent(partNumber, x_mm, y_mm, tagOpt) {
+    var spec = ROOT.Catalog.findComponent(partNumber);
+    if (!spec) return null;
+    pushUndoSnapshot();
+    var pos;
+    if (typeof x_mm === "number" && typeof y_mm === "number") {
+      pos = snapComponentPosition(spec, x_mm, y_mm, null);
+    } else {
+      pos = findFirstFreePosition(spec);
+    }
+    var item = {
+      uid: nextUid("cmp"),
+      tag: tagOpt || generateNextTag(spec.category),
+      part_number: spec.part_number,
+      x_mm: pos.x_mm,
+      y_mm: pos.y_mm,
+      z_mm: spec.din_rail ? 22 : 12,
+      rail_id: pos.rail_id || null,
+      notes: ""
+    };
+    state.components.push(item);
+    state.selection = { type: "component", uid: item.uid };
+    emitChange("add_component");
+    return item;
+  }
+
+  function moveComponent(uid, x_mm, y_mm, commitUndo) {
+    var comp = findCompByUid(uid);
+    if (!comp) return null;
+    var spec = getCompSpec(comp);
+    if (!spec) return null;
+    if (commitUndo) pushUndoSnapshot();
+    var res = snapComponentPosition(spec, x_mm, y_mm, uid);
+    comp.x_mm = res.x_mm;
+    comp.y_mm = res.y_mm;
+    comp.rail_id = res.rail_id;
+    recomputeWireRoutesForComponent(uid);
+    emitChange("move_component");
+    return res;
+  }
+
+  function snapComponentToNearestRail(uid) {
+    var comp = findCompByUid(uid);
+    if (!comp || state.rails.length === 0) return false;
+    var spec = getCompSpec(comp);
+    if (!spec) return false;
+    pushUndoSnapshot();
+    var cy = comp.y_mm + spec.height_mm / 2;
+    var best = state.rails[0];
+    var bestD = Math.abs(best.y_mm - cy);
+    for (var i = 1; i < state.rails.length; i++) {
+      var d = Math.abs(state.rails[i].y_mm - cy);
+      if (d < bestD) { bestD = d; best = state.rails[i]; }
+    }
+    comp.y_mm = best.y_mm - spec.height_mm / 2;
+    comp.x_mm = Math.max(best.x_start_mm, Math.min(best.x_end_mm - spec.width_mm, comp.x_mm));
+    comp.rail_id = best.id;
+    recomputeWireRoutesForComponent(uid);
+    emitChange("snap_rail");
+    return true;
+  }
+
+  function deleteSelected() {
+    if (!state.selection) return false;
+    var sel = state.selection;
+    pushUndoSnapshot();
+    if (sel.type === "component") {
+      state.components = state.components.filter(function (c) { return c.uid !== sel.uid; });
+      state.wires = state.wires.filter(function (w) { return w.from_uid !== sel.uid && w.to_uid !== sel.uid; });
+    } else if (sel.type === "busbar") {
+      state.busbars = state.busbars.filter(function (b) { return b.uid !== sel.uid; });
+    } else if (sel.type === "wire") {
+      state.wires = state.wires.filter(function (w) { return w.uid !== sel.uid; });
+    }
+    state.selection = null;
+    state.traceResult = null;
+    emitChange("delete");
+    return true;
+  }
+
+  function duplicateComponent(uid) {
+    var orig = findCompByUid(uid);
+    if (!orig) return null;
+    var spec = getCompSpec(orig);
+    if (!spec) return null;
+    return addComponent(spec.part_number, orig.x_mm + spec.width_mm + 8, orig.y_mm);
+  }
+
+  function addBusbar(phase, specInput, x1, y1, x2, y2, isBent) {
+    pushUndoSnapshot();
+    var std = ROOT.Catalog.matchStandardBusbar(specInput || "30x5 Cu");
+    var pts = isBent
+      ? [{ x: Math.round(x1), y: Math.round(y1) }, { x: Math.round(x2), y: Math.round(y1) }, { x: Math.round(x2), y: Math.round(y2) }]
+      : [{ x: Math.round(x1), y: Math.round(y1) }, { x: Math.round(x2), y: Math.round(y2) }];
+    var ph = phase || "L1";
+    var bb = {
+      uid: nextUid("bb"),
+      tag: "BB-" + ph + "-" + (state.busbars.length + 1),
+      phase: ph,
+      spec_label: std.spec,
+      width_mm: std.width_mm,
+      thickness_mm: std.thickness_mm,
+      runs: std.runs,
+      ampacity_a: std.ampacity_a,
+      points: pts,
+      z_mm: ph === "L1" ? 58 : (ph === "L2" ? 48 : (ph === "L3" ? 38 : 30)),
+      is_comb: false
+    };
+    state.busbars.push(bb);
+    state.selection = { type: "busbar", uid: bb.uid };
+    emitChange("add_busbar");
+    return bb;
+  }
+
+  function resizeBusbarStandard(uid, specText) {
+    var bb = findBusbarByUid(uid);
+    if (!bb) return null;
+    pushUndoSnapshot();
+    var std = ROOT.Catalog.matchStandardBusbar(specText);
+    bb.spec_label = std.spec;
+    bb.width_mm = std.width_mm;
+    bb.thickness_mm = std.thickness_mm;
+    bb.runs = std.runs;
+    bb.ampacity_a = std.ampacity_a;
+    emitChange("resize_busbar");
+    return std;
+  }
+
+  function addOrToggle90Bend(uid) {
+    var bb = findBusbarByUid(uid);
+    if (!bb || !bb.points || bb.points.length < 2) return false;
+    pushUndoSnapshot();
+    if (bb.points.length === 2) {
+      var a = bb.points[0];
+      var b = bb.points[1];
+      var midX = Math.round((a.x + b.x) / 2);
+      var dropY = Math.max(120, b.y - 110);
+      if (Math.abs(a.x - b.x) >= Math.abs(a.y - b.y)) {
+        // Horizontal bar -> add 90 deg vertical dropper tail at end
+        bb.points = [a, { x: b.x, y: a.y }, { x: b.x, y: dropY }];
+      } else {
+        // Vertical bar -> add 90 deg horizontal arm
+        bb.points = [a, { x: a.x, y: b.y }, { x: Math.min(state.plate.width_mm - 70, b.x + 100), y: b.y }];
+      }
+    } else {
+      // Straighten back to 2 endpoints
+      bb.points = [bb.points[0], bb.points[bb.points.length - 1]];
+    }
+    emitChange("bend_busbar");
+    return true;
+  }
+
+  function moveBusbarVertex(uid, idx, newX, newY, commitUndo) {
+    var bb = findBusbarByUid(uid);
+    if (!bb || idx < 0 || idx >= bb.points.length) return;
+    if (commitUndo) pushUndoSnapshot();
+    var cx = Math.max(55, Math.min(state.plate.width_mm - 55, Math.round(newX)));
+    var cy = Math.max(40, Math.min(state.plate.height_mm - 40, Math.round(newY)));
+    bb.points[idx] = { x: cx, y: cy };
+    emitChange("move_busbar_vertex");
+  }
+
+  function getTerminalCoords3D(comp, termLabel) {
+    var spec = getCompSpec(comp);
+    if (!spec) return { x: comp.x_mm, y: comp.y_mm, z: 30 };
+    var t = String(termLabel || "BOTTOM").toUpperCase();
+    var isTop = (t.indexOf("TOP") >= 0 || t.indexOf("LINE") >= 0 || t.indexOf("L1") === 0 && t.indexOf("T") < 0 && t.indexOf("2") < 0 && t.indexOf("4") < 0 && t.indexOf("6") < 0);
+    if (t === "TOP" || t === "LINE" || t === "1" || t === "3" || t === "5") isTop = true;
+    if (t === "BOTTOM" || t === "LOAD" || t === "2" || t === "4" || t === "6" || t === "T1" || t === "T2" || t === "T3") isTop = false;
+
+    var baseOffset = isTop ? spec.line_terminal_offset_mm : spec.load_terminal_offset_mm;
+    var tx = comp.x_mm + spec.width_mm / 2;
+    var ty = comp.y_mm + (isTop ? spec.height_mm - 5 : 5);
+    var tz = (comp.z_mm || 20) + (baseOffset && baseOffset[2] ? Math.min(spec.depth_mm - 8, baseOffset[2]) : spec.depth_mm * 0.45);
+
+    // Pole X sub-offset using verified catalog pole_pitch_mm when available
+    var poles = Math.max(1, spec.poles || 1);
+    var pIdx = -1;
+    if (t.indexOf("P4") >= 0 || t === "N" || t.indexOf("-N") >= 0) pIdx = Math.min(3, poles - 1);
+    else if (t.indexOf("P3") >= 0 || t.indexOf("5") >= 0 || t.indexOf("6") >= 0 || t.indexOf("L3") >= 0 || t.indexOf("W") >= 0) pIdx = Math.min(2, poles - 1);
+    else if (t.indexOf("P2") >= 0 || (t.indexOf("3") >= 0 && t.indexOf("3P") < 0) || t.indexOf("4") >= 0 || t.indexOf("L2") >= 0 || t.indexOf("V") >= 0) pIdx = Math.min(1, poles - 1);
+    else if (t.indexOf("P1") >= 0 || t === "1" || t === "2" || t.indexOf("L1") >= 0 || t.indexOf("U") >= 0) pIdx = 0;
+
+    if (poles >= 2 && pIdx >= 0) {
+      if (spec.pole_pitch_mm) {
+        tx = comp.x_mm + spec.width_mm / 2 + (pIdx - (poles - 1) / 2) * spec.pole_pitch_mm;
+      } else {
+        var step = (spec.width_mm * 0.58) / (poles - 1);
+        var leftX = comp.x_mm + spec.width_mm * 0.21;
+        tx = leftX + step * pIdx;
+      }
+    }
+    return { x: Math.round(tx * 10) / 10, y: Math.round(ty * 10) / 10, z: Math.round(tz * 10) / 10, isTop: isTop };
+  }
+
+  function findNearestHorizDuctY(y, preferAbove) {
+    var best = null;
+    var bestDist = Infinity;
+    for (var i = 0; i < state.ducts.length; i++) {
+      var d = state.ducts[i];
+      if (d.orientation !== "H") continue;
+      var cy = d.y_mm + d.height_mm / 2;
+      var diff = cy - y;
+      if (preferAbove && diff < -15) continue;
+      if (!preferAbove && diff > 15) continue;
+      var absD = Math.abs(diff);
+      if (absD < bestDist) { bestDist = absD; best = d; }
+    }
+    if (!best) {
+      for (var j = 0; j < state.ducts.length; j++) {
+        if (state.ducts[j].orientation !== "H") continue;
+        var abs2 = Math.abs((state.ducts[j].y_mm + state.ducts[j].height_mm / 2) - y);
+        if (abs2 < bestDist) { bestDist = abs2; best = state.ducts[j]; }
+      }
+    }
+    return best ? (best.y_mm + best.height_mm / 2) : y;
+  }
+
+  function findNearestVertDuctX(x1, x2) {
+    var avgX = (x1 + x2) / 2;
+    var leftD = null, rightD = null;
+    for (var i = 0; i < state.ducts.length; i++) {
+      if (state.ducts[i].orientation !== "V") continue;
+      if (!leftD || state.ducts[i].x_mm < leftD.x_mm) leftD = state.ducts[i];
+      if (!rightD || state.ducts[i].x_mm > rightD.x_mm) rightD = state.ducts[i];
+    }
+    if (!leftD) return avgX;
+    var lx = leftD.x_mm + leftD.width_mm / 2;
+    var rx = rightD ? (rightD.x_mm + rightD.width_mm / 2) : lx;
+    return Math.abs(avgX - lx) <= Math.abs(avgX - rx) ? lx : rx;
+  }
+
+  function computeDuctRoute3D(p1, p2, channelJitter) {
+    var jitter = (channelJitter || 0) * 3;
+    var ductZ = 52;
+    var dY1 = findNearestHorizDuctY(p1.y, p1.isTop) + jitter;
+    var dY2 = findNearestHorizDuctY(p2.y, p2.isTop) + jitter;
+    var pts = [];
+    pts.push({ x: p1.x, y: p1.y, z: p1.z });
+    pts.push({ x: p1.x, y: dY1, z: ductZ });
+
+    if (Math.abs(dY1 - dY2) < 18) {
+      // Same horizontal duct channel
+      pts.push({ x: p2.x, y: dY1, z: ductZ });
+    } else {
+      var vX = findNearestVertDuctX(p1.x, p2.x) + jitter;
+      pts.push({ x: vX, y: dY1, z: ductZ });
+      pts.push({ x: vX, y: dY2, z: ductZ });
+      pts.push({ x: p2.x, y: dY2, z: ductZ });
+    }
+    pts.push({ x: p2.x, y: p2.y, z: p2.z });
+
+    var totalLen = 0;
+    for (var i = 0; i < pts.length - 1; i++) {
+      totalLen += Math.abs(pts[i + 1].x - pts[i].x) + Math.abs(pts[i + 1].y - pts[i].y) + Math.abs(pts[i + 1].z - pts[i].z);
+    }
+    return { pts: pts, length_mm: Math.round(totalLen + 60) };
+  }
+
+  function generateNextWireCode(phase, fromTag, toTag, schemeOverride) {
+    var scheme = schemeOverride || state.codingScheme || "circuit_phase";
+    var ph = (phase || "L1").toUpperCase();
+    var base = "";
+    if (scheme === "numeric") {
+      var num = state.numericStart || 101;
+      while (true) {
+        var c = String(num);
+        var dup = false;
+        for (var i = 0; i < state.wires.length; i++) {
+          if (state.wires[i].code === c) { dup = true; break; }
+        }
+        if (!dup) return c;
+        num++;
+      }
+    } else if (scheme === "iec_motor") {
+      var mMap = { L1: "U", L2: "V", L3: "W", N: "N", PE: "PE", CTRL: "X" };
+      base = (mMap[ph] || ph) + ((state.wires.length % 9) + 1);
+    } else {
+      base = (fromTag || "W") + "-" + ph;
+    }
+    var candidate = base;
+    var suffix = 1;
+    while (true) {
+      var exists = false;
+      for (var k = 0; k < state.wires.length; k++) {
+        if (state.wires[k].code === candidate) { exists = true; break; }
+      }
+      if (!exists) return candidate;
+      suffix++;
+      candidate = base + "." + suffix;
+    }
+  }
+
+  function addWireInternal(fromUid, fromTerm, toUid, toTerm, phase, sizeMm2, customCode, jitterIdx) {
+    var c1 = findCompByUid(fromUid);
+    var c2 = findCompByUid(toUid);
+    if (!c1 || !c2 || fromUid === toUid) return null;
+    var p1 = getTerminalCoords3D(c1, fromTerm || "LOAD");
+    var p2 = getTerminalCoords3D(c2, toTerm || "LINE");
+    var routed = computeDuctRoute3D(p1, p2, jitterIdx || 0);
+    var ph = (phase || "L1").toUpperCase();
+    var code = (customCode && String(customCode).trim()) ? String(customCode).trim() : generateNextWireCode(ph, c1.tag, c2.tag);
+    var w = {
+      uid: nextUid("wr"),
+      code: code,
+      from_uid: fromUid,
+      from_term: fromTerm || "LOAD",
+      to_uid: toUid,
+      to_term: toTerm || "LINE",
+      phase: ph,
+      color_hex: PHASE_COLORS[ph] || "#F97316",
+      size_mm2: parseFloat(sizeMm2) || 4,
+      route_pts: routed.pts,
+      length_mm: routed.length_mm
+    };
+    state.wires.push(w);
+    return w;
+  }
+
+  function routeWire(fromUid, fromTerm, toUid, toTerm, phase, sizeMm2, customCode) {
+    pushUndoSnapshot();
+    var w = addWireInternal(fromUid, fromTerm, toUid, toTerm, phase, sizeMm2, customCode, (state.wires.length % 5) - 2);
+    if (w) {
+      state.selection = { type: "wire", uid: w.uid };
+      emitChange("add_wire");
+    }
+    return w;
+  }
+
+  function routeThreePhaseBundle(fromUid, toUid, sizeMm2) {
+    var c1 = findCompByUid(fromUid);
+    var c2 = findCompByUid(toUid);
+    if (!c1 || !c2 || fromUid === toUid) return [];
+    pushUndoSnapshot();
+    var phases = [
+      { ph: "L1", f: "LOAD-P1", t: "LINE-P1", j: -1 },
+      { ph: "L2", f: "LOAD-P2", t: "LINE-P2", j: 0 },
+      { ph: "L3", f: "LOAD-P3", t: "LINE-P3", j: 1 }
+    ];
+    var added = [];
+    for (var i = 0; i < phases.length; i++) {
+      var w = addWireInternal(fromUid, phases[i].f, toUid, phases[i].t, phases[i].ph, sizeMm2 || 6, null, phases[i].j);
+      if (w) added.push(w);
+    }
+    if (added.length > 0) {
+      state.selection = { type: "wire", uid: added[0].uid };
+      emitChange("add_wire_bundle");
+    }
+    return added;
+  }
+
+  function recomputeWireRoutesForComponent(uid) {
+    for (var i = 0; i < state.wires.length; i++) {
+      var w = state.wires[i];
+      if (w.from_uid === uid || w.to_uid === uid) {
+        var c1 = findCompByUid(w.from_uid);
+        var c2 = findCompByUid(w.to_uid);
+        if (!c1 || !c2) continue;
+        var r = computeDuctRoute3D(getTerminalCoords3D(c1, w.from_term), getTerminalCoords3D(c2, w.to_term), (i % 5) - 2);
+        w.route_pts = r.pts;
+        w.length_mm = r.length_mm;
+      }
+    }
+  }
+
+  function recodeAllWires(scheme) {
+    pushUndoSnapshot();
+    state.codingScheme = scheme || state.codingScheme || "circuit_phase";
+    var saved = state.wires.slice();
+    state.wires = [];
+    for (var i = 0; i < saved.length; i++) {
+      var w = saved[i];
+      var c1 = findCompByUid(w.from_uid);
+      var c2 = findCompByUid(w.to_uid);
+      w.code = generateNextWireCode(w.phase, c1 ? c1.tag : "W", c2 ? c2.tag : "X", state.codingScheme);
+      state.wires.push(w);
+    }
+    emitChange("recode_wires");
+  }
+
+  function updateWireProperties(uid, patch) {
+    var w = findWireByUid(uid);
+    if (!w) return false;
+    pushUndoSnapshot();
+    if (typeof patch.code === "string" && patch.code.trim()) w.code = patch.code.trim();
+    if (typeof patch.size_mm2 !== "undefined") w.size_mm2 = Math.max(0.5, parseFloat(patch.size_mm2) || 2.5);
+    if (typeof patch.phase === "string") {
+      w.phase = patch.phase.toUpperCase();
+      w.color_hex = PHASE_COLORS[w.phase] || "#F97316";
+    }
+    emitChange("update_wire");
+    return true;
+  }
+
+  function updateComponentProperties(uid, patch) {
+    var c = findCompByUid(uid);
+    if (!c) return false;
+    pushUndoSnapshot();
+    if (typeof patch.tag === "string" && patch.tag.trim()) c.tag = patch.tag.trim();
+    var moved = false;
+    if (typeof patch.x_mm === "number" && !isNaN(patch.x_mm)) { c.x_mm = patch.x_mm; moved = true; }
+    if (typeof patch.y_mm === "number" && !isNaN(patch.y_mm)) { c.y_mm = patch.y_mm; moved = true; }
+    if (moved) recomputeWireRoutesForComponent(uid);
+    emitChange("update_component");
+    return true;
+  }
+
+  function traceSelection(type, uid) {
+    if (!type || !uid) {
+      state.traceResult = null;
+      emitChange("trace");
+      return null;
+    }
+    var wireUids = {};
+    var compUids = {};
+    var summary = "";
+
+    if (type === "wire") {
+      var w = findWireByUid(uid);
+      if (!w) { state.traceResult = null; emitChange("trace"); return null; }
+      wireUids[w.uid] = true;
+      compUids[w.from_uid] = true;
+      compUids[w.to_uid] = true;
+      var cFrom = findCompByUid(w.from_uid);
+      var cTo = findCompByUid(w.to_uid);
+      summary = "[" + w.code + "] " + (cFrom ? cFrom.tag : "?") + ":" + w.from_term + " → " + (cTo ? cTo.tag : "?") + ":" + w.to_term + " (" + w.size_mm2 + "mm², " + (w.length_mm / 1000).toFixed(2) + "m)";
+    } else if (type === "component") {
+      var rootC = findCompByUid(uid);
+      if (!rootC) { state.traceResult = null; emitChange("trace"); return null; }
+      compUids[uid] = true;
+      var inTags = [], outTags = [];
+      for (var i = 0; i < state.wires.length; i++) {
+        var wr = state.wires[i];
+        if (wr.from_uid === uid) {
+          wireUids[wr.uid] = true;
+          compUids[wr.to_uid] = true;
+          var tComp = findCompByUid(wr.to_uid);
+          outTags.push((tComp ? tComp.tag : "?") + " [" + wr.code + "]");
+        } else if (wr.to_uid === uid) {
+          wireUids[wr.uid] = true;
+          compUids[wr.from_uid] = true;
+          var fComp = findCompByUid(wr.from_uid);
+          inTags.push((fComp ? fComp.tag : "?") + " [" + wr.code + "]");
+        }
+      }
+      summary = rootC.tag + " | دخول: " + (inTags.length ? inTags.join(", ") : "Main/Busbar") + " | خروج: " + (outTags.length ? outTags.join(", ") : "—");
+    }
+
+    state.traceResult = { wireUids: wireUids, compUids: compUids, summary: summary };
+    emitChange("trace");
+    return state.traceResult;
+  }
+
+  function autoOrganizePanel() {
+    pushUndoSnapshot();
+    var pw = state.plate.width_mm;
+    var ph = state.plate.height_mm;
+    var railSorted = state.rails.slice().sort(function (a, b) { return b.y_mm - a.y_mm; }); // Top to bottom
+
+    // Separate DIN components vs Backplate heavy components
+    var terminals = [];
+    var dinOthers = [];
+    var plateHeavy = [];
+    for (var i = 0; i < state.components.length; i++) {
+      var c = state.components[i];
+      var spec = getCompSpec(c);
+      if (!spec) continue;
+      if (spec.category === "terminal") terminals.push({ c: c, s: spec });
+      else if (spec.din_rail && railSorted.length > 0) dinOthers.push({ c: c, s: spec });
+      else plateHeavy.push({ c: c, s: spec });
+    }
+
+    // Place plateHeavy cleanly in top incoming zone first, then lower power zone
+    var curX = 72;
+    var zoneY = ph - 280;
+    for (var h = 0; h < plateHeavy.length; h++) {
+      var item = plateHeavy[h];
+      if (curX + item.s.width_mm > pw - 70) {
+        curX = 72;
+        zoneY = Math.max(350, zoneY - 320);
+      }
+      item.c.x_mm = curX;
+      item.c.y_mm = Math.max(95, Math.min(ph - 80 - item.s.height_mm, zoneY));
+      item.c.rail_id = null;
+      curX += item.s.width_mm + 24;
+    }
+
+    // Place terminals on bottom-most rail
+    var termRail = railSorted.length > 0 ? railSorted[railSorted.length - 1] : null;
+    if (termRail) {
+      var tx = termRail.x_start_mm;
+      for (var t = 0; t < terminals.length; t++) {
+        var tm = terminals[t];
+        tm.c.x_mm = Math.min(termRail.x_end_mm - tm.s.width_mm, tx);
+        tm.c.y_mm = termRail.y_mm - tm.s.height_mm / 2;
+        tm.c.rail_id = termRail.id;
+        tx += tm.s.width_mm + 10;
+      }
+    }
+
+    // Place DIN breakers/contactors across upper DIN rails cleanly
+    var rIdx = 0;
+    var rx = railSorted.length > 0 ? railSorted[0].x_start_mm : 70;
+    for (var d = 0; d < dinOthers.length; d++) {
+      if (railSorted.length === 0) break;
+      var dn = dinOthers[d];
+      var maxUsableRailIdx = Math.max(0, railSorted.length - 2);
+      if (rx + dn.s.width_mm > railSorted[rIdx].x_end_mm) {
+        if (rIdx < maxUsableRailIdx) rIdx++;
+        rx = railSorted[rIdx].x_start_mm;
+      }
+      dn.c.x_mm = rx;
+      dn.c.y_mm = railSorted[rIdx].y_mm - dn.s.height_mm / 2;
+      dn.c.rail_id = railSorted[rIdx].id;
+      rx += dn.s.width_mm + 12;
+    }
+
+    for (var w = 0; w < state.components.length; w++) {
+      recomputeWireRoutesForComponent(state.components[w].uid);
+    }
+    emitChange("auto_organize");
+  }
+
+  function changeEnclosure(encSpec) {
+    pushUndoSnapshot();
+    state.enclosure = cloneJson(encSpec);
+    buildChassisGeometry(state.enclosure);
+    // Clamp existing items into new plate bounds
+    for (var i = 0; i < state.components.length; i++) {
+      var c = state.components[i];
+      var s = getCompSpec(c);
+      if (!s) continue;
+      var pos = snapComponentPosition(s, c.x_mm, c.y_mm, c.uid);
+      c.x_mm = pos.x_mm;
+      c.y_mm = pos.y_mm;
+      c.rail_id = pos.rail_id;
+    }
+    for (var w = 0; w < state.components.length; w++) recomputeWireRoutesForComponent(state.components[w].uid);
+    emitChange("change_enclosure");
+  }
+
+  function computeThermalAndStats() {
+    var totalWatts = 0;
+    var totalWeightKg = 0;
+    var compAreaMm2 = 0;
+    var maxCompDepth = 0;
+    for (var i = 0; i < state.components.length; i++) {
+      var s = getCompSpec(state.components[i]);
+      if (!s) continue;
+      totalWatts += s.heat_loss_watts || 0;
+      totalWeightKg += s.weight_kg || (s.din_rail ? 0.35 : 1.6);
+      compAreaMm2 += (s.width_mm || 0) * (s.height_mm || 0);
+      var effDepth = Math.max(s.depth_mm || 0, s.toggle_depth_mm || 0);
+      var frontZ = (state.components[i].z_mm || 16) + effDepth;
+      if (frontZ > maxCompDepth) maxCompDepth = frontZ;
+    }
+    for (var b = 0; b < state.busbars.length; b++) {
+      totalWatts += 8.0 * (state.busbars[b].runs || 1);
+      totalWeightKg += 1.4 * (state.busbars[b].runs || 1);
+    }
+
+    var ductsAreaMm2 = 0;
+    for (var d = 0; d < state.ducts.length; d++) {
+      ductsAreaMm2 += (state.ducts[d].width_mm || 0) * (state.ducts[d].height_mm || 0);
+    }
+    var plateAreaMm2 = Math.max(1, (state.plate.width_mm || 1) * (state.plate.height_mm || 1));
+    var usedAreaMm2 = Math.min(plateAreaMm2, compAreaMm2 + ductsAreaMm2 * 0.85);
+    var occupiedPct = Math.min(100, Math.round((usedAreaMm2 / plateAreaMm2) * 100));
+    var spareSpacePct = Math.max(0, 100 - occupiedPct);
+
+    var enc = state.enclosure || { width_mm: 1000, height_mm: 2000, depth_mm: 600, max_power_dissipation_w: 840 };
+    var wM = enc.width_mm / 1000;
+    var hM = enc.height_mm / 1000;
+    var dM = enc.depth_mm / 1000;
+    // IEC 60890 Effective cooling surface Ae depending on enclosure installation type
+    var mType = (state.environment && state.environment.mounting_type) || "free_standing";
+    var ae = 1.8 * hM * (wM + dM) + 1.4 * wM * dM;
+    if (mType === "wall_mounted") {
+      ae = 1.4 * wM * (hM + dM) + 1.8 * dM * hM;
+    } else if (mType === "bayed_end") {
+      ae = 1.4 * dM * (hM + wM) + 1.8 * wM * hM;
+    } else if (mType === "bayed_mid") {
+      ae = 1.4 * wM * hM + 0.7 * wM * dM + 0.9 * dM * hM;
+    }
+
+    var kCoeff = 5.5;
+    var deltaT = ae > 0.1 ? (totalWatts / (kCoeff * ae)) : 0;
+    var ambientC = (state.environment && typeof state.environment.ambient_c === "number") ? state.environment.ambient_c : 35.0;
+    var maxInternalC = (state.environment && typeof state.environment.max_internal_c === "number") ? state.environment.max_internal_c : 55.0;
+    var midTempC = ambientC + deltaT * 0.5;
+    var topTempC = ambientC + deltaT * 1.15;
+    var doorClearance = Math.round((enc.depth_mm - 55 - maxCompDepth) * 10) / 10;
+
+    // Max wire duct fill estimation
+    var wireCrossSectionSum = 0;
+    for (var wi = 0; wi < state.wires.length; wi++) {
+      var sz = state.wires[wi].size_mm2 || 2.5;
+      wireCrossSectionSum += sz * 3.1;
+    }
+    var ductAreaMm2 = 40 * 60;
+    var ductFillPct = Math.min(99, Math.round((wireCrossSectionSum / (ductAreaMm2 * 2)) * 100));
+
+    // Cooling airflow / cooling unit sizing (IEC 60890 forced ventilation)
+    var maxAllowedRise = Math.max(2, maxInternalC - ambientC);
+    var naturalCapW = Math.round(kCoeff * ae * (maxAllowedRise / 1.15));
+    var excessW = Math.max(0, totalWatts - naturalCapW);
+    var requiredAirflowM3h = 0;
+    var recFan = null;
+    var needsCoolingUnit = false;
+    if (topTempC > maxInternalC || totalWatts > naturalCapW) {
+      if (ambientC >= maxInternalC - 3) {
+        needsCoolingUnit = true;
+        requiredAirflowM3h = 999;
+      } else {
+        requiredAirflowM3h = Math.round(3.1 * Math.max(excessW, totalWatts * 0.35) / Math.max(3, maxAllowedRise));
+        if (requiredAirflowM3h > 300) {
+          needsCoolingUnit = true;
+        } else if (requiredAirflowM3h > 165) {
+          recFan = ROOT.Catalog.FANS[2];
+        } else if (requiredAirflowM3h > 85) {
+          recFan = ROOT.Catalog.FANS[1];
+        } else {
+          recFan = ROOT.Catalog.FANS[0];
+        }
+      }
+    }
+
+    // Per-breaker temperature derating at topTempC
+    var deratingRows = [];
+    for (var di = 0; di < state.components.length; di++) {
+      var cmpD = state.components[di];
+      var spD = getCompSpec(cmpD);
+      if (!spD || !spD.rated_amps) continue;
+      if (spD.derating_by_temp_c || spD.category === "mccb" || spD.category === "acb" || (spD.category === "mcb" && spD.rated_amps >= 40)) {
+        var effA = ROOT.Catalog.interpolateDeratingAmps(spD, topTempC);
+        var dropPct = spD.rated_amps > 0 ? Math.max(0, Math.round((1 - effA / spD.rated_amps) * 1000) / 10) : 0;
+        deratingRows.push({
+          uid: cmpD.uid,
+          tag: cmpD.tag,
+          part_number: cmpD.part_number,
+          rated_amps: spD.rated_amps,
+          effective_amps: effA,
+          drop_pct: dropPct,
+          is_warn: effA < spD.rated_amps * 0.999
+        });
+      }
+    }
+
+    var busbarDeratingFactor = Math.round(Math.min(1, Math.sqrt(Math.max(5, 65 - topTempC) / 30)) * 100) / 100;
+
+    var ambientSweep = [25, 30, 35, 40, 45, 50, 55].map(function (amb) {
+      return { ambient: amb, topTemp: Math.round((amb + deltaT * 1.15) * 10) / 10, maxC: maxInternalC };
+    });
+
+    return {
+      totalWatts: Math.round(totalWatts * 10) / 10,
+      maxDissipationW: naturalCapW,
+      effectiveSurfaceM2: Math.round(ae * 100) / 100,
+      ambientC: ambientC,
+      maxInternalC: maxInternalC,
+      mountingType: mType,
+      deltaT: Math.round(deltaT * 10) / 10,
+      midTempC: Math.round(midTempC * 10) / 10,
+      topTempC: Math.round(topTempC * 10) / 10,
+      doorClearanceMm: doorClearance,
+      ductFillPct: ductFillPct,
+      plateAreaCm2: Math.round(plateAreaMm2 / 100),
+      componentsAreaCm2: Math.round(compAreaMm2 / 100),
+      ductsAreaCm2: Math.round(ductsAreaMm2 / 100),
+      occupiedPct: occupiedPct,
+      spareSpacePct: spareSpacePct,
+      totalWeightKg: Math.round(totalWeightKg * 10) / 10,
+      requiredAirflowM3h: requiredAirflowM3h,
+      needsCoolingUnit: needsCoolingUnit,
+      recommendedFan: recFan,
+      busbarDeratingFactor: busbarDeratingFactor,
+      deratingRows: deratingRows,
+      ambientSweep: ambientSweep,
+      safetyViolations: detectSafetyClearanceViolations(),
+      collisions: detectCollisions()
+    };
+  }
+
+  function loadPreset(presetName) {
+    undoStack = [];
+    redoStack = [];
+    _uidSeq = 1;
+    state.components = [];
+    state.busbars = [];
+    state.wires = [];
+    state.selection = null;
+    state.traceResult = null;
+
+    if (presetName === "easypact_cvs_630a") {
+      state.panelName = "MDB-EASYPACT-CVS-630A";
+      state.enclosure = cloneJson(ROOT.Catalog.ENCLOSURES[4]); // Spacial SF 1000x2000x600
+      buildChassisGeometry(state.enclosure);
+
+      // Top Incoming Zone (y=1520..1810)
+      var qfMainC = addDirectPresetComp("QFMAIN", "LV563505", 85, 1538, null);
+      var qfSub400 = addDirectPresetComp("QF_SUB400", "LV540306", 265, 1538, null);
+      var pmC = addDirectPresetComp("PM1", "METSEPM5350", 460, 1620, null);
+      var psuC = addDirectPresetComp("PSU1", "ABLS1A24050", 600, 1600, null);
+      var plcC = addDirectPresetComp("PLC1", "TM221CE24R", 680, 1620, null);
+
+      // Main 630A Copper Busbar Chamber (60x10 Cu = 990A) + Exact 45mm Pitch Droppers to QFMAIN
+      addPresetBusbar("BB-L1", "L1", "60x10 Cu", [{ x: 90, y: 1425 }, { x: 825, y: 1425 }], 58);
+      addPresetBusbar("BB-L2", "L2", "60x10 Cu", [{ x: 90, y: 1365 }, { x: 825, y: 1365 }], 48);
+      addPresetBusbar("BB-L3", "L3", "60x10 Cu", [{ x: 90, y: 1305 }, { x: 825, y: 1305 }], 38);
+      addPresetBusbar("DROP-L1", "L1", "40x10 Cu", [{ x: 110, y: 1555 }, { x: 110, y: 1425 }], 58);
+      addPresetBusbar("DROP-L2", "L2", "40x10 Cu", [{ x: 155, y: 1555 }, { x: 155, y: 1365 }], 48);
+      addPresetBusbar("DROP-L3", "L3", "40x10 Cu", [{ x: 200, y: 1555 }, { x: 200, y: 1305 }], 38);
+
+      // DIN Rail 1 (y=1155)
+      var cR1y = state.rails[0].y_mm;
+      var cQf1 = addDirectPresetComp("QF1", "A9F74363", 80, cR1y - 42.5, state.rails[0].id);
+      var cQf2 = addDirectPresetComp("QF2", "A9F74332", 148, cR1y - 42.5, state.rails[0].id);
+      var cQf3 = addDirectPresetComp("QF3", "A9F74320", 216, cR1y - 42.5, state.rails[0].id);
+      var cQf4 = addDirectPresetComp("QF4", "A9F74132", 286, cR1y - 42.5, state.rails[0].id);
+      var cQf5 = addDirectPresetComp("QF5", "A9F74120", 316, cR1y - 42.5, state.rails[0].id);
+      var cQf6 = addDirectPresetComp("QF6", "A9F74116", 346, cR1y - 42.5, state.rails[0].id);
+      var cQrd = addDirectPresetComp("QRD1", "A9R41463", 385, cR1y - 45.5, state.rails[0].id);
+      var cFu1 = addDirectPresetComp("FU1", "DF103V", 475, cR1y - 39.75, state.rails[0].id);
+
+      // DIN Rail 2 (y=965)
+      var cR2y = state.rails[1].y_mm;
+      var cKm1 = addDirectPresetComp("KM1", "LC1D65A", 80, cR2y - 61, state.rails[1].id);
+      var cKm2 = addDirectPresetComp("KM2", "LC1D32", 155, cR2y - 42.5, state.rails[1].id);
+      var cFr1 = addDirectPresetComp("FR1", "LRD32", 215, cR2y - 33, state.rails[1].id);
+      var cKm3 = addDirectPresetComp("KM3", "LC1D18", 275, cR2y - 38.5, state.rails[1].id);
+      var cFr2 = addDirectPresetComp("FR2", "LRD14", 335, cR2y - 33, state.rails[1].id);
+      var cKpr = addDirectPresetComp("KPR1", "RM22TR33", 400, cR2y - 45, state.rails[1].id);
+      var cKa1 = addDirectPresetComp("KA1", "RXM4AB2BD", 442, cR2y - 39.5, state.rails[1].id);
+
+      // EasyPact CVS 2024 Sub-Feeder Bank (y=330..630 clear zone with D1/D2 clearance)
+      var qfCvs250 = addDirectPresetComp("QF_CVS250", "LV525333", 85, 400, null);
+      var qfCvs160 = addDirectPresetComp("QF_CVS160", "LV516333", 225, 400, null);
+      var qfCvs100 = addDirectPresetComp("QF_CVS100", "LV510337", 365, 400, null);
+      var qfCvs100e = addDirectPresetComp("QF_CVS100E", "LV510553", 505, 400, null);
+      var qfBs100 = addDirectPresetComp("QF_BS100", "LV510938", 645, 415, null);
+      var qfBs63 = addDirectPresetComp("QF_BS63", "LV510936", 750, 415, null);
+
+      // Terminal Rail 4 (y=165)
+      var cR4y = state.rails[3].y_mm;
+      var cXt1 = addDirectPresetComp("XT1", "NSYTRV352-3W", 90, cR4y - 30.1, state.rails[3].id);
+      var cXt2 = addDirectPresetComp("XT2", "NSYTRV102-3W", 165, cR4y - 24, state.rails[3].id);
+      var cXt3 = addDirectPresetComp("XT3", "NSYTRV42-4W", 225, cR4y - 24, state.rails[3].id);
+      var cXt4 = addDirectPresetComp("XT4", "NSYTRV42-4W", 280, cR4y - 24, state.rails[3].id);
+      var cPe1 = addDirectPresetComp("PE1", "NSYTRV42PE", 340, cR4y - 24, state.rails[3].id);
+
+      // Duct-routed Coded Wires
+      addWireInternal(qfMainC.uid, "LOAD-P1", pmC.uid, "LINE-P1", "L1", 2.5, "PM-L1", -1);
+      addWireInternal(qfMainC.uid, "LOAD-P2", pmC.uid, "LINE-P2", "L2", 2.5, "PM-L2", 0);
+      addWireInternal(qfSub400.uid, "LOAD-P1", qfCvs250.uid, "LINE-P1", "L1", 35, "CVS250-L1", -1);
+      addWireInternal(qfSub400.uid, "LOAD-P2", qfCvs250.uid, "LINE-P2", "L2", 35, "CVS250-L2", 0);
+      addWireInternal(qfSub400.uid, "LOAD-P3", qfCvs250.uid, "LINE-P3", "L3", 35, "CVS250-L3", 1);
+      addWireInternal(qfCvs100.uid, "LOAD-P1", cKm1.uid, "LINE-P1", "L1", 16, "M1-L1", -1);
+      addWireInternal(qfCvs100.uid, "LOAD-P2", cKm1.uid, "LINE-P2", "L2", 16, "M1-L2", 0);
+      addWireInternal(qfCvs100.uid, "LOAD-P3", cKm1.uid, "LINE-P3", "L3", 16, "M1-L3", 1);
+      addWireInternal(cQf2.uid, "LOAD-P1", cKm2.uid, "LINE-P1", "L1", 6, "M2-L1", -1);
+      addWireInternal(cKm2.uid, "LOAD-P1", cFr1.uid, "LINE-P1", "L1", 6, "M2-T1", 0);
+      addWireInternal(cFr1.uid, "LOAD-P1", cXt1.uid, "LINE-P1", "L1", 6, "U1", -1);
+      addWireInternal(cFr1.uid, "LOAD-P2", cXt1.uid, "LINE-P2", "L2", 6, "V1", 0);
+      addWireInternal(cFr1.uid, "LOAD-P3", cXt1.uid, "LINE-P3", "L3", 6, "W1", 1);
+      addWireInternal(qfBs100.uid, "LOAD-P1", cXt2.uid, "LINE-P1", "L1", 10, "BS1-L1", -1);
+      addWireInternal(cFu1.uid, "LOAD", psuC.uid, "LINE", "CTRL", 1.5, "101", 0);
+      addWireInternal(psuC.uid, "LOAD", plcC.uid, "LINE", "CTRL", 1.5, "24V+", 1);
+      addWireInternal(plcC.uid, "LOAD", cKa1.uid, "LINE", "CTRL", 1.0, "Q0.0", 2);
+      addWireInternal(cKa1.uid, "LOAD", cKm3.uid, "LINE-P1", "CTRL", 1.0, "K-3", -2);
+    } else if (presetName === "smdb_250a") {
+      state.panelName = "SMDB-SCH-250A";
+      state.enclosure = cloneJson(ROOT.Catalog.ENCLOSURES[2]); // Spacial CRN 800x1000x300
+      buildChassisGeometry(state.enclosure);
+
+      var qfM = addDirectPresetComp("QFMAIN", "LV431630", 85, 650, null);
+      var pm = addDirectPresetComp("PM1", "METSEPM5350", 230, 680, null);
+      var psu = addDirectPresetComp("PSU1", "ABLS1A24050", 365, 665, null);
+
+      addPresetBusbar("BB-L1", "L1", "30x5 Cu", [{ x: 100, y: 605 }, { x: 615, y: 605 }], 52);
+      addPresetBusbar("BB-L2", "L2", "30x5 Cu", [{ x: 100, y: 565 }, { x: 615, y: 565 }], 44);
+      addPresetBusbar("BB-L3", "L3", "30x5 Cu", [{ x: 100, y: 525 }, { x: 615, y: 525 }], 36);
+
+      var r1Y = state.rails[0].y_mm;
+      var q1 = addDirectPresetComp("QF1", "A9F74332", 80, r1Y - 42.5, state.rails[0].id);
+      var q2 = addDirectPresetComp("QF2", "A9F74320", 150, r1Y - 42.5, state.rails[0].id);
+      var rccb = addDirectPresetComp("QRD1", "A9R41463", 225, r1Y - 45.5, state.rails[0].id);
+      var m1 = addDirectPresetComp("QF3", "A9F74116", 315, r1Y - 42.5, state.rails[0].id);
+      var m2 = addDirectPresetComp("QF4", "A9F74116", 342, r1Y - 42.5, state.rails[0].id);
+      var fu1 = addDirectPresetComp("FU1", "A9N15656", 385, r1Y - 40.5, state.rails[0].id);
+
+      var r2Y = state.rails[1].y_mm;
+      var ka1 = addDirectPresetComp("KPR1", "RM22TR33", 85, r2Y - 45, state.rails[1].id);
+      var rly = addDirectPresetComp("KA1", "RXM4AB2BD", 130, r2Y - 39.5, state.rails[1].id);
+
+      var r3Y = state.rails[2].y_mm;
+      var xt1 = addDirectPresetComp("XT1", "NSYTRV102-3W", 90, r3Y - 24, state.rails[2].id);
+      var xt2 = addDirectPresetComp("XT2", "NSYTRV42-4W", 150, r3Y - 24, state.rails[2].id);
+      var pe1 = addDirectPresetComp("PE1", "NSYTRV42PE", 205, r3Y - 24, state.rails[2].id);
+
+      addWireInternal(qfM.uid, "LOAD-P1", pm.uid, "LINE-P1", "L1", 2.5, "PM-V1", -1);
+      addWireInternal(qfM.uid, "LOAD-P2", pm.uid, "LINE-P2", "L2", 2.5, "PM-V2", 0);
+      addWireInternal(q1.uid, "LOAD-P1", xt1.uid, "LINE-P1", "L1", 6, "F1-L1", -1);
+      addWireInternal(q1.uid, "LOAD-P2", xt1.uid, "LINE-P2", "L2", 6, "F1-L2", 0);
+      addWireInternal(q1.uid, "LOAD-P3", xt1.uid, "LINE-P3", "L3", 6, "F1-L3", 1);
+      addWireInternal(rccb.uid, "LOAD-P1", m1.uid, "LINE", "L1", 4, "L1-01", -1);
+      addWireInternal(m1.uid, "LOAD", xt2.uid, "LINE-P1", "L1", 2.5, "C1-01", 0);
+      addWireInternal(m2.uid, "LOAD", xt2.uid, "LINE-P2", "L2", 2.5, "C2-01", 1);
+      addWireInternal(psu.uid, "LOAD", rly.uid, "LINE", "CTRL", 1.5, "DC24+", 2);
+    } else if (presetName === "blank_600x800") {
+      state.panelName = "PANEL-NEW-01";
+      state.enclosure = cloneJson(ROOT.Catalog.ENCLOSURES[1]); // Spacial CRN 600x800x250
+      buildChassisGeometry(state.enclosure);
+    } else {
+      // Default: Full Schneider MCC 400A
+      state.panelName = "MCC-SCH-400A";
+      state.enclosure = cloneJson(ROOT.Catalog.ENCLOSURES[3]); // Spacial SF 800x2000x600
+      buildChassisGeometry(state.enclosure);
+
+      // Top Incoming Zone (y = 1530..1805)
+      var qfMain = addDirectPresetComp("QFMAIN", "LV432693", 80, 1540, null);
+      var pm5350 = addDirectPresetComp("PM1", "METSEPM5350", 285, 1625, null);
+      var psu24 = addDirectPresetComp("PSU1", "ABLS1A24050", 430, 1605, null);
+      var plc1 = addDirectPresetComp("PLC1", "TM221CE24R", 495, 1620, null);
+
+      // Main Copper Busbar Chamber (y = 1280..1470) + Droppers to QFMAIN
+      addPresetBusbar("BB-L1", "L1", "50x10 Cu", [{ x: 95, y: 1425 }, { x: 625, y: 1425 }], 58);
+      addPresetBusbar("BB-L2", "L2", "50x10 Cu", [{ x: 95, y: 1365 }, { x: 625, y: 1365 }], 48);
+      addPresetBusbar("BB-L3", "L3", "50x10 Cu", [{ x: 95, y: 1305 }, { x: 625, y: 1305 }], 38);
+      addPresetBusbar("DROP-L1", "L1", "30x5 Cu", [{ x: 112, y: 1555 }, { x: 112, y: 1425 }], 58);
+      addPresetBusbar("DROP-L2", "L2", "30x5 Cu", [{ x: 150, y: 1555 }, { x: 150, y: 1365 }], 48);
+      addPresetBusbar("DROP-L3", "L3", "30x5 Cu", [{ x: 188, y: 1555 }, { x: 188, y: 1305 }], 38);
+      addPresetBusbar("RISER-L1", "L1", "25x5 Cu", [{ x: 560, y: 1425 }, { x: 560, y: 1295 }, { x: 615, y: 1295 }], 58);
+
+      // DIN Rail 1 (y=1155)
+      var r1y = state.rails[0].y_mm;
+      var qf1 = addDirectPresetComp("QF1", "A9F74332", 80, r1y - 42.5, state.rails[0].id);
+      var qf2 = addDirectPresetComp("QF2", "A9F74320", 150, r1y - 42.5, state.rails[0].id);
+      var qf3 = addDirectPresetComp("QF3", "A9F74116", 220, r1y - 42.5, state.rails[0].id);
+      var qf4 = addDirectPresetComp("QF4", "A9F74120", 252, r1y - 42.5, state.rails[0].id);
+      var qrd1 = addDirectPresetComp("QRD1", "A9R41463", 288, r1y - 45.5, state.rails[0].id);
+      var fu1 = addDirectPresetComp("FU1", "DF103V", 380, r1y - 39.75, state.rails[0].id);
+      var fu2 = addDirectPresetComp("FU2", "A9N15636", 450, r1y - 40.5, state.rails[0].id);
+      var gv1 = addDirectPresetComp("GV1", "GV2ME14", 490, r1y - 44.5, state.rails[0].id);
+      var gv2 = addDirectPresetComp("GV2", "GV2ME20", 555, r1y - 44.5, state.rails[0].id);
+
+      // DIN Rail 2 (y=965)
+      var r2y = state.rails[1].y_mm;
+      var km1 = addDirectPresetComp("KM1", "LC1D32", 80, r2y - 42.5, state.rails[1].id);
+      var ol1 = addDirectPresetComp("FR1", "LRD32", 140, r2y - 33, state.rails[1].id);
+      var km2 = addDirectPresetComp("KM2", "LC1D18", 205, r2y - 38.5, state.rails[1].id);
+      var ol2 = addDirectPresetComp("FR2", "LRD14", 265, r2y - 33, state.rails[1].id);
+      var km3 = addDirectPresetComp("KM3", "LC1D09", 330, r2y - 38.5, state.rails[1].id);
+      var kpr1 = addDirectPresetComp("KPR1", "RM22TR33", 400, r2y - 45, state.rails[1].id);
+      var ka1 = addDirectPresetComp("KA1", "RXM4AB2BD", 445, r2y - 39.5, state.rails[1].id);
+
+      // Power & VFD Zone (y=335..625)
+      var qfSub1 = addDirectPresetComp("QF5", "LV429630", 80, 420, null);
+      var qfSub2 = addDirectPresetComp("QF6", "LV510337", 215, 420, null);
+      var vfd1 = addDirectPresetComp("VFD1", "ATV320U22N4C", 355, 430, null);
+      var vfd2 = addDirectPresetComp("VFD2", "ATV320U22N4C", 495, 430, null);
+
+      // Terminal Rail 4 (y=165)
+      var r4y = state.rails[3].y_mm;
+      var xt1 = addDirectPresetComp("XT1", "NSYTRV352-3W", 90, r4y - 30.1, state.rails[3].id);
+      var xt2 = addDirectPresetComp("XT2", "NSYTRV102-3W", 165, r4y - 24, state.rails[3].id);
+      var xt3 = addDirectPresetComp("XT3", "NSYTRV42-4W", 225, r4y - 24, state.rails[3].id);
+      var xt4 = addDirectPresetComp("XT4", "NSYTRV42-4W", 280, r4y - 24, state.rails[3].id);
+      var pe1 = addDirectPresetComp("PE1", "NSYTRV42PE", 340, r4y - 24, state.rails[3].id);
+
+      // Duct-routed & Ferrule-coded Power + Control Wires
+      addWireInternal(qfMain.uid, "LOAD-P1", pm5350.uid, "LINE-P1", "L1", 2.5, "PM-L1", -1);
+      addWireInternal(qfMain.uid, "LOAD-P2", pm5350.uid, "LINE-P2", "L2", 2.5, "PM-L2", 0);
+      addWireInternal(qf1.uid, "LOAD-P1", km1.uid, "LINE-P1", "L1", 6, "M1-L1", -1);
+      addWireInternal(qf1.uid, "LOAD-P2", km1.uid, "LINE-P2", "L2", 6, "M1-L2", 0);
+      addWireInternal(qf1.uid, "LOAD-P3", km1.uid, "LINE-P3", "L3", 6, "M1-L3", 1);
+      addWireInternal(km1.uid, "LOAD-P1", ol1.uid, "LINE-P1", "L1", 6, "M1-T1", -1);
+      addWireInternal(ol1.uid, "LOAD-P1", xt1.uid, "LINE-P1", "L1", 6, "U1", -1);
+      addWireInternal(ol1.uid, "LOAD-P2", xt1.uid, "LINE-P2", "L2", 6, "V1", 0);
+      addWireInternal(ol1.uid, "LOAD-P3", xt1.uid, "LINE-P3", "L3", 6, "W1", 1);
+
+      addWireInternal(gv1.uid, "LOAD-P1", km2.uid, "LINE-P1", "L1", 4, "M2-L1", -1);
+      addWireInternal(gv1.uid, "LOAD-P2", km2.uid, "LINE-P2", "L2", 4, "M2-L2", 0);
+      addWireInternal(km2.uid, "LOAD-P1", ol2.uid, "LINE-P1", "L1", 4, "M2-T1", 1);
+      addWireInternal(ol2.uid, "LOAD-P1", xt2.uid, "LINE-P1", "L1", 4, "U2", -1);
+
+      addWireInternal(qfSub1.uid, "LOAD-P1", vfd1.uid, "LINE-P1", "L1", 4, "VFD1-L1", -1);
+      addWireInternal(qfSub1.uid, "LOAD-P2", vfd1.uid, "LINE-P2", "L2", 4, "VFD1-L2", 0);
+      addWireInternal(qfSub1.uid, "LOAD-P3", vfd1.uid, "LINE-P3", "L3", 4, "VFD1-L3", 1);
+      addWireInternal(vfd1.uid, "LOAD-P1", xt3.uid, "LINE-P1", "L1", 4, "VFD1-U", -1);
+
+      addWireInternal(fu2.uid, "LOAD", psu24.uid, "LINE", "CTRL", 1.5, "101", 0);
+      addWireInternal(psu24.uid, "LOAD", plc1.uid, "LINE", "CTRL", 1.5, "24V+", 1);
+      addWireInternal(plc1.uid, "LOAD", ka1.uid, "LINE", "CTRL", 1.0, "Q0.0", 2);
+      addWireInternal(ka1.uid, "LOAD", km3.uid, "LINE-P1", "CTRL", 1.0, "K-3", -2);
+    }
+
+    emitChange("load_preset");
+  }
+
+  function addDirectPresetComp(tag, partNumber, x_mm, y_mm, railId) {
+    var spec = ROOT.Catalog.findComponent(partNumber);
+    var item = {
+      uid: nextUid("cmp"),
+      tag: tag,
+      part_number: partNumber,
+      x_mm: x_mm,
+      y_mm: y_mm,
+      z_mm: spec && spec.din_rail ? 22 : 12,
+      rail_id: railId || null,
+      notes: ""
+    };
+    state.components.push(item);
+    return item;
+  }
+
+  function addPresetBusbar(tag, phase, specText, pts, zMm) {
+    var std = ROOT.Catalog.matchStandardBusbar(specText);
+    var bb = {
+      uid: nextUid("bb"),
+      tag: tag,
+      phase: phase,
+      spec_label: std.spec,
+      width_mm: std.width_mm,
+      thickness_mm: std.thickness_mm,
+      runs: std.runs,
+      ampacity_a: std.ampacity_a,
+      points: pts,
+      z_mm: zMm || 48,
+      is_comb: false
+    };
+    state.busbars.push(bb);
+    return bb;
+  }
+
+  function splitCsvLine(line, delim) {
+    var res = [];
+    var cur = "";
+    var inQ = false;
+    for (var i = 0; i < line.length; i++) {
+      var ch = line.charAt(i);
+      if (ch === '"') {
+        if (inQ && line.charAt(i + 1) === '"') { cur += '"'; i++; }
+        else inQ = !inQ;
+      } else if (ch === delim && !inQ) {
+        res.push(cur.trim());
+        cur = "";
+      } else {
+        cur += ch;
+      }
+    }
+    res.push(cur.trim());
+    return res;
+  }
+
+  function importCatalogFromCsv(csvText) {
+    if (!csvText || !String(csvText).trim()) return { added: 0, error: "Empty CSV" };
+    var lines = String(csvText).replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n").filter(function (l) { return l.trim().length > 0; });
+    if (lines.length < 2) return { added: 0, error: "CSV must have header + at least 1 row" };
+
+    var first = lines[0];
+    var delim = (first.split(";").length > first.split(",").length) ? ";" : ((first.split("\t").length > first.split(",").length) ? "\t" : ",");
+    var headers = splitCsvLine(first, delim).map(function (h) { return h.toLowerCase().replace(/[^a-z0-9_]/g, "_"); });
+
+    var count = 0;
+    for (var i = 1; i < lines.length; i++) {
+      var cols = splitCsvLine(lines[i], delim);
+      if (cols.length < 2) continue;
+      var row = {};
+      for (var c = 0; c < headers.length && c < cols.length; c++) {
+        row[headers[c]] = cols[c];
+      }
+      var pn = row.part_number || row.catalog || row.model || row.ref || cols[0];
+      if (!pn) continue;
+      ROOT.Catalog.addOrUpdateCustomComponent({
+        part_number: pn,
+        manufacturer: row.manufacturer || row.brand || "Schneider Electric",
+        series: row.series || row.description || pn,
+        category: row.category || row.type || "mcb",
+        poles: row.poles || 3,
+        rated_amps: row.rated_amps || row.amps || row.in || 32,
+        icu_ka: row.icu_ka || row.icu || 10,
+        width_mm: row.width_mm || row.w || row.width || 54,
+        height_mm: row.height_mm || row.h || row.height || 85,
+        depth_mm: row.depth_mm || row.d || row.depth || 78,
+        din_rail: row.din_rail,
+        heat_loss_watts: row.heat_loss_watts || row.watts || 4,
+        datasheet_url: row.datasheet_url || row.datasheet || ""
+      });
+      count++;
+    }
+    emitChange("catalog_imported");
+    return { added: count, error: null };
+  }
+
+  function importCatalogFromJson(jsonText) {
+    try {
+      var parsed = JSON.parse(jsonText);
+      var arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.components) ? parsed.components : []);
+      var count = 0;
+      for (var i = 0; i < arr.length; i++) {
+        if (ROOT.Catalog.addOrUpdateCustomComponent(arr[i])) count++;
+      }
+      emitChange("catalog_imported");
+      return { added: count, error: null };
+    } catch (e) {
+      return { added: 0, error: e.message || "Invalid JSON" };
+    }
+  }
+
+  loadPreset("easypact_cvs_630a");
+
+  ROOT.State = {
+    get: function () { return state; },
+    PHASE_COLORS: PHASE_COLORS,
+    subscribe: subscribe,
+    emitChange: emitChange,
+    getCompSpec: getCompSpec,
+    findCompByUid: findCompByUid,
+    findBusbarByUid: findBusbarByUid,
+    findWireByUid: findWireByUid,
+    undo: undo,
+    redo: redo,
+    canUndo: function () { return undoStack.length > 0; },
+    canRedo: function () { return redoStack.length > 0; },
+    setEnvironment: setEnvironment,
+    getComponentMountingHolesPlate: getComponentMountingHolesPlate,
+    detectSafetyClearanceViolations: detectSafetyClearanceViolations,
+    addComponent: addComponent,
+    moveComponent: moveComponent,
+    snapComponentToNearestRail: snapComponentToNearestRail,
+    snapComponentPosition: snapComponentPosition,
+    updateComponentProperties: updateComponentProperties,
+    duplicateComponent: duplicateComponent,
+    deleteSelected: deleteSelected,
+    addBusbar: addBusbar,
+    resizeBusbarStandard: resizeBusbarStandard,
+    addOrToggle90Bend: addOrToggle90Bend,
+    moveBusbarVertex: moveBusbarVertex,
+    routeWire: routeWire,
+    routeThreePhaseBundle: routeThreePhaseBundle,
+    recodeAllWires: recodeAllWires,
+    updateWireProperties: updateWireProperties,
+    getTerminalCoords3D: getTerminalCoords3D,
+    traceSelection: traceSelection,
+    autoOrganizePanel: autoOrganizePanel,
+    changeEnclosure: changeEnclosure,
+    detectCollisions: detectCollisions,
+    computeThermalAndStats: computeThermalAndStats,
+    loadPreset: loadPreset,
+    importCatalogFromCsv: importCatalogFromCsv,
+    importCatalogFromJson: importCatalogFromJson,
+    setSelection: function (sel) {
+      state.selection = sel;
+      emitChange("selection");
+    },
+    setLayerVisible: function (layerKey, visible) {
+      if (state.layers.hasOwnProperty(layerKey)) {
+        state.layers[layerKey] = !!visible;
+        emitChange("layer_toggle");
+      }
+    }
+  };
+})(window);

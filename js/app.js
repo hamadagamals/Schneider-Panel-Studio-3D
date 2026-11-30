@@ -1,0 +1,853 @@
+(function (global) {
+  "use strict";
+
+  var ROOT = global.PanelStudio = global.PanelStudio || {};
+
+  var CATEGORIES = [
+    { id: "ALL", ar: "الكل", en: "All" },
+    { id: "cvs2024", ar: "EasyPact CVS 2024", en: "EasyPact CVS 2024" },
+    { id: "mcb", ar: "MCB قواطع فرعية", en: "MCB" },
+    { id: "mccb", ar: "MCCB قواطع رئيسية", en: "MCCB" },
+    { id: "acb", ar: "ACB قواطع هواء", en: "ACB" },
+    { id: "rccb", ar: "RCCB أمان", en: "RCCB" },
+    { id: "contactor", ar: "كونتاكتور", en: "Contactor" },
+    { id: "fuse", ar: "فيوزات", en: "Fuse" },
+    { id: "overload", ar: "أوفرلود", en: "Overload" },
+    { id: "vfd", ar: "إنفرتر VFD", en: "VFD" },
+    { id: "relay_plc", ar: "PLC / ريلاي", en: "PLC / Relay" },
+    { id: "meter", ar: "عداد قياس", en: "Meter" },
+    { id: "terminal", ar: "روزتات", en: "Terminals" }
+  ];
+
+  var uiState = {
+    lang: "ar",
+    activeCategory: "ALL",
+    activeBrand: "Schneider Electric",
+    searchText: "",
+    activeDsPart: null
+  };
+
+  var engine = null;
+
+  function $(id) { return document.getElementById(id); }
+
+  function setStatus(msg) {
+    var el = $("statusMsg");
+    if (el) el.textContent = msg;
+  }
+
+  function populateDropdowns() {
+    var encSel = $("encSelect");
+    encSel.innerHTML = "";
+    var encs = ROOT.Catalog.ENCLOSURES;
+    for (var i = 0; i < encs.length; i++) {
+      var opt = document.createElement("option");
+      opt.value = encs[i].part_number;
+      opt.textContent = encs[i].manufacturer.split(" ")[0] + " " + encs[i].series;
+      encSel.appendChild(opt);
+    }
+
+    var bbSel = $("newBbSpec");
+    bbSel.innerHTML = "";
+    var bars = ROOT.Catalog.COPPER_BUSBARS;
+    for (var b = 0; b < bars.length; b++) {
+      var optB = document.createElement("option");
+      optB.value = bars[b].spec;
+      optB.textContent = bars[b].spec + " (" + bars[b].ampacity_a + "A)";
+      bbSel.appendChild(optB);
+    }
+    bbSel.value = "30x5 Cu";
+  }
+
+  function renderCategoryPills() {
+    var wrap = $("catPills");
+    wrap.innerHTML = "";
+    for (var i = 0; i < CATEGORIES.length; i++) {
+      (function (cat) {
+        var btn = document.createElement("button");
+        btn.className = "pill" + (uiState.activeCategory === cat.id ? " active" : "");
+        btn.textContent = uiState.lang === "ar" ? cat.ar : cat.en;
+        btn.setAttribute("data-cat", cat.id);
+        btn.addEventListener("click", function () {
+          uiState.activeCategory = cat.id;
+          renderCategoryPills();
+          renderCatalog();
+        });
+        wrap.appendChild(btn);
+      })(CATEGORIES[i]);
+    }
+  }
+
+  function renderCatalog() {
+    var list = $("catalogList");
+    list.innerHTML = "";
+    var all = ROOT.Catalog.getAllComponents();
+    var q = uiState.searchText.trim().toLowerCase();
+
+    var filtered = all.filter(function (c) {
+      if (uiState.activeBrand !== "ALL" && c.manufacturer !== uiState.activeBrand) return false;
+      if (uiState.activeCategory === "cvs2024") {
+        if (c.catalog_source !== "LVED210011EN-2024") return false;
+      } else if (uiState.activeCategory !== "ALL" && c.category !== uiState.activeCategory) {
+        return false;
+      }
+      if (q) {
+        var hay = (c.part_number + " " + c.series + " " + c.category + " " + c.manufacturer + " " + c.rated_amps + "a").toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      list.innerHTML = '<div style="padding:18px; color:var(--muted); text-align:center;">لا توجد موديلات مطابقة للبحث.</div>';
+      return;
+    }
+
+    for (var i = 0; i < filtered.length; i++) {
+      (function (comp) {
+        var card = document.createElement("div");
+        card.className = "cat-card";
+        card.draggable = true;
+        card.setAttribute("data-pn", comp.part_number);
+
+        card.addEventListener("dragstart", function (e) {
+          ROOT.dragPartNumber = comp.part_number;
+          if (e.dataTransfer) {
+            e.dataTransfer.setData("text/plain", comp.part_number);
+            e.dataTransfer.effectAllowed = "copy";
+          }
+        });
+
+        var img = document.createElement("img");
+        img.className = "cat-thumb";
+        img.src = ROOT.Catalog.generateComponentSvgDataUri(comp);
+        img.alt = comp.part_number;
+
+        var meta = document.createElement("div");
+        meta.className = "cat-meta";
+
+        var pnRow = document.createElement("div");
+        pnRow.className = "cat-pn";
+        var cvsTag = comp.catalog_source === "LVED210011EN-2024" ? '<span class="cvs-badge">CVS 2024</span>' : '';
+        pnRow.innerHTML = '<span>' + escapeHtml(comp.part_number) + '</span>' +
+          '<span style="display:flex;gap:4px;align-items:center;">' + cvsTag +
+          '<span style="color:var(--accent-blue); font-size:10.5px;">' + comp.rated_amps + 'A ' + comp.poles + 'P</span></span>';
+
+        var ser = document.createElement("div");
+        ser.className = "cat-series";
+        ser.title = comp.series;
+        ser.textContent = comp.series;
+
+        var dims = document.createElement("div");
+        dims.className = "cat-dims";
+        dims.textContent = comp.width_mm + "×" + comp.height_mm + "×" + comp.depth_mm + " mm | " + (comp.din_rail ? "DIN" : "Plate");
+
+        var acts = document.createElement("div");
+        acts.className = "cat-actions";
+
+        var btnAdd = document.createElement("button");
+        btnAdd.className = "btn btn-sm btn-schneider";
+        btnAdd.textContent = uiState.lang === "ar" ? "+ ضع باللوحة" : "+ Place";
+        btnAdd.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          var item = ROOT.State.addComponent(comp.part_number);
+          if (item) setStatus((uiState.lang === "ar" ? "تمت إضافة " : "Placed ") + item.tag + " (" + comp.part_number + ")");
+        });
+
+        var btnDs = document.createElement("button");
+        btnDs.className = "btn btn-sm";
+        btnDs.textContent = uiState.lang === "ar" ? "📄 داتا شيت" : "📄 Datasheet";
+        btnDs.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          openDatasheetModal(comp);
+        });
+
+        acts.appendChild(btnAdd);
+        acts.appendChild(btnDs);
+        meta.appendChild(pnRow);
+        meta.appendChild(ser);
+        meta.appendChild(dims);
+        meta.appendChild(acts);
+
+        card.appendChild(img);
+        card.appendChild(meta);
+        list.appendChild(card);
+      })(filtered[i]);
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function openDatasheetModal(comp) {
+    uiState.activeDsPart = comp.part_number;
+    $("dsTitle").textContent = comp.manufacturer + " — " + comp.part_number;
+    $("dsImg").src = ROOT.Catalog.generateComponentSvgDataUri(comp);
+    $("dsSeries").textContent = comp.series;
+
+    var holesStr = (Array.isArray(comp.mounting_holes_mm) && comp.mounting_holes_mm.length)
+      ? (comp.mounting_holes_mm.length + "×Ø" + comp.mounting_holes_mm[0].dia_mm + " mm (" + (comp.mounting_holes_mm[0].screw || "CNC") + ")")
+      : (comp.din_rail ? "35mm DIN Rail (Snap)" : "Mounting Plate M4/M6");
+    var clearanceStr = comp.safety_clearance_mm
+      ? ("D1=" + comp.safety_clearance_mm.top + " / D2=" + comp.safety_clearance_mm.bottom + " / C1=" + comp.safety_clearance_mm.side + " mm")
+      : ((comp.arc_clearance_top_mm || 35) + " mm Top");
+    var depthStr = comp.toggle_depth_mm
+      ? (comp.width_mm + " × " + comp.height_mm + " × " + comp.depth_mm + " mm (مقبض C3: " + comp.toggle_depth_mm + " mm)")
+      : (comp.width_mm + " × " + comp.height_mm + " × " + comp.depth_mm + " mm");
+
+    var specs = [
+      ["الفئة Category", comp.category.toUpperCase() + (comp.catalog_source ? " — 2024 Catalog" : "")],
+      ["الأقطاب Poles", comp.poles + "P" + (comp.pole_pitch_mm ? " (Pitch " + comp.pole_pitch_mm + "mm)" : "")],
+      ["التيار المقنن In", comp.rated_amps + " A"],
+      ["قدرة القطع Icu", (comp.icu_ka || "—") + " kA"],
+      ["الأبعاد الحقيقية (W×H×D)", depthStr],
+      ["التثبيت وثقوب CNC", holesStr],
+      ["الفقد الحراري Heat Loss", comp.heat_loss_watts + " W" + (comp.weight_kg ? " | الوزن: " + comp.weight_kg + " kg" : "")],
+      ["خلوص الأمان Safety", clearanceStr],
+      ["مسافة انحناء الكابل Min Bend", comp.min_cable_bend_mm + " mm"],
+      ["الجهد ومنحنى الفصل", (comp.rated_voltage_v || "400V AC") + " | " + (comp.breaking_curve || "")]
+    ];
+    if (comp.derating_by_temp_c) {
+      var dKeys = Object.keys(comp.derating_by_temp_c);
+      var dStr = dKeys.map(function (t) { return t + "°=" + comp.derating_by_temp_c[t] + "A"; }).join(", ");
+      specs.push(["جدول تخفيض الحرارة Derating", dStr]);
+    }
+    $("dsSpecs").innerHTML = specs.map(function (kv) {
+      return "<div><strong>" + escapeHtml(kv[0]) + ":</strong><br/><span>" + escapeHtml(kv[1]) + "</span></div>";
+    }).join("");
+
+    var link = $("dsExtLink");
+    if (comp.datasheet_url) {
+      link.href = comp.datasheet_url;
+      link.style.display = "inline-flex";
+    } else {
+      link.style.display = "none";
+    }
+    $("datasheetModal").classList.add("open");
+  }
+
+  function renderInspector(state) {
+    var body = $("inspectorBody");
+    var sel = state.selection;
+    if (!sel) {
+      body.innerHTML = '<div class="form-box"><h4>ℹ️ خصائص العنصر المحدد</h4>' +
+        '<div style="color:var(--muted); font-size:11.5px;">اضغط على أي قاطع أو بارة نحاس أو سلك في اللوحة لتعديل مقاسه أو ترميزه أو مكانه بالمليمتر، أو اسحب موديل جديد من مكتبة شنايدر.</div></div>';
+      return;
+    }
+
+    if (sel.type === "component") {
+      var c = ROOT.State.findCompByUid(sel.uid);
+      var s = c ? ROOT.State.getCompSpec(c) : null;
+      if (!c || !s) return;
+      body.innerHTML =
+        '<div class="form-box"><h4>🎛️ الجهاز: ' + escapeHtml(c.tag) + ' (' + escapeHtml(s.part_number) + ')</h4>' +
+        '<div style="display:flex; gap:8px; align-items:center; margin-bottom:8px;">' +
+        '<img src="' + ROOT.Catalog.generateComponentSvgDataUri(s) + '" style="width:46px;height:46px;border-radius:6px;background:#090e1a;border:1px solid var(--border);object-fit:contain;" />' +
+        '<div style="font-size:11px; color:var(--muted);">' + escapeHtml(s.series) + '<br/><b>' + s.width_mm + '×' + s.height_mm + '×' + s.depth_mm + ' mm</b> | ' + s.rated_amps + 'A</div></div>' +
+        '<div class="field-row"><span>الرمز Tag:</span><input type="text" id="insTag" value="' + escapeHtml(c.tag) + '"/></div>' +
+        '<div class="field-row"><span>X (mm):</span><input type="number" id="insX" value="' + c.x_mm + '"/></div>' +
+        '<div class="field-row"><span>Y (mm):</span><input type="number" id="insY" value="' + c.y_mm + '"/></div>' +
+        '<div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:8px;">' +
+        '<button class="btn btn-sm btn-schneider" id="btnInsApply">✓ حفظ</button>' +
+        '<button class="btn btn-sm" id="btnInsSnap">🧲 التقاط DIN Rail</button>' +
+        '<button class="btn btn-sm" id="btnInsTrace">🔍 تتبع أسلاكه</button>' +
+        '<button class="btn btn-sm" id="btnInsDup">⧉ تكرار</button>' +
+        '<button class="btn btn-sm btn-danger" id="btnInsDel">🗑 حذف</button>' +
+        '</div></div>';
+
+      $("btnInsApply").onclick = function () {
+        ROOT.State.updateComponentProperties(c.uid, {
+          tag: $("insTag").value,
+          x_mm: parseFloat($("insX").value),
+          y_mm: parseFloat($("insY").value)
+        });
+      };
+      $("btnInsSnap").onclick = function () {
+        ROOT.State.snapComponentToNearestRail(c.uid);
+        setStatus("تم محاذاة " + c.tag + " على سنتر الـ DIN Rail بالملي");
+      };
+      $("btnInsTrace").onclick = function () { ROOT.State.traceSelection("component", c.uid); };
+      $("btnInsDup").onclick = function () { ROOT.State.duplicateComponent(c.uid); };
+      $("btnInsDel").onclick = function () { ROOT.State.deleteSelected(); };
+    } else if (sel.type === "busbar") {
+      var b = ROOT.State.findBusbarByUid(sel.uid);
+      if (!b) return;
+      var lenMm = 0;
+      for (var i = 0; i < b.points.length - 1; i++) {
+        lenMm += Math.hypot(b.points[i + 1].x - b.points[i].x, b.points[i + 1].y - b.points[i].y);
+      }
+      body.innerHTML =
+        '<div class="form-box"><h4>🟧 البارة النحاس: ' + escapeHtml(b.tag) + ' (' + escapeHtml(b.spec_label) + ')</h4>' +
+        '<div style="font-size:11px; color:var(--muted); margin-bottom:7px;">السعة: <b style="color:#fbbf24;">' + b.ampacity_a + ' A</b> | الطول: <b>' + Math.round(lenMm) + ' mm</b> | نقاط الثني: <b>' + b.points.length + '</b></div>' +
+        '<div class="field-row"><span>أدخل مقاس (أو 28x6):</span><input type="text" id="insBbInput" value="' + escapeHtml(b.spec_label) + '"/></div>' +
+        '<div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:8px;">' +
+        '<button class="btn btn-sm btn-copper" id="btnBbResize">📏 ضبط لأقرب مقاس DIN</button>' +
+        '<button class="btn btn-sm" id="btnBbBend">📐 ' + (b.points.length > 2 ? "إزالة زاوية 90°" : "إضافة زاوية 90°") + '</button>' +
+        '<button class="btn btn-sm btn-danger" id="btnBbDel">🗑 حذف البارة</button>' +
+        '</div>' +
+        '<div style="font-size:10.5px; color:var(--muted); margin-top:6px;">ملاحظة: في وضع 2D CAD يمكنك سحب المربعات الصفراء على طرفي البارة لتطويلها أو تقصيرها بالماوس.</div></div>';
+
+      $("btnBbResize").onclick = function () {
+        var matched = ROOT.State.resizeBusbarStandard(b.uid, $("insBbInput").value);
+        if (matched) setStatus("تم ضبط البارة لأقرب مقاس قياسي DIN 43671: " + matched.spec + " (" + matched.ampacity_a + "A)");
+      };
+      $("btnBbBend").onclick = function () { ROOT.State.addOrToggle90Bend(b.uid); };
+      $("btnBbDel").onclick = function () { ROOT.State.deleteSelected(); };
+    } else if (sel.type === "wire") {
+      var w = ROOT.State.findWireByUid(sel.uid);
+      if (!w) return;
+      var c1 = ROOT.State.findCompByUid(w.from_uid);
+      var c2 = ROOT.State.findCompByUid(w.to_uid);
+      body.innerHTML =
+        '<div class="form-box"><h4>🔌 السلك والترميز: [' + escapeHtml(w.code) + ']</h4>' +
+        '<div style="font-size:11px; color:var(--accent-blue); margin-bottom:7px;">' + escapeHtml((c1 ? c1.tag : "?") + ":" + w.from_term + " → " + (c2 ? c2.tag : "?") + ":" + w.to_term) + ' | الطول: <b>' + w.length_mm + ' mm</b></div>' +
+        '<div class="field-row"><span>الترميز Ferrule:</span><input type="text" id="insWCode" value="' + escapeHtml(w.code) + '"/></div>' +
+        '<div class="field-row"><span>الفازة:</span><select id="insWPhase">' +
+        '<option value="L1">L1</option><option value="L2">L2</option><option value="L3">L3</option><option value="N">N</option><option value="PE">PE</option><option value="CTRL">CTRL</option>' +
+        '</select></div>' +
+        '<div class="field-row"><span>المقطع (mm²):</span><input type="number" step="0.5" id="insWSize" value="' + w.size_mm2 + '"/></div>' +
+        '<div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:8px;">' +
+        '<button class="btn btn-sm btn-schneider" id="btnWApply">✓ تحديث الترميز</button>' +
+        '<button class="btn btn-sm" id="btnWTrace">🔍 تتبع المسار</button>' +
+        '<button class="btn btn-sm btn-danger" id="btnWDel">🗑 حذف</button>' +
+        '</div></div>';
+      $("insWPhase").value = w.phase;
+      $("btnWApply").onclick = function () {
+        ROOT.State.updateWireProperties(w.uid, {
+          code: $("insWCode").value,
+          phase: $("insWPhase").value,
+          size_mm2: parseFloat($("insWSize").value)
+        });
+      };
+      $("btnWTrace").onclick = function () { ROOT.State.traceSelection("wire", w.uid); };
+      $("btnWDel").onclick = function () { ROOT.State.deleteSelected(); };
+    }
+  }
+
+  function renderWireTable(state) {
+    var wrap = $("wireTableWrap");
+    if (state.wires.length === 0) {
+      wrap.innerHTML = '<div style="color:var(--muted); padding:10px; text-align:center;">لا توجد أسلاك ممررة بعد. استخدم أداة "سلك + ترميز".</div>';
+      return;
+    }
+    var html = '<table class="data-table"><thead><tr><th>الترميز</th><th>من → إلى</th><th>mm²</th><th>الطول</th></tr></thead><tbody>';
+    for (var i = 0; i < state.wires.length; i++) {
+      var w = state.wires[i];
+      var c1 = ROOT.State.findCompByUid(w.from_uid);
+      var c2 = ROOT.State.findCompByUid(w.to_uid);
+      var isSel = state.selection && state.selection.type === "wire" && state.selection.uid === w.uid;
+      html += '<tr data-wuid="' + w.uid + '" class="' + (isSel ? "selected" : "") + '">' +
+        '<td><span style="display:inline-block;padding:1px 5px;border-radius:3px;background:#facc15;color:#0f172a;font-weight:700;font-family:Consolas,monospace;">' + escapeHtml(w.code) + '</span></td>' +
+        '<td>' + escapeHtml((c1 ? c1.tag : "?") + "→" + (c2 ? c2.tag : "?")) + '</td>' +
+        '<td>' + w.size_mm2 + '</td>' +
+        '<td>' + (w.length_mm / 1000).toFixed(2) + 'm</td>' +
+        '</tr>';
+    }
+    html += "</tbody></table>";
+    wrap.innerHTML = html;
+
+    var rows = wrap.querySelectorAll("tr[data-wuid]");
+    for (var r = 0; r < rows.length; r++) {
+      rows[r].addEventListener("click", function () {
+        var uid = this.getAttribute("data-wuid");
+        ROOT.State.setSelection({ type: "wire", uid: uid });
+        ROOT.State.traceSelection("wire", uid);
+      });
+    }
+  }
+
+  function buildThermalCurveSvg(stats) {
+    var sw = stats.ambientSweep || [];
+    if (sw.length < 2) return "";
+    var w = 290, h = 92, padL = 28, padR = 10, padT = 10, padB = 18;
+    var minX = 25, maxX = 55, minY = 25, maxY = Math.max(75, stats.topTempC + 6, stats.maxInternalC + 10);
+    var mapX = function (v) { return padL + ((v - minX) / (maxX - minX)) * (w - padL - padR); };
+    var mapY = function (v) { return (h - padB) - ((Math.max(minY, Math.min(maxY, v)) - minY) / (maxY - minY)) * (h - padT - padB); };
+    var limitY = mapY(stats.maxInternalC);
+    var pts = sw.map(function (pt) { return mapX(pt.ambient).toFixed(1) + "," + mapY(pt.topTemp).toFixed(1); }).join(" ");
+    var curX = mapX(Math.max(minX, Math.min(maxX, stats.ambientC))).toFixed(1);
+    var curY = mapY(stats.topTempC).toFixed(1);
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:92px;background:#090e1a;border:1px solid var(--border);border-radius:6px;margin-top:6px;">' +
+      '<line x1="' + padL + '" y1="' + limitY.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + limitY.toFixed(1) + '" stroke="#ef4444" stroke-dasharray="4 3" stroke-width="1.2"/>' +
+      '<text x="' + (w - padR - 2) + '" y="' + (limitY - 3).toFixed(1) + '" text-anchor="end" font-size="8.5" fill="#f87171">حد السقف ' + stats.maxInternalC + '°C</text>' +
+      '<polyline fill="none" stroke="#3dcd58" stroke-width="2" points="' + pts + '"/>' +
+      '<circle cx="' + curX + '" cy="' + curY + '" r="4.2" fill="' + (stats.topTempC > stats.maxInternalC ? "#ef4444" : "#38bdf8") + '" stroke="#fff" stroke-width="1"/>' +
+      '<text x="' + padL + '" y="' + (h - 4) + '" font-size="8" fill="#94a3b8">خارجي 25°C</text>' +
+      '<text x="' + (w - padR) + '" y="' + (h - 4) + '" text-anchor="end" font-size="8" fill="#94a3b8">55°C</text>' +
+      '<text x="3" y="' + (padT + 5) + '" font-size="8" fill="#94a3b8">' + Math.round(maxY) + '°</text>' +
+      '<text x="3" y="' + (h - padB) + '" font-size="8" fill="#94a3b8">' + minY + '°</text>' +
+      '</svg>';
+  }
+
+  function renderBomAndThermal(state, stats) {
+    var env = state.environment || { ambient_c: 35, mounting_type: "free_standing", max_internal_c: 55 };
+    var fanHtml = stats.needsCoolingUnit
+      ? ('<div style="color:#f87171; margin-top:4px; font-weight:700;">🔴 يلزم وحدة تكييف للوحة: ClimaSys CU 800-1500W</div>')
+      : (stats.recommendedFan
+        ? ('<div style="color:#facc15; margin-top:4px;">💨 مروحة مقترحة (' + stats.requiredAirflowM3h + ' m³/h): <b>' + escapeHtml(stats.recommendedFan.series) + ' (' + escapeHtml(stats.recommendedFan.part_number) + ')</b></div>')
+        : '<div style="color:#4ade80; margin-top:4px;">✓ التهوية الطبيعية كافية (Natural Convection OK)</div>');
+
+    var safeHtml = stats.safetyViolations && stats.safetyViolations.count > 0
+      ? '<span style="color:#f87171;font-weight:700;">⚠️ ' + stats.safetyViolations.count + ' تداخل في D1/D2</span>'
+      : '<span style="color:#4ade80;font-weight:700;">✓ 0 مخالفات (Schneider B-6)</span>';
+
+    $("thermalCard").innerHTML =
+      '<h4>🌡️ الحرارة IEC 60890 والحيز الخارجي والمساحات</h4>' +
+      '<div class="field-row"><span>حرارة الجو الخارجي: <b id="lblAmbVal" style="color:#38bdf8;">' + env.ambient_c + '°C</b></span>' +
+      '<input type="range" id="envAmbientRange" min="25" max="55" step="1" value="' + env.ambient_c + '" style="width:52%;" /></div>' +
+      '<div class="field-row"><span>وضع تركيب الدولاب:</span>' +
+      '<select id="envMountSelect">' +
+      '<option value="free_standing">حر من كل الجوانب (Free-Standing)</option>' +
+      '<option value="wall_mounted">ملاصق للحائط (Wall-Mounted)</option>' +
+      '<option value="bayed_end">طرف صف لوحات (Bayed End)</option>' +
+      '<option value="bayed_mid">وسط صف لوحات (Bayed Mid)</option>' +
+      '</select></div>' +
+      '<div class="field-row"><span>أقصى حرارة داخلية مسموحة (°C):</span>' +
+      '<input type="number" id="envMaxTempInput" min="40" max="70" step="1" value="' + env.max_internal_c + '" /></div>' +
+      '<div style="font-size:11.5px; line-height:1.58; margin-top:4px;">' +
+      'سطح التبريد الفعّال Ae: <b>' + stats.effectiveSurfaceM2 + ' m²</b><br/>' +
+      'الفقد الكلي: <b>' + stats.totalWatts + ' W</b> / حد التبريد الطبيعي: <b>' + stats.maxDissipationW + ' W</b><br/>' +
+      'الارتفاع ΔT: <b>+' + stats.deltaT + '°C</b> | منتصف: <b>' + stats.midTempC + '°C</b> | سقف: <b style="color:' + (stats.topTempC > env.max_internal_c ? "#ef4444" : "#4ade80") + ';">' + stats.topTempC + '°C</b><br/>' +
+      'خلوص الباب (مع المقبض C3): <b style="color:' + (stats.doorClearanceMm < 25 ? "#ef4444" : "#4ade80") + ';">' + stats.doorClearanceMm + ' mm</b> | امتلاء المجاري: <b>' + stats.ductFillPct + '%</b><br/>' +
+      'خلوص القوس والأمان: ' + safeHtml + '<br/>' +
+      'كفاءة البارات بالحرارة: <b>' + Math.round(stats.busbarDeratingFactor * 100) + '%</b> | الوزن التقديري: <b>' + stats.totalWeightKg + ' kg</b>' +
+      fanHtml +
+      '<div style="margin-top:6px;">📐 استغلال البليتة: <b>' + stats.occupiedPct + '%</b> | مساحة احتياطية Spare: <b style="color:#38bdf8;">' + stats.spareSpacePct + '%</b>' +
+      '<div class="progress-track"><div class="progress-fill" style="width:' + stats.occupiedPct + '%;"></div></div></div>' +
+      buildThermalCurveSvg(stats) +
+      '</div>';
+
+    $("envMountSelect").value = env.mounting_type;
+    $("envAmbientRange").addEventListener("input", function () {
+      var lbl = $("lblAmbVal");
+      if (lbl) lbl.textContent = this.value + "°C";
+    });
+    $("envAmbientRange").addEventListener("change", function () {
+      ROOT.State.setEnvironment({ ambient_c: parseFloat(this.value) });
+    });
+    $("envMountSelect").addEventListener("change", function () {
+      ROOT.State.setEnvironment({ mounting_type: this.value });
+    });
+    $("envMaxTempInput").addEventListener("change", function () {
+      ROOT.State.setEnvironment({ max_internal_c: parseFloat(this.value) || 55 });
+    });
+
+    var counts = {};
+    for (var i = 0; i < state.components.length; i++) {
+      var c = state.components[i];
+      var s = ROOT.State.getCompSpec(c) || {};
+      if (!counts[c.part_number]) counts[c.part_number] = { spec: s, qty: 0 };
+      counts[c.part_number].qty++;
+    }
+
+    var derHtml = "";
+    if (stats.deratingRows && stats.deratingRows.length > 0) {
+      derHtml += '<div class="form-box"><h4>📉 معامل تخفيض القواطع بالحرارة (Derating @ ' + stats.topTempC + '°C)</h4>' +
+        '<table class="data-table"><thead><tr><th>القاطع</th><th>المقنن In</th><th>الفعلي Ir</th><th>النقص</th></tr></thead><tbody>';
+      for (var dr = 0; dr < stats.deratingRows.length; dr++) {
+        var rowD = stats.deratingRows[dr];
+        derHtml += '<tr><td><b>' + escapeHtml(rowD.tag) + '</b> <span style="color:var(--muted);font-size:10px;">' + escapeHtml(rowD.part_number) + '</span></td>' +
+          '<td>' + rowD.rated_amps + 'A</td>' +
+          '<td style="color:' + (rowD.is_warn ? "#facc15" : "#4ade80") + ';font-weight:700;">' + rowD.effective_amps + 'A</td>' +
+          '<td style="color:' + (rowD.is_warn ? "#f87171" : "#94a3b8") + ';">' + (rowD.drop_pct > 0 ? ("-" + rowD.drop_pct + "%") : "0%") + '</td></tr>';
+      }
+      derHtml += '</tbody></table></div>';
+    }
+
+    var html = derHtml + '<table class="data-table"><thead><tr><th>الموديل</th><th>الكمية</th><th>التيار</th><th>الأبعاد mm</th></tr></thead><tbody>';
+    for (var pn in counts) {
+      if (!counts.hasOwnProperty(pn)) continue;
+      var it = counts[pn];
+      html += '<tr><td style="font-family:Consolas,monospace;color:var(--schneider);">' + escapeHtml(pn) + '</td>' +
+        '<td><b>' + it.qty + '</b></td>' +
+        '<td>' + (it.spec.rated_amps || 0) + 'A</td>' +
+        '<td>' + it.spec.width_mm + '×' + it.spec.height_mm + '</td></tr>';
+    }
+    html += "</tbody></table>";
+    $("bomTableWrap").innerHTML = html;
+  }
+
+  function refreshAllUI(state) {
+    var stats = ROOT.State.computeThermalAndStats();
+    var colEl = $("badgeCollisions");
+    if (stats.collisions.count === 0) {
+      colEl.className = "badge badge-ok";
+      colEl.textContent = "0 Collisions";
+    } else {
+      colEl.className = "badge badge-err";
+      colEl.textContent = stats.collisions.count + " Collision(s)";
+    }
+    $("badgeThermal").textContent = stats.totalWatts + " W | " + stats.topTempC + "°C";
+    $("badgeCounts").textContent = state.components.length + " Devices | " + state.busbars.length + " Bars | " + state.wires.length + " Wires";
+
+    var tb = $("traceBanner");
+    if (state.traceResult && state.traceResult.summary) {
+      tb.textContent = "🔍 TRACE: " + state.traceResult.summary;
+      tb.classList.add("visible");
+    } else {
+      tb.classList.remove("visible");
+    }
+
+    var encSel = $("encSelect");
+    if (encSel && state.enclosure) encSel.value = state.enclosure.part_number;
+    $("codingSchemeSelect").value = state.codingScheme;
+    $("btnUndo").disabled = !ROOT.State.canUndo();
+    $("btnRedo").disabled = !ROOT.State.canRedo();
+    document.querySelectorAll("[data-layer]").forEach(function (chk) {
+      var k = chk.getAttribute("data-layer");
+      if (state.layers.hasOwnProperty(k)) chk.checked = !!state.layers[k];
+    });
+
+    renderInspector(state);
+    renderWireTable(state);
+    renderBomAndThermal(state, stats);
+    if (engine) engine.render();
+  }
+
+  function populateQuickWireModal(state) {
+    var fromSel = $("qwFrom"), toSel = $("qwTo");
+    fromSel.innerHTML = ""; toSel.innerHTML = "";
+    for (var i = 0; i < state.components.length; i++) {
+      var c = state.components[i];
+      var s = ROOT.State.getCompSpec(c);
+      var lbl = c.tag + " (" + c.part_number + (s ? ", " + s.poles + "P" : "") + ")";
+      var o1 = document.createElement("option"); o1.value = c.uid; o1.textContent = lbl; fromSel.appendChild(o1);
+      var o2 = document.createElement("option"); o2.value = c.uid; o2.textContent = lbl; toSel.appendChild(o2);
+    }
+    if (state.components.length >= 2) toSel.selectedIndex = 1;
+  }
+
+  function applyLanguage(lang) {
+    uiState.lang = lang;
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    $("btnLang").textContent = lang === "ar" ? "EN" : "عربي";
+    $("uiTitle").textContent = lang === "ar"
+      ? "أستوديو تصنيع اللوحات الكهربائية 3D — Schneider Electric"
+      : "Schneider Electric 3D Switchgear Panel Studio";
+    $("lblCatalogTitle").textContent = lang === "ar" ? "📦 مكتبة شنايدر بالصور والأبعاد" : "📦 Schneider Visual Library";
+    renderCategoryPills();
+    renderCatalog();
+  }
+
+  function init() {
+    populateDropdowns();
+    renderCategoryPills();
+    renderCatalog();
+
+    engine = new ROOT.ViewportEngine($("panelCanvas"), {
+      onCursorMove: function (mm) {
+        $("statusCoord").textContent = "X: " + Math.round(mm.x) + " mm | Y: " + Math.round(mm.y) + " mm";
+      },
+      onStatusMsg: setStatus
+    });
+
+    global.addEventListener("resize", function () { engine.resize(); });
+
+    ROOT.State.subscribe(function (st) { refreshAllUI(st); });
+    refreshAllUI(ROOT.State.get());
+
+    // View mode buttons
+    document.querySelectorAll("[data-view]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        document.querySelectorAll("[data-view]").forEach(function (b) { b.classList.remove("active"); });
+        btn.classList.add("active");
+        engine.setViewMode(btn.getAttribute("data-view"));
+      });
+    });
+
+    // Tool buttons
+    document.querySelectorAll("[data-tool]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        document.querySelectorAll("[data-tool]").forEach(function (b) { b.classList.remove("active"); });
+        btn.classList.add("active");
+        var t = btn.getAttribute("data-tool");
+        engine.setToolMode(t);
+        if (t === "wire" || t === "wire3p") setStatus("اضغط على طرف الخروج من الجهاز الأول ثم طرف الدخول في الجهاز الثاني");
+        else if (t === "busbar") setStatus("اضغط نقطتين على اللوحة لسحب بارة نحاس جديدة");
+        else if (t === "trace") setStatus("اضغط على أي سلك أو قاطع لتتبعه من البداية للنهاية");
+      });
+    });
+
+    // Camera presets
+    document.querySelectorAll("[data-cam]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        document.querySelectorAll("[data-view]").forEach(function (b) { b.classList.remove("active"); });
+        $("btnView3D").classList.add("active");
+        engine.setViewMode("3d");
+        engine.setCameraPreset(btn.getAttribute("data-cam"));
+      });
+    });
+
+    // 8 Layer checkboxes
+    document.querySelectorAll("[data-layer]").forEach(function (chk) {
+      chk.addEventListener("change", function () {
+        ROOT.State.setLayerVisible(chk.getAttribute("data-layer"), chk.checked);
+      });
+    });
+
+    // Right pane tabs
+    document.querySelectorAll(".tab-btn").forEach(function (tb) {
+      tb.addEventListener("click", function () {
+        var target = tb.getAttribute("data-tab");
+        document.querySelectorAll(".tab-btn").forEach(function (b) { b.classList.remove("active"); });
+        document.querySelectorAll(".tab-content").forEach(function (tc) { tc.classList.remove("active"); });
+        tb.classList.add("active");
+        $("tab-" + target).classList.add("active");
+      });
+    });
+
+    // Topbar actions
+    $("presetSelect").addEventListener("change", function () { ROOT.State.loadPreset(this.value); });
+    $("encSelect").addEventListener("change", function () {
+      var pn = this.value;
+      var enc = ROOT.Catalog.ENCLOSURES.filter(function (e) { return e.part_number === pn; })[0];
+      if (enc) ROOT.State.changeEnclosure(enc);
+    });
+    $("btnUndo").addEventListener("click", function () { ROOT.State.undo(); });
+    $("btnRedo").addEventListener("click", function () { ROOT.State.redo(); });
+    $("btnAutoOrg").addEventListener("click", function () {
+      ROOT.State.autoOrganizePanel();
+      setStatus("تم إعادة ترتيب اللوحة تلقائياً ومنع التصادمات بالكامل.");
+    });
+    $("btnLang").addEventListener("click", function () { applyLanguage(uiState.lang === "ar" ? "en" : "ar"); });
+
+    $("exportSelect").addEventListener("change", function () {
+      var st = ROOT.State.get();
+      var kind = this.value;
+      this.value = "";
+      if (!kind) return;
+      var fn = "";
+      if (kind === "dxf") fn = ROOT.Exporters.exportDxf(st);
+      else if (kind === "cnc") fn = ROOT.Exporters.exportCncDrillingCsv(st);
+      else if (kind === "aieng") fn = ROOT.Exporters.exportAiEngPanelJson(st);
+      else if (kind === "catalog") fn = ROOT.Exporters.exportUnifiedCatalogJson();
+      else if (kind === "bom") fn = ROOT.Exporters.exportBomCsv(st);
+      else if (kind === "wires") fn = ROOT.Exporters.exportWireCutListCsv(st);
+      else if (kind === "png") fn = ROOT.Exporters.exportPng($("panelCanvas"), st);
+      if (fn) setStatus("تم تصدير الملف بنجاح: " + fn);
+    });
+
+    // Catalog filters
+    $("brandFilter").addEventListener("change", function () { uiState.activeBrand = this.value; renderCatalog(); });
+    $("catalogSearch").addEventListener("input", function () { uiState.searchText = this.value; renderCatalog(); });
+
+    // Wire tool settings
+    $("wirePhaseSelect").addEventListener("change", function () { engine.wirePhase = this.value; });
+    $("wireSizeSelect").addEventListener("change", function () { engine.wireSizeMm2 = parseFloat(this.value) || 4; });
+
+    // Quick add busbar
+    $("btnQuickAddBusbar").addEventListener("click", function () {
+      var st = ROOT.State.get();
+      var y = Math.round(st.plate.height_mm * 0.68);
+      ROOT.State.addBusbar($("newBbPhase").value, $("newBbSpec").value, 85, y, Math.max(200, st.plate.width_mm - 90), y, false);
+      setStatus("تمت إضافة بارة نحاس قياسية DIN 43671.");
+    });
+
+    // Wire coding scheme recode all
+    $("btnRecodeAll").addEventListener("click", function () {
+      ROOT.State.recodeAllWires($("codingSchemeSelect").value);
+      setStatus("تم إعادة ترقيم جميع الأسلاك حسب النمط المختار.");
+    });
+
+    // Datasheet modal
+    $("btnCloseDs").addEventListener("click", function () { $("datasheetModal").classList.remove("open"); });
+    $("btnDsPlace").addEventListener("click", function () {
+      if (uiState.activeDsPart) {
+        ROOT.State.addComponent(uiState.activeDsPart);
+        $("datasheetModal").classList.remove("open");
+      }
+    });
+
+    // Import / Custom Module modal
+    $("btnOpenImport").addEventListener("click", function () { $("importResultMsg").textContent = ""; $("importModal").classList.add("open"); });
+    $("btnCloseImport").addEventListener("click", function () { $("importModal").classList.remove("open"); });
+    $("btnDownloadCsvTpl").addEventListener("click", function () { ROOT.Exporters.exportCsvTemplate(); });
+    $("importFileInput").addEventListener("change", function () {
+      var f = this.files && this.files[0];
+      if (!f) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        var text = String(reader.result || "");
+        var res = f.name.toLowerCase().endsWith(".json")
+          ? ROOT.State.importCatalogFromJson(text)
+          : ROOT.State.importCatalogFromCsv(text);
+        if (res.error) {
+          $("importResultMsg").style.color = "#f87171";
+          $("importResultMsg").textContent = "خطأ: " + res.error;
+        } else {
+          $("importResultMsg").style.color = "#3dcd58";
+          $("importResultMsg").textContent = "تم استيراد " + res.added + " موديل بنجاح إلى مكتبة البرنامج!";
+          renderCatalog();
+        }
+      };
+      reader.readAsText(f, "utf-8");
+    });
+
+    $("btnSaveCustomComp").addEventListener("click", function () {
+      var pn = $("custPn").value.trim();
+      if (!pn) { $("importResultMsg").textContent = "أدخل رقم الموديل أولاً."; return; }
+      var buildAndSave = function (imgDataUrl) {
+        ROOT.Catalog.addOrUpdateCustomComponent({
+          part_number: pn,
+          manufacturer: $("custMfg").value,
+          series: $("custSeries").value || pn,
+          category: $("custCat").value,
+          poles: $("custPoles").value,
+          rated_amps: $("custA").value,
+          width_mm: $("custW").value,
+          height_mm: $("custH").value,
+          depth_mm: $("custD").value,
+          din_rail: $("custDin").value === "true",
+          custom_image_data_url: imgDataUrl || ""
+        });
+        $("importResultMsg").style.color = "#3dcd58";
+        $("importResultMsg").textContent = "تم حفظ الموديول " + pn + " في مكتبة شنايدر بنجاح!";
+        uiState.activeBrand = "ALL";
+        $("brandFilter").value = "ALL";
+        uiState.activeCategory = "ALL";
+        renderCategoryPills();
+        renderCatalog();
+      };
+      var imgFile = $("custImgInput").files && $("custImgInput").files[0];
+      if (imgFile) {
+        var fr = new FileReader();
+        fr.onload = function () { buildAndSave(fr.result); };
+        fr.readAsDataURL(imgFile);
+      } else {
+        buildAndSave("");
+      }
+    });
+
+    $("btnResetCustomCatalog").addEventListener("click", function () {
+      ROOT.Catalog.clearCustomComponents();
+      renderCatalog();
+      $("importResultMsg").textContent = "تم مسح الموديلات المخصصة.";
+    });
+
+    // Custom enclosure modal
+    $("btnCustomEnc").addEventListener("click", function () {
+      var cur = ROOT.State.get().enclosure;
+      $("encW").value = cur.width_mm;
+      $("encH").value = cur.height_mm;
+      $("encD").value = cur.depth_mm;
+      $("customEncModal").classList.add("open");
+    });
+    $("btnCloseEnc").addEventListener("click", function () { $("customEncModal").classList.remove("open"); });
+    $("btnApplyEnc").addEventListener("click", function () {
+      var w = Math.max(350, parseFloat($("encW").value) || 800);
+      var h = Math.max(450, parseFloat($("encH").value) || 1600);
+      var d = Math.max(180, parseFloat($("encD").value) || 500);
+      ROOT.State.changeEnclosure({
+        part_number: "CUSTOM_" + w + "x" + h + "x" + d,
+        manufacturer: "Custom",
+        series: "Custom " + w + "x" + h + "x" + d,
+        width_mm: w, height_mm: h, depth_mm: d, ip_rating: "IP55", custom: true
+      });
+      $("customEncModal").classList.remove("open");
+    });
+
+    // Quick wire modal
+    $("btnOpenQuickWire").addEventListener("click", function () {
+      populateQuickWireModal(ROOT.State.get());
+      $("quickWireModal").classList.add("open");
+    });
+    $("btnCloseQuickWire").addEventListener("click", function () { $("quickWireModal").classList.remove("open"); });
+    $("btnRunQuickWire").addEventListener("click", function () {
+      var fUid = $("qwFrom").value;
+      var tUid = $("qwTo").value;
+      var mode = $("qwMode").value;
+      var sz = parseFloat($("qwSize").value) || 4;
+      if (fUid && tUid && fUid !== tUid) {
+        if (mode === "3p") {
+          ROOT.State.routeThreePhaseBundle(fUid, tUid, sz);
+        } else {
+          ROOT.State.routeWire(fUid, "LOAD", tUid, "LINE", $("qwPhase").value, sz, $("qwCode").value);
+        }
+        $("quickWireModal").classList.remove("open");
+      }
+    });
+
+    // AI Panel Copilot wiring
+    var aiChatLog = $("aiChatLog");
+    function appendAiMsg(role, text) {
+      if (!aiChatLog) return;
+      var div = document.createElement("div");
+      div.className = "ai-msg " + (role === "user" ? "ai-msg-user" : "ai-msg-bot");
+      div.textContent = text;
+      aiChatLog.appendChild(div);
+      aiChatLog.scrollTop = aiChatLog.scrollHeight;
+    }
+    if (ROOT.AICopilot && aiChatLog) {
+      var initSt = ROOT.State.get();
+      appendAiMsg("bot", "مرحباً! أنا مساعد اللوحات الذكي.\nأرى الآن: " + initSt.panelName + " (" + initSt.components.length + " جهاز، " + initSt.enclosure.series + ").\nجرب الأزرار السريعة أو اكتب طلبك (مثال: «أضف قاطع CVS100BS 40A» أو «فحص الأخطاء والحرارة»).");
+      var aiCfg = ROOT.AICopilot.getSettings();
+      if ($("aiProviderSelect")) $("aiProviderSelect").value = aiCfg.provider || "local";
+      if ($("aiApiKeyInput")) $("aiApiKeyInput").value = aiCfg.apiKey || "";
+      if ($("aiModelInput")) $("aiModelInput").value = aiCfg.model || "";
+      if ($("aiVisionCheck")) $("aiVisionCheck").checked = aiCfg.includeVision !== false;
+
+      var submitAiPrompt = function (txt) {
+        var clean = String(txt || "").trim();
+        if (!clean) return;
+        appendAiMsg("user", clean);
+        $("aiPromptInput").value = "";
+        ROOT.AICopilot.sendPrompt(clean, $("panelCanvas")).then(function (res) {
+          appendAiMsg("bot", res.text);
+          if (res.appliedCount > 0) setStatus("🤖 المساعد نفذ " + res.appliedCount + " إجراء على اللوحة.");
+        });
+      };
+
+      $("btnAiSend").addEventListener("click", function () { submitAiPrompt($("aiPromptInput").value); });
+      $("aiPromptInput").addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter" && !ev.shiftKey) {
+          ev.preventDefault();
+          submitAiPrompt($("aiPromptInput").value);
+        }
+      });
+      document.querySelectorAll("[data-ai-quick]").forEach(function (btn) {
+        btn.addEventListener("click", function () { submitAiPrompt(btn.getAttribute("data-ai-quick")); });
+      });
+      $("btnAiCopyTwin").addEventListener("click", function () {
+        var jsonStr = ROOT.AICopilot.buildDigitalTwinPrompt();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(jsonStr).then(function () {
+            appendAiMsg("bot", "📋 تم نسخ الـ Digital Twin JSON الكامل (" + jsonStr.length + " حرف) للحافظة!");
+          }).catch(function () {
+            appendAiMsg("bot", jsonStr.slice(0, 800) + "\n...");
+          });
+        } else {
+          appendAiMsg("bot", jsonStr.slice(0, 800) + "\n...");
+        }
+      });
+      $("btnSaveAiSettings").addEventListener("click", function () {
+        ROOT.AICopilot.saveSettings({
+          provider: $("aiProviderSelect").value,
+          apiKey: $("aiApiKeyInput").value,
+          model: $("aiModelInput").value,
+          includeVision: $("aiVisionCheck").checked
+        });
+        appendAiMsg("bot", "✅ تم حفظ إعدادات المساعد (" + $("aiProviderSelect").value + ").");
+      });
+    }
+
+    // Global Delete / Ctrl+Z shortcut
+    global.addEventListener("keydown", function (e) {
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
+      if (e.key === "Delete") ROOT.State.deleteSelected();
+      else if (e.ctrlKey && e.key.toLowerCase() === "z") { e.preventDefault(); ROOT.State.undo(); }
+    });
+
+    ROOT.UI = {
+      getEngine: function () { return engine; },
+      openDatasheetByPn: function (pn) {
+        var c = ROOT.Catalog.findComponent(pn);
+        if (c) openDatasheetModal(c);
+      },
+      setStatus: setStatus
+    };
+  }
+
+  document.addEventListener("DOMContentLoaded", init);
+})(window);

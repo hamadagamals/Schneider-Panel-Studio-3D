@@ -1,0 +1,119 @@
+{
+    "schema_version": 1,
+    "project": "Schneider-Panel-Studio-3D",
+    "version": "2.0.0",
+    "release_date": "2026-11-29",
+    "owner": "Hamada Gamal",
+    "github_repo_suggested": "Schneider-Panel-Studio-3D",
+    "source_catalog": "D:\\LVED210011EN-EasyPact CVS Catalog-2024.pdf (162 pages)",
+    "offline_zero_cdn": true,
+    "verified_stats": {
+        "easypact_cvs_2024_skus": 29,
+        "browser_console_errors": 0,
+        "browser_page_errors": 0,
+        "default_preset": "easypact_cvs_630a",
+        "default_devices_bars_wires": "31 Devices | 6 Bars | 18 Wires",
+        "default_collisions": 0,
+        "default_safety_violations": 0,
+        "ambient_48_bayed_mid_top_c": 78,
+        "cnc_drilling_csv_holes": 70,
+        "powershell_ast_errors": 0
+    },
+    "completed_features": [
+        "Verified 29 Schneider Electric EasyPact CVS 2024 SKUs (CVS100BS, CVS100..630 B/F/N/H TM-D & ETS 2.2/2.3)",
+        "Exact backplate CNC drilling coordinates (2xØ3.65 M4, 4xØ3.65 M4, 2xØ6, 4xØ6) in 2D/3D viewport, DXF, and CNC CSV",
+        "Arc Safety Clearance zones (D1/D2/C1 per Schneider B-6) overlay and violation detector",
+        "Interactive IEC 60890 thermal calculator (ambient 25..55C, mounting style, SVG curve, ClimaSys sizing, breaker & busbar derating, spare space %)",
+        "Built-in Direct AI Panel Copilot (offline audit & Arabic/English command engine + optional Gemini/OpenAI Vision API)",
+        "WinRT local PDF catalog indexer & PNG renderer (EXTRACT-PDF-CATALOG.ps1)",
+        "Autonomous SHA-256 + AST + Git/GitHub CLI verifier & publisher (VERIFY-AND-PUBLISH-GITHUB.ps1)"
+    ],
+    "pending_roadmap": [
+        "Run VERIFY-AND-PUBLISH-GITHUB.ps1 to commit and push repo to Hamada Gamal's GitHub + enable GitHub Pages",
+        "Run workstation node --check and Playwright end-to-end QA suite if Node/Playwright are available",
+        "Sync AIENGPANEL schema v2 and EasyPact CVS 2024 catalog JSON into AI-Engineer-AutoCAD C# plugin",
+        "Ingest additional ABB Tmax XT / Schneider NSX / Siemens 3VA PDF catalogs via EXTRACT-PDF-CATALOG.ps1"
+    ],
+    "files": [
+        {
+            "path": ".gitignore",
+            "size_bytes": 104,
+            "sha256": "84146c88410d73616af5ce0f8f5dec20ec842235c5c1b30578c7047e17489759"
+        },
+        {
+            "path": "AGENT_HANDOFF_INSTRUCTIONS.md",
+            "size_bytes": 12334,
+            "sha256": "7fd179727790ccebe0a967addb7b24f6cd22831f7ec2189aa2b4633a61c1e2f7"
+        },
+        {
+            "path": "CHANGELOG.md",
+            "size_bytes": 2779,
+            "sha256": "2e79d2679734972f18fc1185bd6eb6cd5d8ffe780c1321190e41356376b70e57"
+        },
+        {
+            "path": "EXTRACT-PDF-CATALOG.ps1",
+            "size_bytes": 5959,
+            "sha256": "d61b9d67db62b5d85d3f3269bc6a80ead5684ddf98191aeb77826fa23f0d4d2c"
+        },
+        {
+            "path": "index.html",
+            "size_bytes": 23155,
+            "sha256": "ce38d9cecdc57b7b65b1b0f7290bf7951155ea5ffe290dac2575e9b750a6a283"
+        },
+        {
+            "path": "js/ai_copilot.js",
+            "size_bytes": 23569,
+            "sha256": "37b6acb796fbb9088d4b29914c11cba198a8cf1ee2842daeb302c188c649d64f"
+        },
+        {
+            "path": "js/app.js",
+            "size_bytes": 44141,
+            "sha256": "eebbc63a4d5fc3356117a2a0e1edc2d86a72377e5600aa4d6a075e0ea77fc5c2"
+        },
+        {
+            "path": "js/catalog_schneider.js",
+            "size_bytes": 59966,
+            "sha256": "4cfd5f9220dc1e1a376b6bde8dc5fa9df3897c622fd0700f2f52ced4d0eb167f"
+        },
+        {
+            "path": "js/engine3d.js",
+            "size_bytes": 58187,
+            "sha256": "2a2d32c3115410fe485d2941e9fe36f8fdf1d692086153e1f6dfe500db20cbfb"
+        },
+        {
+            "path": "js/exporters.js",
+            "size_bytes": 13286,
+            "sha256": "044096819a6eebe92a983fa1e53b9af8304f70b1775bdf894f82e0fd1029903e"
+        },
+        {
+            "path": "js/panel_state.js",
+            "size_bytes": 65653,
+            "sha256": "a3da39d8573c4c659729e6e3164c05a58be284d24ed015cb04ef111488688ce5"
+        },
+        {
+            "path": "README.md",
+            "size_bytes": 6241,
+            "sha256": "1baa9fc5029b4257cccc34c9f6b615dc3fa812d800c9b774ed4ad66c582b2baf"
+        },
+        {
+            "path": "START-PANEL-STUDIO-3D.bat",
+            "size_bytes": 101,
+            "sha256": "65935f4098e53fd73076f12ab531204704f623a504ac200bdf1f89f0bf8c5e99"
+        },
+        {
+            "path": "START-PANEL-STUDIO-3D.ps1",
+            "size_bytes": 2338,
+            "sha256": "edef64b31108c25e8a295ce92c6144588cd1ee7eda090d24eac16010a29735df"
+        },
+        {
+            "path": "styles.css",
+            "size_bytes": 10847,
+            "sha256": "927f5bf2636773dac2db407c470bbfe5f5a57f0a255d89f419ef875246262710"
+        },
+        {
+            "path": "VERIFY-AND-PUBLISH-GITHUB.ps1",
+            "size_bytes": 7435,
+            "sha256": "1b9cd744bead009a8d3c16f5eb7eef2d99cad72e5737479346b75f7d812480dd"
+        }
+    ]
+}

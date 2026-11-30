@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Schneider 3D Switchgear Panel Studio | أستوديو تصميم اللوحات الكهربائية</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNiIgZmlsbD0iIzBiMTIyMCIvPjxyZWN0IHg9IjQiIHk9IjQiIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgcng9IjMiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNkY2Q1OCIgc3Ryb2tlLXdpZHRoPSIyLjUiLz48cGF0aCBkPSJNMTAgMTZoMTJNMTYgMTB2MTIiIHN0cm9rZT0iIzNkY2Q1OCIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg==" />
+  <link rel="stylesheet" href="styles.css" />
+  <script defer src="js/catalog_schneider.js"></script>
+  <script defer src="js/panel_state.js"></script>
+  <script defer src="js/engine3d.js"></script>
+  <script defer src="js/exporters.js"></script>
+  <script defer src="js/ai_copilot.js"></script>
+  <script defer src="js/app.js"></script>
+</head>
+<body>
+  <div class="studio-shell">
+    <!-- TOP HEADER -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span id="uiTitle">أستوديو تصنيع اللوحات الكهربائية 3D — Schneider Electric</span>
+        <span class="brand-sub">IEC 61439 / DIN 43671</span>
+      </div>
+
+      <div class="toolbar-group">
+        <label for="presetSelect" id="lblPreset">نموذج جاهز:</label>
+        <select id="presetSelect">
+          <option value="easypact_cvs_630a" selected>EasyPact CVS 2024 MDB 630A (Spacial SF 1000x2000x600)</option>
+          <option value="mcc_400a">MCC 400A Schneider (Spacial 800x2000x600)</option>
+          <option value="smdb_250a">SMDB 250A Schneider (CRN 800x1000x300)</option>
+          <option value="blank_600x800">لوحة فارغة (CRN 600x800x250)</option>
+        </select>
+
+        <label for="encSelect" id="lblEnc">الدولاب:</label>
+        <select id="encSelect"></select>
+
+        <button class="btn btn-sm" id="btnCustomEnc" title="تحديد مقاس دولاب مخصص بالمليمتر">📐 مقاس مخصص</button>
+        <button class="btn btn-sm" id="btnUndo" title="تراجع Undo">↶ تراجع</button>
+        <button class="btn btn-sm" id="btnRedo" title="إعادة Redo">↷ إعادة</button>
+        <button class="btn btn-sm btn-schneider" id="btnAutoOrg" title="تنظيم تلقائي ومنع التصادمات">⚡ تنظيم تلقائي</button>
+
+        <select id="exportSelect" title="تصدير فوري للأوتوكاد وإكسل">
+          <option value="">📤 تصدير (DXF / JSON / CSV)...</option>
+          <option value="dxf">AutoCAD (.DXF) — 8 Layers</option>
+          <option value="cnc">جدول تخريم CNC Drilling (.CSV)</option>
+          <option value="aieng">AIENGPANEL (.JSON) للأوتوكاد</option>
+          <option value="catalog">switchgear_3d_catalog.json</option>
+          <option value="bom">جدول الحصر BOM (Excel CSV)</option>
+          <option value="wires">جدول الأسلاك والترميز Cut List (CSV)</option>
+          <option value="png">صورة اللوحة 3D (.PNG)</option>
+        </select>
+
+        <button class="btn btn-sm" id="btnLang">EN</button>
+      </div>
+    </header>
+
+    <!-- 3-COLUMN WORKSPACE -->
+    <div class="workspace">
+      <!-- LEFT PANE: VISUAL SCHNEIDER CATALOG -->
+      <aside class="pane">
+        <div class="pane-head">
+          <div class="pane-title-row">
+            <span id="lblCatalogTitle">📦 مكتبة شنايدر بالصور والأبعاد</span>
+            <button class="btn btn-sm btn-schneider" id="btnOpenImport">+ استيراد / موديول</button>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <select id="brandFilter" style="width:46%;">
+              <option value="ALL">كل الشركات (All)</option>
+              <option value="Schneider Electric" selected>Schneider Electric</option>
+              <option value="ABB">ABB</option>
+              <option value="Siemens">Siemens</option>
+            </select>
+            <input type="text" id="catalogSearch" placeholder="بحث: NSX, Acti9, Fuse..." style="width:54%;" />
+          </div>
+          <div class="filter-pills" id="catPills"></div>
+        </div>
+        <div class="catalog-list" id="catalogList"></div>
+      </aside>
+
+      <!-- CENTER PANE: INTERACTIVE 2D / 3D / SLD VIEWPORT -->
+      <main class="viewport-pane">
+        <div class="view-toolbar">
+          <div class="toolbar-group">
+            <button class="btn btn-sm active" id="btnView3D" data-view="3d">🧊 3D</button>
+            <button class="btn btn-sm" id="btnView2D" data-view="2d">📐 2D CAD</button>
+            <button class="btn btn-sm" id="btnViewSLD" data-view="sld">⚡ SLD</button>
+            <span style="color:var(--border);">|</span>
+            <button class="btn btn-sm active" id="btnToolSelect" data-tool="select">🖱️ تحديد / نقل</button>
+            <button class="btn btn-sm" id="btnToolOrbit" data-tool="orbit">🔄 تدوير 360°</button>
+            <button class="btn btn-sm" id="btnToolWire" data-tool="wire">🔌 سلك + ترميز</button>
+            <button class="btn btn-sm" id="btnToolWire3P" data-tool="wire3p">🔌 3 فازات</button>
+            <button class="btn btn-sm btn-copper" id="btnToolBusbar" data-tool="busbar">🟧 سحب بارة</button>
+            <button class="btn btn-sm" id="btnToolTrace" data-tool="trace">🔍 تتبع السلك</button>
+          </div>
+
+          <div class="toolbar-group">
+            <button class="btn btn-sm" data-cam="iso">Iso 3D</button>
+            <button class="btn btn-sm" data-cam="front">أمامي</button>
+            <button class="btn btn-sm" data-cam="side">جانبي Side</button>
+            <button class="btn btn-sm" data-cam="top">علوي</button>
+            <button class="btn btn-sm" data-cam="back">خلفي</button>
+          </div>
+        </div>
+
+        <div class="layer-strip" id="layerStrip">
+          <strong style="color:var(--schneider);">طبقات العمق (8 Layers):</strong>
+          <label><input type="checkbox" data-layer="door" checked /> الباب</label>
+          <label><input type="checkbox" data-layer="ducts_cover" checked /> غطاء المجاري</label>
+          <label><input type="checkbox" data-layer="wires" checked /> الأسلاك والترميز</label>
+          <label><input type="checkbox" data-layer="busbars" checked /> البارات النحاس</label>
+          <label><input type="checkbox" data-layer="components" checked /> القواطع والأجهزة</label>
+          <label><input type="checkbox" data-layer="rails" checked /> DIN Rails</label>
+          <label><input type="checkbox" data-layer="plate" checked /> البليتة</label>
+          <label><input type="checkbox" data-layer="cnc_holes" /> تخريم CNC</label>
+          <label><input type="checkbox" data-layer="safety_zones" /> خلوص الأمان (Arc Zones)</label>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="panelCanvas"></canvas>
+          <div class="trace-banner" id="traceBanner"></div>
+        </div>
+
+        <div class="statusbar">
+          <div style="display:flex; gap:10px; align-items:center;">
+            <span id="statusCoord" style="font-family:Consolas,monospace; color:var(--muted);">X: 0 mm | Y: 0 mm</span>
+            <span id="statusMsg" style="color:var(--accent-blue);">اسحب أي موديل من اليمين وأسقطه على اللوحة</span>
+          </div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <span id="badgeCollisions" class="badge badge-ok">0 Collisions</span>
+            <span id="badgeThermal" class="badge badge-info">0 W | 35.0°C</span>
+            <span id="badgeCounts" class="badge badge-info">0 Devices | 0 Wires</span>
+          </div>
+        </div>
+      </main>
+
+      <!-- RIGHT PANE: PROPERTIES, WIRES & CODING, BOM & THERMAL -->
+      <aside class="pane pane-right">
+        <div class="tabs-bar">
+          <button class="tab-btn active" data-tab="inspector" id="tabBtnInspector">الخصائص</button>
+          <button class="tab-btn" data-tab="wires" id="tabBtnWires">الأسلاك</button>
+          <button class="tab-btn" data-tab="bom" id="tabBtnBom">BOM والحرارة</button>
+          <button class="tab-btn" data-tab="ai" id="tabBtnAi">🤖 AI المساعد</button>
+        </div>
+
+        <!-- TAB 1: INSPECTOR -->
+        <div class="tab-content active" id="tab-inspector">
+          <div id="inspectorBody"></div>
+
+          <div class="form-box">
+            <h4>🟧 إضافة بارة نحاس سريعة (DIN 43671)</h4>
+            <div class="field-row">
+              <span>الفازة:</span>
+              <select id="newBbPhase">
+                <option value="L1">L1 (Red)</option>
+                <option value="L2">L2 (Yellow)</option>
+                <option value="L3">L3 (Blue)</option>
+                <option value="N">Neutral</option>
+                <option value="PE">PE Earth</option>
+              </select>
+            </div>
+            <div class="field-row">
+              <span>المقاس:</span>
+              <select id="newBbSpec"></select>
+            </div>
+            <button class="btn btn-sm btn-copper" id="btnQuickAddBusbar" style="width:100%; justify-content:center;">+ أضف بارة قابلة للشد والثني 90°</button>
+          </div>
+
+          <div class="form-box">
+            <h4>🔌 إعدادات أداة توصيل الأسلاك</h4>
+            <div class="field-row">
+              <span>الفازة / اللون:</span>
+              <select id="wirePhaseSelect">
+                <option value="L1">L1 (أحمر Red)</option>
+                <option value="L2">L2 (أصفر Yellow)</option>
+                <option value="L3">L3 (أزرق Blue)</option>
+                <option value="N">N (أزرق فاتح)</option>
+                <option value="PE">PE (أخضر أرضي)</option>
+                <option value="CTRL">Control (برتقالي)</option>
+              </select>
+            </div>
+            <div class="field-row">
+              <span>مقطع السلك (mm²):</span>
+              <select id="wireSizeSelect">
+                <option value="1.5">1.5 mm²</option>
+                <option value="2.5">2.5 mm²</option>
+                <option value="4" selected>4.0 mm²</option>
+                <option value="6">6.0 mm²</option>
+                <option value="10">10 mm²</option>
+                <option value="16">16 mm²</option>
+                <option value="25">25 mm²</option>
+              </select>
+            </div>
+            <button class="btn btn-sm btn-schneider" id="btnOpenQuickWire" style="width:100%; justify-content:center;">⚡ ربط سريع بين جهازين + ترميز</button>
+          </div>
+        </div>
+
+        <!-- TAB 2: WIRES & FERRULE CODING -->
+        <div class="tab-content" id="tab-wires">
+          <div class="form-box">
+            <h4>🏷️ نظام الترميز التلقائي للأسلاك (Ferrule Coding)</h4>
+            <div class="field-row">
+              <span>النمط:</span>
+              <select id="codingSchemeSelect">
+                <option value="circuit_phase">اسم القاطع + الفازة (QF1-L1)</option>
+                <option value="numeric">ترقيم تسلسلي (101, 102, 103)</option>
+                <option value="iec_motor">محركات (U1, V1, W1)</option>
+              </select>
+            </div>
+            <button class="btn btn-sm btn-schneider" id="btnRecodeAll" style="width:100%; justify-content:center;">🏷️ إعادة ترميز كل الأسلاك الآن</button>
+          </div>
+          <div id="wireTableWrap"></div>
+        </div>
+
+        <!-- TAB 3: BOM & IEC 60890 THERMAL -->
+        <div class="tab-content" id="tab-bom">
+          <div class="form-box" id="thermalCard"></div>
+          <div id="bomTableWrap"></div>
+        </div>
+
+        <!-- TAB 4: DIRECT AI PANEL COPILOT -->
+        <div class="tab-content" id="tab-ai">
+          <div class="ai-chat-wrap">
+            <div class="form-box" style="margin-bottom:0;">
+              <h4>🤖 مساعد الذكاء الاصطناعي المباشر للوحة</h4>
+              <div style="font-size:11px; color:var(--muted); margin-bottom:6px;">يرى الرسمة والحرارة والخلوص والأبعاد مباشرة وينفذ تعديلاتك على اللوحة لحظياً.</div>
+              <div class="ai-chips">
+                <button class="btn btn-sm btn-schneider" data-ai-quick="فحص الأخطاء والحرارة">🔍 فحص الأخطاء والحرارة</button>
+                <button class="btn btn-sm" data-ai-quick="أضف قاطع CVS250F 3P">+ CVS250F</button>
+                <button class="btn btn-sm" data-ai-quick="حرارة خارجية 50">🌡️ جو 50°C</button>
+                <button class="btn btn-sm" data-ai-quick="تنظيم تلقائي">⚡ تنظيم تلقائي</button>
+              </div>
+            </div>
+
+            <div class="ai-chat-log" id="aiChatLog"></div>
+
+            <div class="form-box" style="margin-bottom:0;">
+              <textarea id="aiPromptInput" rows="2" style="width:100%; resize:vertical;" placeholder="اكتب طلبك: مثال «أضف قاطع CVS100BS 40A» أو «افحص الخلوص والحرارة»..."></textarea>
+              <div style="display:flex; gap:6px; margin-top:6px;">
+                <button class="btn btn-sm btn-schneider" id="btnAiSend" style="flex:1; justify-content:center;">🚀 إرسال وتنفيذ</button>
+                <button class="btn btn-sm" id="btnAiCopyTwin" title="نسخ Digital Twin JSON مع الحالة الحرارية">📋 نسخ التوأم</button>
+              </div>
+              <details style="margin-top:7px; font-size:11px;">
+                <summary style="cursor:pointer; color:var(--accent-blue);">⚙️ إعدادات الربط السحابي بالرؤية (Gemini / OpenAI)</summary>
+                <div style="margin-top:6px;">
+                  <div class="field-row"><span>المحرك:</span>
+                    <select id="aiProviderSelect">
+                      <option value="local">محرك هندسي فوري Offline (بدون نت)</option>
+                      <option value="gemini">Google Gemini Vision API</option>
+                      <option value="openai">OpenAI GPT-4o Vision API</option>
+                    </select>
+                  </div>
+                  <div class="field-row"><span>API Key:</span><input type="password" id="aiApiKeyInput" placeholder="اختياري للرؤية السحابية..." /></div>
+                  <div class="field-row"><span>Model:</span><input type="text" id="aiModelInput" placeholder="gemini-2.5-flash / gpt-4o-mini" /></div>
+                  <label style="display:flex; align-items:center; gap:5px; margin-bottom:5px; color:var(--muted);">
+                    <input type="checkbox" id="aiVisionCheck" checked /> إرسال صورة اللوحة 3D مع الأسئلة السحابية
+                  </label>
+                  <button class="btn btn-sm btn-schneider" id="btnSaveAiSettings" style="width:100%; justify-content:center;">💾 حفظ الإعدادات</button>
+                </div>
+              </details>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- MODAL: COMPONENT DATASHEET -->
+  <div class="modal-backdrop" id="datasheetModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <strong id="dsTitle" style="font-size:14px; color:var(--schneider);">Datasheet</strong>
+        <button class="btn btn-sm" id="btnCloseDs">✕</button>
+      </div>
+      <div class="ds-grid">
+        <img id="dsImg" class="ds-thumb" alt="Component" />
+        <div>
+          <div id="dsSeries" style="font-size:13px; font-weight:700; margin-bottom:8px;"></div>
+          <div class="spec-kv" id="dsSpecs"></div>
+          <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-sm btn-schneider" id="btnDsPlace">+ ضع على اللوحة الآن</button>
+            <a id="dsExtLink" target="_blank" rel="noopener" class="btn btn-sm" style="text-decoration:none; display:none;">🔗 رابط الداتا شيت</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: IMPORT SCHNEIDER CATALOG / CREATE MODULE -->
+  <div class="modal-backdrop" id="importModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <strong style="font-size:14px; color:var(--schneider);">📥 استيراد ملفات شنايدر أو إضافة موديول جديد بصورة وأبعاد</strong>
+        <button class="btn btn-sm" id="btnCloseImport">✕</button>
+      </div>
+
+      <div class="form-box">
+        <h4>1) استيراد كتالوج شنايدر من ملف (CSV / JSON)</h4>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:6px;">
+          <input type="file" id="importFileInput" accept=".csv,.json,.txt" />
+          <button class="btn btn-sm" id="btnDownloadCsvTpl">📄 تحميل نموذج CSV فارغ جاهز</button>
+        </div>
+        <div style="font-size:11px; color:var(--muted);">الأعمدة المدعومة: <code>part_number, manufacturer, series, category, poles, rated_amps, icu_ka, width_mm, height_mm, depth_mm, din_rail, heat_loss_watts, datasheet_url</code></div>
+      </div>
+
+      <div class="form-box">
+        <h4>2) إضافة موديول جديد يدوياً + رفع صورته الحقيقية (PNG/JPG/SVG)</h4>
+        <div class="spec-kv">
+          <div class="field-row"><span>رقم الموديل:</span><input type="text" id="custPn" placeholder="LC1D50A" /></div>
+          <div class="field-row"><span>الشركة:</span><input type="text" id="custMfg" value="Schneider Electric" /></div>
+          <div class="field-row"><span>الوصف:</span><input type="text" id="custSeries" placeholder="TeSys Deca 50A" /></div>
+          <div class="field-row"><span>الفئة:</span>
+            <select id="custCat">
+              <option value="mcb">MCB</option><option value="mccb">MCCB</option><option value="acb">ACB</option>
+              <option value="contactor">Contactor</option><option value="fuse">Fuse</option><option value="overload">Overload</option>
+              <option value="vfd">VFD</option><option value="relay_plc">PLC/Relay</option><option value="meter">Meter</option><option value="terminal">Terminals</option>
+            </select>
+          </div>
+          <div class="field-row"><span>العرض W (mm):</span><input type="number" id="custW" value="55" /></div>
+          <div class="field-row"><span>الارتفاع H (mm):</span><input type="number" id="custH" value="122" /></div>
+          <div class="field-row"><span>العمق D (mm):</span><input type="number" id="custD" value="120" /></div>
+          <div class="field-row"><span>التيار In (A):</span><input type="number" id="custA" value="50" /></div>
+          <div class="field-row"><span>الأقطاب Poles:</span><input type="number" id="custPoles" value="3" min="1" max="4" /></div>
+          <div class="field-row"><span>يركب DIN Rail:</span><select id="custDin"><option value="true">نعم Yes</option><option value="false">لا (Plate)</option></select></div>
+        </div>
+        <div class="field-row" style="margin-top:6px;">
+          <span>صورة القطعة (اختياري):</span>
+          <input type="file" id="custImgInput" accept="image/*" style="width:65%;" />
+        </div>
+        <div style="display:flex; gap:8px; margin-top:8px;">
+          <button class="btn btn-sm btn-schneider" id="btnSaveCustomComp">💾 حفظ وإضافة للكتالوج</button>
+          <button class="btn btn-sm btn-danger" id="btnResetCustomCatalog">مسح الإضافات المخصصة</button>
+        </div>
+      </div>
+      <div id="importResultMsg" style="font-size:12px; color:var(--schneider);"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: CUSTOM ENCLOSURE SIZE -->
+  <div class="modal-backdrop" id="customEncModal">
+    <div class="modal-card" style="width:min(420px,92vw);">
+      <div class="modal-header">
+        <strong style="color:var(--schneider);">📐 تحديد مقاس الدولاب (W × H × D mm)</strong>
+        <button class="btn btn-sm" id="btnCloseEnc">✕</button>
+      </div>
+      <div class="field-row"><span>العرض Width (mm):</span><input type="number" id="encW" value="800" min="350" max="2400" /></div>
+      <div class="field-row"><span>الارتفاع Height (mm):</span><input type="number" id="encH" value="1600" min="450" max="2400" /></div>
+      <div class="field-row"><span>العمق Depth (mm):</span><input type="number" id="encD" value="500" min="180" max="1200" /></div>
+      <button class="btn btn-schneider" id="btnApplyEnc" style="width:100%; justify-content:center; margin-top:8px;">✓ تطبيق المقاس وتحديث الريل والمجاري</button>
+    </div>
+  </div>
+
+  <!-- MODAL: QUICK WIRE CONNECT -->
+  <div class="modal-backdrop" id="quickWireModal">
+    <div class="modal-card" style="width:min(450px,92vw);">
+      <div class="modal-header">
+        <strong style="color:var(--schneider);">🔌 توصيل كابل/سلك داخل المجاري + ترميز</strong>
+        <button class="btn btn-sm" id="btnCloseQuickWire">✕</button>
+      </div>
+      <div class="field-row"><span>من جهاز (From):</span><select id="qwFrom"></select></div>
+      <div class="field-row"><span>إلى جهاز (To):</span><select id="qwTo"></select></div>
+      <div class="field-row"><span>النوع:</span>
+        <select id="qwMode">
+          <option value="1p">سلك واحد (1P)</option>
+          <option value="3p">3 فازات معاً (L1 + L2 + L3)</option>
+        </select>
+      </div>
+      <div class="field-row"><span>الفازة:</span>
+        <select id="qwPhase">
+          <option value="L1">L1 (Red)</option><option value="L2">L2 (Yellow)</option>
+          <option value="L3">L3 (Blue)</option><option value="N">N</option><option value="PE">PE</option><option value="CTRL">Control</option>
+        </select>
+      </div>
+      <div class="field-row"><span>المقطع (mm²):</span><input type="number" id="qwSize" value="4" step="0.5" min="0.5" /></div>
+      <div class="field-row"><span>الترميز (اختياري):</span><input type="text" id="qwCode" placeholder="يُملأ تلقائياً لو فارغ" /></div>
+      <button class="btn btn-schneider" id="btnRunQuickWire" style="width:100%; justify-content:center; margin-top:8px;">✓ تمرير السلك وتوليد الترميز</button>
+    </div>
+  </div>
+</body>
+</html>

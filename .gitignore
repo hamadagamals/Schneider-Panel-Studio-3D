@@ -1,0 +1,9 @@
+extracted_catalogs/
+*.zip
+.env
+*.log
+Thumbs.db
+.DS_Store
+node_modules/
+playwright-report/
+test-results/

@@ -1,0 +1,1502 @@
+(function (global) {
+  "use strict";
+
+  var ROOT = global.PanelStudio = global.PanelStudio || {};
+
+  var COMPONENTS = [
+    // --- Schneider Acti9 MCB ---
+    {
+      part_number: "A9F74106",
+      manufacturer: "Schneider Electric",
+      series: "Acti9 iC60N C6 1P",
+      category: "mcb",
+      poles: 1,
+      rated_amps: 6,
+      icu_ka: 6,
+      width_mm: 18,
+      height_mm: 85,
+      depth_mm: 78.5,
+      din_rail: true,
+      heat_loss_watts: 1.4,
+      arc_clearance_top_mm: 35,
+      min_cable_bend_mm: 45,
+      line_terminal_offset_mm: [9.0, 77.0, 24.0],
+      load_terminal_offset_mm: [9.0, 8.0, 24.0],
+      rated_voltage_v: "230/400V AC",
+      breaking_curve: "Curve C",
+      mounting_note: "35mm DIN Rail, VisiTrip + VisiSafe"
+    },
+    {
+      part_number: "A9F74110",
+      manufacturer: "Schneider Electric",
+      series: "Acti9 iC60N C10 1P",
+      category: "mcb",
+      poles: 1,
+      rated_amps: 10,
+      icu_ka: 6,
+      width_mm: 18,
+      height_mm: 85,
+      depth_mm: 78.5,
+      din_rail: true,
+      heat_loss_watts: 1.8,
+      arc_clearance_top_mm: 35,
+      min_cable_bend_mm: 50,
+      line_terminal_offset_mm: [9.0, 77.0, 24.0],
+      load_terminal_offset_mm: [9.0, 8.0, 24.0],
+      rated_voltage_v: "230/400V AC",
+      breaking_curve: "Curve C",
+      mounting_note: "35mm DIN Rail, IEC/EN 60898-1"
+    },
+    {
+      part_number: "A9F74116",
+      manufacturer: "Schneider Electric",
+      series: "Acti9 iC60N C16 1P",
+      category: "mcb",
+      poles: 1,
+      rated_amps: 16,
+      icu_ka: 6,
+      width_mm: 18,
+      height_mm: 85,
+      depth_mm: 78.5,
+      din_rail: true,
+      heat_loss_watts: 2.3,
+      arc_clearance_top_mm: 35,
+      min_cable_bend_mm: 50,
+      line_terminal_offset_mm: [9.0, 77.0, 24.0],
+      load_terminal_offset_mm: [9.0, 8.0, 24.0],
+      rated_voltage_v: "230/400V AC",
+      breaking_curve: "Curve C",
+      mounting_note: "35mm DIN Rail, IEC/EN 60898-1"
+    },
+    {
+      part_number: "A9F74120",
+      manufacturer: "Schneider Electric",
+      series: "Acti9 iC60N C20 1P",
+      category: "mcb",
+      poles: 1,
+      rated_amps: 20,
+      icu_ka: 6,
+      width_mm: 18,
+      height_mm: 85,
+      depth_mm: 78.5,
+      din_rail: true,
+      heat_loss_watts: 2.8,
+      arc_clearance_top_mm: 35,
+      min_cable_bend_mm: 55,
+      line_terminal_offset_mm: [9.0, 77.0, 24.0],
+      load_terminal_offset_mm: [9.0, 8.0, 24.0],
+      rated_voltage_v: "230/400V AC",
+      breaking_curve: "Curve C",
+      mounting_note: "35mm DIN Rail, IEC/EN 60898-1"
+    },
+    {
+      part_number: "A9F74132",
+      manufacturer: "Schneider Electric",
+      series: "Acti9 iC60N C32 1P",
+      category: "mcb",
+      poles: 1,
+      rated_amps: 32,
+      icu_ka: 6,
+      width_mm: 18,
+      height_mm: 85,
+      depth_mm: 78.5,
+      din_rail: true,
+      heat_loss_watts: 3.7,
+      arc_clearance_top_mm: 35,
+      min_cable_bend_mm: 65,
+      line_terminal_offset_mm: [9.0, 77.0, 24.0],
+      load_terminal_offset_mm: [9.0, 8.0, 24.0],
+      rated_voltage_v: "230/400V AC",
+      breaking_curve: "Curve C",
+      mounting_note: "35mm DIN Rail, IP20 terminals"
+    },
+    {
+      part_number: "A9F74216",
+      manufacturer: "Schneider Electric",
+      series: "Acti9 iC60N C16 2P",
+      category: "mcb",
+      poles: 2,
+      rated_amps: 16,
+      icu_ka: 6,
+      width_mm: 36,
+      height_mm: 85,
+      depth_mm: 78.5,
+      din_rail: true,
+      heat_loss_watts: 4.4,
+      arc_clearance_top_mm: 35,
+      min_cable_bend_mm: 60,
+      line_terminal_offset_mm: [18.0, 77.0, 24.0],
+      load_terminal_offset_mm: [18.0, 8.0, 24.0],
+      rated_voltage_v: "400V AC",
+      breaking_curve: "Curve C",
+      mounting_note: "35mm DIN Rail, 2-Module 36mm"
+    },
+    {
+      part_number: "A9F74320",
+      manufacturer: "Schneider Electric",
+      series: "Acti9 iC60N C20 3P",
+      category: "mcb",
+      poles: 3,
+      rated_amps: 20,
+      icu_ka: 6,
+      width_mm: 54,
+      height_mm: 85,
+      depth_mm: 78.5,
+      din_rail: true,
+      heat_loss_watts: 7.5,
+      arc_clearance_top_mm: 35,
+      min_cable_bend_mm: 75,
+      line_terminal_offset_mm: [27.0, 77.0, 24.0],
+      load_terminal_offset_mm: [27.0, 8.0, 24.0],
+      rated_voltage_v: "400V AC",
+      breaking_curve: "Curve C",
+      mounting_note: "35mm DIN Rail, 3-Module 54mm"
+    },
+    {
+      part_number: "A9F74332",
+      manufacturer: "Schneider Electric",
+      series: "Acti9 iC60N C32 3P",
+      category: "mcb",
+      poles: 3,
+      rated_amps: 32,
+      icu_ka: 6,
+      width_mm: 54,
+      height_mm: 85,
+      depth_mm: 78.5,
+      din_rail: true,
+      heat_loss_watts: 9.6,
+      arc_clearance_top_mm: 35,
+      min_cable_bend_mm: 85,
+      line_terminal_offset_mm: [27.0, 77.0, 24.0],
+      load_terminal_offset_mm: [27.0, 8.0, 24.0],
+      rated_voltage_v: "400V AC",
+      breaking_curve: "Curve C",
+      mounting_note: "35mm DIN Rail, 3-Module 54mm"
+    },
+    {
+      part_number: "A9F74363",
+      manufacturer: "Schneider Electric",
+      series: "Acti9 iC60N C63 3P",
+      category: "mcb",
+      poles: 3,
+      rated_amps: 63,
+      icu_ka: 10,
+      width_mm: 54,
+      height_mm: 85,
+      depth_mm: 78.5,
+      din_rail: true,
+      heat_loss_watts: 15.6,
+      arc_clearance_top_mm: 40,
+      min_cable_bend_mm: 105,
+      line_terminal_offset_mm: [27.0, 77.0, 24.0],
+      load_terminal_offset_mm: [27.0, 8.0, 24.0],
+      rated_voltage_v: "400V AC",
+      breaking_curve: "Curve C",
+      mounting_note: "35mm DIN Rail, 35mm² cage terminals"
+    },
+    {
+      part_number: "A9F74440",
+      manufacturer: "Schneider Electric",
+      series: "Acti9 iC60N C40 4P",
+      category: "mcb",
+      poles: 4,
+      rated_amps: 40,
+      icu_ka: 10,
+      width_mm: 72,
+      height_mm: 85,
+      depth_mm: 78.5,
+      din_rail: true,
+      heat_loss_watts: 13.8,
+      arc_clearance_top_mm: 35,
+      min_cable_bend_mm: 90,
+      line_terminal_offset_mm: [36.0, 77.0, 24.0],
+      load_terminal_offset_mm: [36.0, 8.0, 24.0],
+      rated_voltage_v: "400V AC",
+      breaking_curve: "Curve C",
+      mounting_note: "35mm DIN Rail, 4-Module 72mm"
+    },
+
+    // --- Schneider Acti9 iID RCCB ---
+    {
+      part_number: "A9R41240",
+      manufacturer: "Schneider Electric",
+      series: "Acti9 iID 2P 40A 30mA AC",
+      category: "rccb",
+      poles: 2,
+      rated_amps: 40,
+      icu_ka: 10,
+      width_mm: 36,
+      height_mm: 91,
+      depth_mm: 73.5,
+      din_rail: true,
+      heat_loss_watts: 5.2,
+      arc_clearance_top_mm: 35,
+      min_cable_bend_mm: 70,
+      line_terminal_offset_mm: [18.0, 83.0, 24.0],
+      load_terminal_offset_mm: [18.0, 8.0, 24.0],
+      rated_voltage_v: "230V AC",
+      breaking_curve: "30mA Type AC",
+      mounting_note: "Earth Leakage Protection, Test button"
+    },
+    {
+      part_number: "A9R41463",
+      manufacturer: "Schneider Electric",
+      series: "Acti9 iID 4P 63A 30mA A",
+      category: "rccb",
+      poles: 4,
+      rated_amps: 63,
+      icu_ka: 10,
+      width_mm: 72,
+      height_mm: 91,
+      depth_mm: 73.5,
+      din_rail: true,
+      heat_loss_watts: 9.8,
+      arc_clearance_top_mm: 35,
+      min_cable_bend_mm: 90,
+      line_terminal_offset_mm: [36.0, 83.0, 24.0],
+      load_terminal_offset_mm: [36.0, 8.0, 24.0],
+      rated_voltage_v: "400V AC",
+      breaking_curve: "30mA Type A",
+      mounting_note: "4-Pole Residual Current Breaker"
+    },
+
+    // --- Schneider ComPact NSX / EasyPact MCCB ---
+    {
+      part_number: "LV429630",
+      manufacturer: "Schneider Electric",
+      series: "ComPact NSX100F TM100D",
+      category: "mccb",
+      poles: 3,
+      rated_amps: 100,
+      icu_ka: 36,
+      width_mm: 105,
+      height_mm: 161,
+      depth_mm: 86,
+      din_rail: false,
+      heat_loss_watts: 19.5,
+      arc_clearance_top_mm: 60,
+      min_cable_bend_mm: 150,
+      line_terminal_offset_mm: [52.5, 148.0, 42.0],
+      load_terminal_offset_mm: [52.5, 13.0, 42.0],
+      rated_voltage_v: "690V AC",
+      breaking_curve: "TM-D Thermal-Mag 0.7..1xIn",
+      mounting_note: "Backplate Screw M4 (35mm pole pitch)"
+    },
+    {
+      part_number: "LV430630",
+      manufacturer: "Schneider Electric",
+      series: "ComPact NSX160F TM160D",
+      category: "mccb",
+      poles: 3,
+      rated_amps: 160,
+      icu_ka: 36,
+      width_mm: 105,
+      height_mm: 161,
+      depth_mm: 86,
+      din_rail: false,
+      heat_loss_watts: 28.0,
+      arc_clearance_top_mm: 70,
+      min_cable_bend_mm: 180,
+      line_terminal_offset_mm: [52.5, 148.0, 42.0],
+      load_terminal_offset_mm: [52.5, 13.0, 42.0],
+      rated_voltage_v: "690V AC",
+      breaking_curve: "TM-D Thermal-Mag",
+      mounting_note: "Backplate Screw M4 (35mm pole pitch)"
+    },
+    {
+      part_number: "LV431630",
+      manufacturer: "Schneider Electric",
+      series: "ComPact NSX250F TM250D",
+      category: "mccb",
+      poles: 3,
+      rated_amps: 250,
+      icu_ka: 36,
+      width_mm: 105,
+      height_mm: 161,
+      depth_mm: 86,
+      din_rail: false,
+      heat_loss_watts: 38.0,
+      arc_clearance_top_mm: 80,
+      min_cable_bend_mm: 220,
+      line_terminal_offset_mm: [52.5, 148.0, 42.0],
+      load_terminal_offset_mm: [52.5, 13.0, 42.0],
+      rated_voltage_v: "690V AC",
+      breaking_curve: "TM-D Thermal-Mag 175-250A",
+      mounting_note: "Backplate M4 + Busbar lug ready"
+    },
+    {
+      part_number: "LV432693",
+      manufacturer: "Schneider Electric",
+      series: "ComPact NSX400F MicroLogic 2.3",
+      category: "mccb",
+      poles: 3,
+      rated_amps: 400,
+      icu_ka: 36,
+      width_mm: 140,
+      height_mm: 255,
+      depth_mm: 110,
+      din_rail: false,
+      heat_loss_watts: 54.0,
+      arc_clearance_top_mm: 100,
+      min_cable_bend_mm: 300,
+      line_terminal_offset_mm: [70.0, 236.0, 52.0],
+      load_terminal_offset_mm: [70.0, 19.0, 52.0],
+      rated_voltage_v: "690V AC",
+      breaking_curve: "Electronic MicroLogic 2.3 LSoI",
+      mounting_note: "45mm Pole Pitch, M10 Busbar Studs"
+    },
+    {
+      part_number: "LV432893",
+      manufacturer: "Schneider Electric",
+      series: "ComPact NSX630F MicroLogic 2.3",
+      category: "mccb",
+      poles: 3,
+      rated_amps: 630,
+      icu_ka: 36,
+      width_mm: 140,
+      height_mm: 255,
+      depth_mm: 110,
+      din_rail: false,
+      heat_loss_watts: 82.0,
+      arc_clearance_top_mm: 110,
+      min_cable_bend_mm: 340,
+      line_terminal_offset_mm: [70.0, 236.0, 52.0],
+      load_terminal_offset_mm: [70.0, 19.0, 52.0],
+      rated_voltage_v: "690V AC",
+      breaking_curve: "Electronic MicroLogic 2.3 250-630A",
+      mounting_note: "45mm Pole Pitch, M10 Busbar Studs"
+    },
+
+    // --- Schneider MasterPact ACB ---
+    {
+      part_number: "NW08H1",
+      manufacturer: "Schneider Electric",
+      series: "MasterPact NW08 H1 Drawout",
+      category: "acb",
+      poles: 3,
+      rated_amps: 800,
+      icu_ka: 65,
+      width_mm: 441,
+      height_mm: 352,
+      depth_mm: 297,
+      din_rail: false,
+      heat_loss_watts: 95.0,
+      arc_clearance_top_mm: 120,
+      min_cable_bend_mm: 380,
+      line_terminal_offset_mm: [220.5, 322.0, 120.0],
+      load_terminal_offset_mm: [220.5, 30.0, 120.0],
+      rated_voltage_v: "690V AC",
+      breaking_curve: "MicroLogic 5.0E LSI",
+      mounting_note: "Drawout Chassis + Rear Cu Bars"
+    },
+    {
+      part_number: "LV847290",
+      manufacturer: "Schneider Electric",
+      series: "MasterPact MTZ1 16H1 Drawout",
+      category: "acb",
+      poles: 3,
+      rated_amps: 1600,
+      icu_ka: 66,
+      width_mm: 441,
+      height_mm: 352,
+      depth_mm: 297,
+      din_rail: false,
+      heat_loss_watts: 145.0,
+      arc_clearance_top_mm: 140,
+      min_cable_bend_mm: 420,
+      line_terminal_offset_mm: [220.5, 322.0, 120.0],
+      load_terminal_offset_mm: [220.5, 30.0, 120.0],
+      rated_voltage_v: "690V AC",
+      breaking_curve: "MicroLogic X 5.0 Smart ACB",
+      mounting_note: "Modbus/Bluetooth chassis, rear flat Cu"
+    },
+
+    // --- Schneider TeSys Deca Contactors ---
+    {
+      part_number: "LC1D09",
+      manufacturer: "Schneider Electric",
+      series: "TeSys Deca LC1D09 AC-3 9A",
+      category: "contactor",
+      poles: 3,
+      rated_amps: 9,
+      icu_ka: 0,
+      width_mm: 45,
+      height_mm: 77,
+      depth_mm: 86,
+      din_rail: true,
+      heat_loss_watts: 3.1,
+      arc_clearance_top_mm: 20,
+      min_cable_bend_mm: 50,
+      line_terminal_offset_mm: [22.5, 70.0, 32.0],
+      load_terminal_offset_mm: [22.5, 7.0, 32.0],
+      rated_voltage_v: "440V AC-3 (4 kW)",
+      breaking_curve: "Coil 220V/24V + 1NO+1NC",
+      mounting_note: "35mm DIN Rail or M4 screws"
+    },
+    {
+      part_number: "LC1D18",
+      manufacturer: "Schneider Electric",
+      series: "TeSys Deca LC1D18 AC-3 18A",
+      category: "contactor",
+      poles: 3,
+      rated_amps: 18,
+      icu_ka: 0,
+      width_mm: 45,
+      height_mm: 77,
+      depth_mm: 86,
+      din_rail: true,
+      heat_loss_watts: 4.5,
+      arc_clearance_top_mm: 20,
+      min_cable_bend_mm: 55,
+      line_terminal_offset_mm: [22.5, 70.0, 32.0],
+      load_terminal_offset_mm: [22.5, 7.0, 32.0],
+      rated_voltage_v: "440V AC-3 (7.5 kW)",
+      breaking_curve: "Coil 220V/24V + 1NO+1NC",
+      mounting_note: "35mm DIN Rail or M4 screws"
+    },
+    {
+      part_number: "LC1D32",
+      manufacturer: "Schneider Electric",
+      series: "TeSys Deca LC1D32 AC-3 32A",
+      category: "contactor",
+      poles: 3,
+      rated_amps: 32,
+      icu_ka: 0,
+      width_mm: 45,
+      height_mm: 85,
+      depth_mm: 92,
+      din_rail: true,
+      heat_loss_watts: 6.2,
+      arc_clearance_top_mm: 25,
+      min_cable_bend_mm: 70,
+      line_terminal_offset_mm: [22.5, 77.0, 34.0],
+      load_terminal_offset_mm: [22.5, 8.0, 34.0],
+      rated_voltage_v: "440V AC-3 (15 kW)",
+      breaking_curve: "EverLink BTR Terminals + 1NO+1NC",
+      mounting_note: "35mm DIN Rail, Direct LRD32 mount"
+    },
+    {
+      part_number: "LC1D65A",
+      manufacturer: "Schneider Electric",
+      series: "TeSys Deca LC1D65A AC-3 65A",
+      category: "contactor",
+      poles: 3,
+      rated_amps: 65,
+      icu_ka: 0,
+      width_mm: 55,
+      height_mm: 122,
+      depth_mm: 120,
+      din_rail: true,
+      heat_loss_watts: 11.4,
+      arc_clearance_top_mm: 30,
+      min_cable_bend_mm: 110,
+      line_terminal_offset_mm: [27.5, 112.0, 44.0],
+      load_terminal_offset_mm: [27.5, 10.0, 44.0],
+      rated_voltage_v: "440V AC-3 (30 kW)",
+      breaking_curve: "EverLink Creep-Free + 1NO+1NC",
+      mounting_note: "35mm DIN Rail or Plate M4"
+    },
+    {
+      part_number: "LC1D115",
+      manufacturer: "Schneider Electric",
+      series: "TeSys Deca LC1D115 AC-3 115A",
+      category: "contactor",
+      poles: 3,
+      rated_amps: 115,
+      icu_ka: 0,
+      width_mm: 120,
+      height_mm: 158,
+      depth_mm: 136,
+      din_rail: false,
+      heat_loss_watts: 22.0,
+      arc_clearance_top_mm: 40,
+      min_cable_bend_mm: 150,
+      line_terminal_offset_mm: [60.0, 145.0, 56.0],
+      load_terminal_offset_mm: [60.0, 13.0, 56.0],
+      rated_voltage_v: "440V AC-3 (55 kW)",
+      breaking_curve: "Heavy Duty Lug / Busbar",
+      mounting_note: "Backplate Screw M5"
+    },
+
+    // --- Schneider Motor Breakers & Thermal Overloads ---
+    {
+      part_number: "GV2ME14",
+      manufacturer: "Schneider Electric",
+      series: "TeSys GV2ME14 6-10A Motor CB",
+      category: "overload",
+      poles: 3,
+      rated_amps: 10,
+      icu_ka: 100,
+      width_mm: 45,
+      height_mm: 89,
+      depth_mm: 78.5,
+      din_rail: true,
+      heat_loss_watts: 5.4,
+      arc_clearance_top_mm: 25,
+      min_cable_bend_mm: 55,
+      line_terminal_offset_mm: [22.5, 81.0, 26.0],
+      load_terminal_offset_mm: [22.5, 8.0, 26.0],
+      rated_voltage_v: "400V AC (4 kW)",
+      breaking_curve: "Class 10 Pushbutton Start/Stop",
+      mounting_note: "35mm DIN Rail, Pairs with LC1D09/18"
+    },
+    {
+      part_number: "GV2ME20",
+      manufacturer: "Schneider Electric",
+      series: "TeSys GV2ME20 13-18A Motor CB",
+      category: "overload",
+      poles: 3,
+      rated_amps: 18,
+      icu_ka: 15,
+      width_mm: 45,
+      height_mm: 89,
+      depth_mm: 78.5,
+      din_rail: true,
+      heat_loss_watts: 6.5,
+      arc_clearance_top_mm: 25,
+      min_cable_bend_mm: 60,
+      line_terminal_offset_mm: [22.5, 81.0, 26.0],
+      load_terminal_offset_mm: [22.5, 8.0, 26.0],
+      rated_voltage_v: "400V AC (7.5 kW)",
+      breaking_curve: "Class 10 Pushbutton Start/Stop",
+      mounting_note: "35mm DIN Rail, Pairs with LC1D18"
+    },
+    {
+      part_number: "LRD14",
+      manufacturer: "Schneider Electric",
+      series: "TeSys LRD14 7-10A Thermal Relay",
+      category: "overload",
+      poles: 3,
+      rated_amps: 10,
+      icu_ka: 0,
+      width_mm: 45,
+      height_mm: 66,
+      depth_mm: 70,
+      din_rail: true,
+      heat_loss_watts: 3.4,
+      arc_clearance_top_mm: 15,
+      min_cable_bend_mm: 50,
+      line_terminal_offset_mm: [22.5, 60.0, 24.0],
+      load_terminal_offset_mm: [22.5, 6.0, 24.0],
+      rated_voltage_v: "690V AC",
+      breaking_curve: "Class 10A + 95-98 Aux",
+      mounting_note: "Mounts under LC1D09..32 or LAD7B106"
+    },
+    {
+      part_number: "LRD32",
+      manufacturer: "Schneider Electric",
+      series: "TeSys LRD32 23-32A Thermal Relay",
+      category: "overload",
+      poles: 3,
+      rated_amps: 32,
+      icu_ka: 0,
+      width_mm: 45,
+      height_mm: 66,
+      depth_mm: 70,
+      din_rail: true,
+      heat_loss_watts: 5.8,
+      arc_clearance_top_mm: 15,
+      min_cable_bend_mm: 65,
+      line_terminal_offset_mm: [22.5, 60.0, 24.0],
+      load_terminal_offset_mm: [22.5, 6.0, 24.0],
+      rated_voltage_v: "690V AC",
+      breaking_curve: "Class 10A Phase-Failure Comp.",
+      mounting_note: "Direct EverLink / DIN Rail"
+    },
+
+    // --- Schneider Fuses & Fuse Switch-Disconnectors ---
+    {
+      part_number: "A9N15636",
+      manufacturer: "Schneider Electric",
+      series: "Acti9 STI 1P 25A 10x38 Fuse Holder",
+      category: "fuse",
+      poles: 1,
+      rated_amps: 25,
+      icu_ka: 20,
+      width_mm: 18,
+      height_mm: 81,
+      depth_mm: 75,
+      din_rail: true,
+      heat_loss_watts: 1.9,
+      arc_clearance_top_mm: 20,
+      min_cable_bend_mm: 45,
+      line_terminal_offset_mm: [9.0, 74.0, 24.0],
+      load_terminal_offset_mm: [9.0, 7.0, 24.0],
+      rated_voltage_v: "500V AC gG/aM",
+      breaking_curve: "Cylindrical 10x38mm Cartridge",
+      mounting_note: "35mm DIN Rail, Captive Fuse Drawer"
+    },
+    {
+      part_number: "A9N15656",
+      manufacturer: "Schneider Electric",
+      series: "Acti9 STI 3P 25A 10x38 Fuse Holder",
+      category: "fuse",
+      poles: 3,
+      rated_amps: 25,
+      icu_ka: 20,
+      width_mm: 54,
+      height_mm: 81,
+      depth_mm: 75,
+      din_rail: true,
+      heat_loss_watts: 4.8,
+      arc_clearance_top_mm: 20,
+      min_cable_bend_mm: 55,
+      line_terminal_offset_mm: [27.0, 74.0, 24.0],
+      load_terminal_offset_mm: [27.0, 7.0, 24.0],
+      rated_voltage_v: "500V AC gG/aM",
+      breaking_curve: "3x 10x38mm Linked Drawer",
+      mounting_note: "35mm DIN Rail, Blown-fuse neon opt."
+    },
+    {
+      part_number: "DF103V",
+      manufacturer: "Schneider Electric",
+      series: "TeSys DF10 3P 32A Fuse Disconnector",
+      category: "fuse",
+      poles: 3,
+      rated_amps: 32,
+      icu_ka: 120,
+      width_mm: 52.5,
+      height_mm: 79.5,
+      depth_mm: 61,
+      din_rail: true,
+      heat_loss_watts: 6.0,
+      arc_clearance_top_mm: 25,
+      min_cable_bend_mm: 60,
+      line_terminal_offset_mm: [26.25, 72.0, 24.0],
+      load_terminal_offset_mm: [26.25, 7.5, 24.0],
+      rated_voltage_v: "690V AC (10x38mm)",
+      breaking_curve: "Built-in Blown Fuse Indicator LED",
+      mounting_note: "35mm DIN Rail, IEC 60947-3"
+    },
+    {
+      part_number: "31102",
+      manufacturer: "Schneider Electric",
+      series: "Fupact ISFT160 3P NH00 Fuse Switch",
+      category: "fuse",
+      poles: 3,
+      rated_amps: 160,
+      icu_ka: 80,
+      width_mm: 106,
+      height_mm: 195,
+      depth_mm: 95,
+      din_rail: false,
+      heat_loss_watts: 18.0,
+      arc_clearance_top_mm: 40,
+      min_cable_bend_mm: 140,
+      line_terminal_offset_mm: [53.0, 178.0, 38.0],
+      load_terminal_offset_mm: [53.0, 17.0, 38.0],
+      rated_voltage_v: "690V AC (NH00)",
+      breaking_curve: "Knife Fuse Blade NH00 gG",
+      mounting_note: "Plate M6 or 60mm Busbar Mount"
+    },
+
+    // --- Schneider Altivar VFD ---
+    {
+      part_number: "ATV320U22N4C",
+      manufacturer: "Schneider Electric",
+      series: "Altivar Machine ATV320 2.2kW",
+      category: "vfd",
+      poles: 3,
+      rated_amps: 5.6,
+      icu_ka: 5,
+      width_mm: 105,
+      height_mm: 143,
+      depth_mm: 158,
+      din_rail: true,
+      heat_loss_watts: 76.0,
+      arc_clearance_top_mm: 50,
+      min_cable_bend_mm: 100,
+      line_terminal_offset_mm: [52.5, 134.0, 48.0],
+      load_terminal_offset_mm: [52.5, 10.0, 48.0],
+      rated_voltage_v: "380-500V 3P",
+      breaking_curve: "STO SIL3 + CANopen/Modbus",
+      mounting_note: "50mm top/bottom air clearance req."
+    },
+    {
+      part_number: "ATV320U75N4B",
+      manufacturer: "Schneider Electric",
+      series: "Altivar Machine ATV320 7.5kW",
+      category: "vfd",
+      poles: 3,
+      rated_amps: 17.0,
+      icu_ka: 5,
+      width_mm: 150,
+      height_mm: 308,
+      depth_mm: 232,
+      din_rail: false,
+      heat_loss_watts: 195.0,
+      arc_clearance_top_mm: 80,
+      min_cable_bend_mm: 160,
+      line_terminal_offset_mm: [75.0, 290.0, 62.0],
+      load_terminal_offset_mm: [75.0, 16.0, 62.0],
+      rated_voltage_v: "380-500V 3P",
+      breaking_curve: "Book Format Forced Fan",
+      mounting_note: "Backplate Screw M5, 50mm top/bottom"
+    },
+    {
+      part_number: "ATV630D15N4",
+      manufacturer: "Schneider Electric",
+      series: "Altivar Process ATV630 15kW",
+      category: "vfd",
+      poles: 3,
+      rated_amps: 31.7,
+      icu_ka: 50,
+      width_mm: 211,
+      height_mm: 546,
+      depth_mm: 232,
+      din_rail: false,
+      heat_loss_watts: 375.0,
+      arc_clearance_top_mm: 100,
+      min_cable_bend_mm: 220,
+      line_terminal_offset_mm: [105.5, 520.0, 70.0],
+      load_terminal_offset_mm: [105.5, 24.0, 70.0],
+      rated_voltage_v: "380-480V 3P",
+      breaking_curve: "Pump/Fan Process Drive + DC Choke",
+      mounting_note: "Backplate M6, Dedicated Fan Airflow"
+    },
+
+    // --- Schneider Control, PLC, PSU, Relay, Metering ---
+    {
+      part_number: "RXM4AB2BD",
+      manufacturer: "Schneider Electric",
+      series: "Harmony RXM 4CO 24VDC Plug Relay",
+      category: "relay_plc",
+      poles: 1,
+      rated_amps: 6,
+      icu_ka: 0,
+      width_mm: 27,
+      height_mm: 79,
+      depth_mm: 79,
+      din_rail: true,
+      heat_loss_watts: 1.2,
+      arc_clearance_top_mm: 15,
+      min_cable_bend_mm: 40,
+      line_terminal_offset_mm: [13.5, 72.0, 20.0],
+      load_terminal_offset_mm: [13.5, 7.0, 20.0],
+      rated_voltage_v: "24V DC Coil / 250V",
+      breaking_curve: "4 C/O + LED + Lock Test Lever",
+      mounting_note: "35mm DIN Rail w/ RXZE2S114M Socket"
+    },
+    {
+      part_number: "RM22TR33",
+      manufacturer: "Schneider Electric",
+      series: "Harmony Control Phase Sequence Relay",
+      category: "relay_plc",
+      poles: 3,
+      rated_amps: 8,
+      icu_ka: 0,
+      width_mm: 22.5,
+      height_mm: 90,
+      depth_mm: 73,
+      din_rail: true,
+      heat_loss_watts: 2.0,
+      arc_clearance_top_mm: 15,
+      min_cable_bend_mm: 45,
+      line_terminal_offset_mm: [11.25, 82.0, 22.0],
+      load_terminal_offset_mm: [11.25, 8.0, 22.0],
+      rated_voltage_v: "380-480V AC 3P",
+      breaking_curve: "Under/Overvoltage + Phase Loss",
+      mounting_note: "35mm DIN Rail"
+    },
+    {
+      part_number: "ABLS1A24050",
+      manufacturer: "Schneider Electric",
+      series: "Modicon ABLS 24VDC 5A 120W PSU",
+      category: "relay_plc",
+      poles: 1,
+      rated_amps: 5,
+      icu_ka: 0,
+      width_mm: 40,
+      height_mm: 124,
+      depth_mm: 117,
+      din_rail: true,
+      heat_loss_watts: 14.0,
+      arc_clearance_top_mm: 40,
+      min_cable_bend_mm: 60,
+      line_terminal_offset_mm: [20.0, 114.0, 30.0],
+      load_terminal_offset_mm: [20.0, 10.0, 30.0],
+      rated_voltage_v: "100-240VAC -> 24VDC",
+      breaking_curve: "90% Efficiency, Boost 150%",
+      mounting_note: "35mm DIN Rail (Top/Bottom Airflow)"
+    },
+    {
+      part_number: "TM221CE24R",
+      manufacturer: "Schneider Electric",
+      series: "Modicon M221 24-I/O Ethernet PLC",
+      category: "relay_plc",
+      poles: 1,
+      rated_amps: 2,
+      icu_ka: 0,
+      width_mm: 110,
+      height_mm: 90,
+      depth_mm: 70,
+      din_rail: true,
+      heat_loss_watts: 9.0,
+      arc_clearance_top_mm: 25,
+      min_cable_bend_mm: 50,
+      line_terminal_offset_mm: [55.0, 82.0, 22.0],
+      load_terminal_offset_mm: [55.0, 8.0, 22.0],
+      rated_voltage_v: "24VDC / 14DI+10RO",
+      breaking_curve: "RJ45 Modbus TCP + Serial",
+      mounting_note: "35mm DIN Rail, Spring/Screw Plug"
+    },
+    {
+      part_number: "METSEPM5350",
+      manufacturer: "Schneider Electric",
+      series: "PowerLogic PM5350 Panel Power Meter",
+      category: "meter",
+      poles: 3,
+      rated_amps: 5,
+      icu_ka: 0,
+      width_mm: 96,
+      height_mm: 96,
+      depth_mm: 72,
+      din_rail: false,
+      heat_loss_watts: 5.5,
+      arc_clearance_top_mm: 20,
+      min_cable_bend_mm: 60,
+      line_terminal_offset_mm: [48.0, 86.0, 30.0],
+      load_terminal_offset_mm: [48.0, 10.0, 30.0],
+      rated_voltage_v: "480V L-L / 5A CT",
+      breaking_curve: "Class 0.5S Accuracy + RS485/Eth",
+      mounting_note: "92x92mm Door Cutout or Plate Kit"
+    },
+
+    // --- Schneider Linergy Terminals ---
+    {
+      part_number: "NSYTRV42-4W",
+      manufacturer: "Schneider Electric",
+      series: "Linergy TRV42 (4-Way 4mm² Bank)",
+      category: "terminal",
+      poles: 4,
+      rated_amps: 32,
+      icu_ka: 0,
+      width_mm: 25,
+      height_mm: 48,
+      depth_mm: 47.5,
+      din_rail: true,
+      heat_loss_watts: 1.0,
+      arc_clearance_top_mm: 10,
+      min_cable_bend_mm: 35,
+      line_terminal_offset_mm: [12.5, 42.0, 18.0],
+      load_terminal_offset_mm: [12.5, 6.0, 18.0],
+      rated_voltage_v: "1000V AC/DC",
+      breaking_curve: "4x 6.2mm Screw Feed-Through",
+      mounting_note: "35mm DIN Rail, Grey Marking Tags"
+    },
+    {
+      part_number: "NSYTRV102-3W",
+      manufacturer: "Schneider Electric",
+      series: "Linergy TRV102 (3-Way 10mm² Bank)",
+      category: "terminal",
+      poles: 3,
+      rated_amps: 57,
+      icu_ka: 0,
+      width_mm: 31,
+      height_mm: 48,
+      depth_mm: 47.5,
+      din_rail: true,
+      heat_loss_watts: 1.6,
+      arc_clearance_top_mm: 10,
+      min_cable_bend_mm: 45,
+      line_terminal_offset_mm: [15.5, 42.0, 18.0],
+      load_terminal_offset_mm: [15.5, 6.0, 18.0],
+      rated_voltage_v: "1000V AC/DC",
+      breaking_curve: "3x 10.2mm Screw Feed-Through",
+      mounting_note: "35mm DIN Rail, End Cover Incl."
+    },
+    {
+      part_number: "NSYTRV352-3W",
+      manufacturer: "Schneider Electric",
+      series: "Linergy TRV352 (3-Way 35mm² Bank)",
+      category: "terminal",
+      poles: 3,
+      rated_amps: 125,
+      icu_ka: 0,
+      width_mm: 48,
+      height_mm: 60.2,
+      depth_mm: 65.7,
+      din_rail: true,
+      heat_loss_watts: 2.8,
+      arc_clearance_top_mm: 15,
+      min_cable_bend_mm: 80,
+      line_terminal_offset_mm: [24.0, 54.0, 24.0],
+      load_terminal_offset_mm: [24.0, 6.0, 24.0],
+      rated_voltage_v: "1000V AC/DC",
+      breaking_curve: "3x 16mm Heavy Power Terminal",
+      mounting_note: "35mm DIN Rail"
+    },
+    {
+      part_number: "NSYTRV42PE",
+      manufacturer: "Schneider Electric",
+      series: "Linergy TRV42PE Earth Ground Block",
+      category: "terminal",
+      poles: 2,
+      rated_amps: 32,
+      icu_ka: 0,
+      width_mm: 12.5,
+      height_mm: 48,
+      depth_mm: 47.5,
+      din_rail: true,
+      heat_loss_watts: 0.2,
+      arc_clearance_top_mm: 10,
+      min_cable_bend_mm: 35,
+      line_terminal_offset_mm: [6.25, 42.0, 18.0],
+      load_terminal_offset_mm: [6.25, 6.0, 18.0],
+      rated_voltage_v: "PE DIN Rail Grounded",
+      breaking_curve: "Green/Yellow Protective Earth",
+      mounting_note: "Snap-clamps directly to DIN Rail PE"
+    },
+
+    // --- Reference Multi-Brand (ABB / Siemens) for compatibility with AIENGPANEL ---
+    {
+      part_number: "XT2N 160",
+      manufacturer: "ABB",
+      series: "Tmax XT2N 160 TMA160",
+      category: "mccb",
+      poles: 3,
+      rated_amps: 160,
+      icu_ka: 36,
+      width_mm: 90,
+      height_mm: 130,
+      depth_mm: 82.5,
+      din_rail: false,
+      heat_loss_watts: 24.0,
+      arc_clearance_top_mm: 60,
+      min_cable_bend_mm: 160,
+      line_terminal_offset_mm: [45.0, 120.0, 40.0],
+      load_terminal_offset_mm: [45.0, 10.0, 40.0],
+      rated_voltage_v: "690V AC",
+      breaking_curve: "TMA Adjustable",
+      mounting_note: "Backplate Screw M4"
+    },
+    {
+      part_number: "S201-C16",
+      manufacturer: "ABB",
+      series: "System pro M S201 C16 1P",
+      category: "mcb",
+      poles: 1,
+      rated_amps: 16,
+      icu_ka: 6,
+      width_mm: 17.5,
+      height_mm: 88,
+      depth_mm: 69,
+      din_rail: true,
+      heat_loss_watts: 2.5,
+      arc_clearance_top_mm: 35,
+      min_cable_bend_mm: 50,
+      line_terminal_offset_mm: [8.75, 80.0, 22.0],
+      load_terminal_offset_mm: [8.75, 8.0, 22.0],
+      rated_voltage_v: "230/400V AC",
+      breaking_curve: "Curve C",
+      mounting_note: "35mm DIN Rail"
+    },
+    {
+      part_number: "3VA1110-4ED32-0AA0",
+      manufacturer: "Siemens",
+      series: "SENTRON 3VA1 100A 3P",
+      category: "mccb",
+      poles: 3,
+      rated_amps: 100,
+      icu_ka: 36,
+      width_mm: 76.2,
+      height_mm: 130,
+      depth_mm: 70,
+      din_rail: false,
+      heat_loss_watts: 18.0,
+      arc_clearance_top_mm: 55,
+      min_cable_bend_mm: 145,
+      line_terminal_offset_mm: [38.1, 120.0, 35.0],
+      load_terminal_offset_mm: [38.1, 10.0, 35.0],
+      rated_voltage_v: "690V AC",
+      breaking_curve: "TM210 Fixed-Mag",
+      mounting_note: "Backplate M4"
+    }
+  ];
+
+  // Official Schneider Electric EasyPact CVS 2024 (LVED210011EN) frames, CNC holes (C-2/C-3/F-18), & derating (B-2/B-3/F-11)
+  var CVS_FRAMES = {
+    BS_3P: {
+      poles: 3, width_mm: 75, height_mm: 130, depth_mm: 60, toggle_depth_mm: 81, pole_pitch_mm: 25, weight_kg: 0.78,
+      safety: { top: 35, bottom: 35, side: 5 }, line: [37.5, 122.5, 24], load: [37.5, 7.5, 24], bend: 120,
+      holes: [{ x: 25.0, y: 120.5, dia_mm: 3.65, screw: "M4" }, { x: 50.0, y: 9.5, dia_mm: 3.65, screw: "M4" }],
+      note: "Backplate 2x Ø3.65 (M4) or DIN EZADINR (F-18)"
+    },
+    BS_4P: {
+      poles: 4, width_mm: 100, height_mm: 130, depth_mm: 60, toggle_depth_mm: 81, pole_pitch_mm: 25, weight_kg: 1.0,
+      safety: { top: 35, bottom: 35, side: 5 }, line: [50.0, 122.5, 24], load: [50.0, 7.5, 24], bend: 120,
+      holes: [
+        { x: 25.0, y: 120.5, dia_mm: 3.65, screw: "M4" }, { x: 75.0, y: 120.5, dia_mm: 3.65, screw: "M4" },
+        { x: 25.0, y: 9.5, dia_mm: 3.65, screw: "M4" }, { x: 75.0, y: 9.5, dia_mm: 3.65, screw: "M4" }
+      ],
+      note: "Backplate 4x Ø3.65 (M4) (F-18)"
+    },
+    S_3P: {
+      poles: 3, width_mm: 105, height_mm: 161, depth_mm: 86, toggle_depth_mm: 126, pole_pitch_mm: 35, weight_kg: 1.8,
+      safety: { top: 35, bottom: 35, side: 5 }, line: [52.5, 150.5, 21.5], load: [52.5, 10.5, 21.5], bend: 165,
+      holes: [{ x: 70.0, y: 143.0, dia_mm: 6.0, screw: "M5/Ø6" }, { x: 35.0, y: 18.0, dia_mm: 6.0, screw: "M5/Ø6" }],
+      note: "Backplate 2x Ø6 (C-2/C-3) or DIN Adaptor"
+    },
+    S_4P: {
+      poles: 4, width_mm: 140, height_mm: 161, depth_mm: 86, toggle_depth_mm: 126, pole_pitch_mm: 35, weight_kg: 2.2,
+      safety: { top: 35, bottom: 35, side: 5 }, line: [70.0, 150.5, 21.5], load: [70.0, 10.5, 21.5], bend: 165,
+      holes: [
+        { x: 35.0, y: 143.0, dia_mm: 6.0, screw: "M5/Ø6" }, { x: 105.0, y: 143.0, dia_mm: 6.0, screw: "M5/Ø6" },
+        { x: 35.0, y: 18.0, dia_mm: 6.0, screw: "M5/Ø6" }, { x: 105.0, y: 18.0, dia_mm: 6.0, screw: "M5/Ø6" }
+      ],
+      note: "Backplate 4x Ø6 (C-2/C-3)"
+    },
+    L_3P: {
+      poles: 3, width_mm: 140, height_mm: 255, depth_mm: 110, toggle_depth_mm: 168, pole_pitch_mm: 45, weight_kg: 4.7,
+      safety: { top: 60, bottom: 60, side: 5 }, line: [70.0, 241.0, 26.0], load: [70.0, 14.0, 26.0], bend: 300,
+      holes: [
+        { x: 47.5, y: 227.5, dia_mm: 6.0, screw: "M5/Ø6" }, { x: 92.5, y: 227.5, dia_mm: 6.0, screw: "M5/Ø6" },
+        { x: 47.5, y: 27.5, dia_mm: 6.0, screw: "M5/Ø6" }, { x: 92.5, y: 27.5, dia_mm: 6.0, screw: "M5/Ø6" }
+      ],
+      note: "Backplate 4x Ø6 (C-2/C-3), 45mm Pitch, Ø13 Studs"
+    },
+    L_4P: {
+      poles: 4, width_mm: 185, height_mm: 255, depth_mm: 110, toggle_depth_mm: 168, pole_pitch_mm: 45, weight_kg: 6.3,
+      safety: { top: 60, bottom: 60, side: 5 }, line: [92.5, 241.0, 26.0], load: [92.5, 14.0, 26.0], bend: 300,
+      holes: [
+        { x: 47.5, y: 227.5, dia_mm: 6.0, screw: "M5/Ø6" }, { x: 137.5, y: 227.5, dia_mm: 6.0, screw: "M5/Ø6" },
+        { x: 47.5, y: 27.5, dia_mm: 6.0, screw: "M5/Ø6" }, { x: 137.5, y: 27.5, dia_mm: 6.0, screw: "M5/Ø6" }
+      ],
+      note: "Backplate 4x Ø6 (C-2/C-3), 45mm Pitch, Ø13 Studs"
+    }
+  };
+
+  var CVS_DERATING = {
+    BS40: { 40: 40.9, 45: 40.4, 50: 40.0, 55: 39.5, 60: 38.0, 65: 37.6, 70: 37.1 },
+    BS63: { 40: 64.9, 45: 63.9, 50: 63.0, 55: 62.0, 60: 60.4, 65: 59.4, 70: 58.5 },
+    BS100: { 40: 103.0, 45: 101.0, 50: 100.0, 55: 99.0, 60: 94.0, 65: 94.0, 70: 93.0 },
+    TM63: { 40: 63, 45: 61, 50: 59, 55: 57, 60: 55, 65: 53, 70: 50 },
+    TM100: { 40: 100, 45: 97, 50: 95, 55: 92, 60: 89, 65: 86, 70: 83 },
+    TM160: { 40: 160, 45: 156, 50: 152, 55: 148, 60: 144, 65: 140, 70: 136 },
+    TM250: { 40: 250, 45: 244, 50: 238, 55: 231, 60: 225, 65: 219, 70: 213 },
+    TM400: { 40: 400, 45: 390, 50: 379.3, 55: 368.5, 60: 357.3, 65: 345.8, 70: 334 },
+    TM630: { 40: 630, 45: 615.5, 50: 600.7, 55: 585.5, 60: 569.9, 65: 553.8, 70: 537.3 },
+    ETS100: { 40: 100, 45: 100, 50: 100, 55: 100, 60: 100, 65: 100, 70: 100 },
+    ETS160: { 40: 160, 45: 160, 50: 160, 55: 160, 60: 160, 65: 160, 70: 160 },
+    ETS250: { 40: 250, 45: 250, 50: 250, 55: 245, 60: 237, 65: 230, 70: 225 },
+    ETS400: { 40: 400, 45: 400, 50: 400, 55: 390, 60: 380, 65: 370, 70: 360 },
+    ETS630: { 40: 630, 45: 615, 50: 600, 55: 585, 60: 570, 65: 550, 70: 535 }
+  };
+
+  var CVS_2024_SPECS = [
+    ["LV510934", "EasyPact CVS100BS TM40D 3P (25kA)", 40, 25, 19.8, 0.78, "BS_3P", "BS40", "TM40D Fixed Front (50°C Rated)"],
+    ["LV510936", "EasyPact CVS100BS TM63D 3P (25kA)", 63, 25, 22.9, 0.78, "BS_3P", "BS63", "TM63D Fixed Front (50°C Rated)"],
+    ["LV510938", "EasyPact CVS100BS TM100D 3P (25kA)", 100, 25, 33.0, 0.78, "BS_3P", "BS100", "TM100D Fixed Front (50°C Rated)"],
+    ["LV510958", "EasyPact CVS100BS TM100D 4P (25kA)", 100, 25, 33.0, 1.0, "BS_4P", "BS100", "TM100D 4P3d Fixed Front (50°C Rated)"],
+    ["LV510305", "EasyPact CVS100B TM63D 3P (25kA)", 63, 25, 22.9, 1.8, "S_3P", "TM63", "TM63D Thermal-Mag 0.7..1xIn"],
+    ["LV510307", "EasyPact CVS100B TM100D 3P (25kA)", 100, 25, 41.1, 1.8, "S_3P", "TM100", "TM100D Thermal-Mag 0.7..1xIn"],
+    ["LV510337", "EasyPact CVS100F TM100D 3P (36kA)", 100, 36, 41.1, 1.8, "S_3P", "TM100", "TM100D Thermal-Mag 0.7..1xIn"],
+    ["LV510347", "EasyPact CVS100F TM100D 4P (36kA)", 100, 36, 41.1, 2.2, "S_4P", "TM100", "TM100D 4P3d Thermal-Mag"],
+    ["LV510477", "EasyPact CVS100N TM100D 3P (50kA)", 100, 50, 41.1, 1.8, "S_3P", "TM100", "TM100D Thermal-Mag 50kA"],
+    ["LV510553", "EasyPact CVS100F ETS 2.2 100A 3P (36kA)", 100, 36, 13.1, 1.8, "S_3P", "ETS100", "Electronic ETS 2.2 LSoI (40..100A)"],
+    ["LV516303", "EasyPact CVS160B TM160D 3P (25kA)", 160, 25, 42.2, 1.8, "S_3P", "TM160", "TM160D Thermal-Mag 0.7..1xIn"],
+    ["LV516333", "EasyPact CVS160F TM160D 3P (36kA)", 160, 36, 42.2, 1.8, "S_3P", "TM160", "TM160D Thermal-Mag 0.7..1xIn"],
+    ["LV516343", "EasyPact CVS160F TM160D 4P (36kA)", 160, 36, 42.2, 2.3, "S_4P", "TM160", "TM160D 4P3d Thermal-Mag"],
+    ["LV516506", "EasyPact CVS160F ETS 2.2 160A 3P (36kA)", 160, 36, 27.9, 1.8, "S_3P", "ETS160", "Electronic ETS 2.2 LSoI (63..160A)"],
+    ["LV525303", "EasyPact CVS250B TM250D 3P (25kA)", 250, 25, 56.3, 2.0, "S_3P", "TM250", "TM250D Thermal-Mag 0.7..1xIn"],
+    ["LV525333", "EasyPact CVS250F TM250D 3P (36kA)", 250, 36, 56.3, 2.0, "S_3P", "TM250", "TM250D Thermal-Mag 0.7..1xIn"],
+    ["LV525343", "EasyPact CVS250F TM250D 4P (36kA)", 250, 36, 56.3, 2.6, "S_4P", "TM250", "TM250D 4P3d Thermal-Mag"],
+    ["LV525453", "EasyPact CVS250N TM250D 3P (50kA)", 250, 50, 56.3, 2.0, "S_3P", "TM250", "TM250D Thermal-Mag 50kA"],
+    ["LV525506", "EasyPact CVS250F ETS 2.2 250A 3P (36kA)", 250, 36, 57.0, 2.0, "S_3P", "ETS250", "Electronic ETS 2.2 LSoI (100..250A)"],
+    ["LV540306", "EasyPact CVS400F TM400D 3P (36kA)", 400, 36, 90.0, 4.7, "L_3P", "TM400", "TM400D Thermal-Mag 0.7..1xIn"],
+    ["LV540309", "EasyPact CVS400F TM400D 4P (36kA)", 400, 36, 90.0, 6.3, "L_4P", "TM400", "TM400D 4P3d Thermal-Mag"],
+    ["LV540316", "EasyPact CVS400N TM400D 3P (50kA)", 400, 50, 90.0, 4.7, "L_3P", "TM400", "TM400D Thermal-Mag 50kA"],
+    ["LV540505", "EasyPact CVS400F ETS 2.3 400A 3P (36kA)", 400, 36, 72.0, 4.7, "L_3P", "ETS400", "Electronic ETS 2.3 LSoI (160..400A)"],
+    ["LV540510", "EasyPact CVS400N ETS 2.3 400A 3P (50kA)", 400, 50, 72.0, 4.7, "L_3P", "ETS400", "Electronic ETS 2.3 LSoI 50kA"],
+    ["LV563307", "EasyPact CVS630F TM630D 3P (36kA)", 630, 36, 178.5, 5.2, "L_3P", "TM630", "TM630D Thermal-Mag 0.7..1xIn"],
+    ["LV563310", "EasyPact CVS630F TM630D 4P (36kA)", 630, 36, 178.5, 7.1, "L_4P", "TM630", "TM630D 4P3d Thermal-Mag"],
+    ["LV563317", "EasyPact CVS630N TM630D 3P (50kA)", 630, 50, 178.5, 5.2, "L_3P", "TM630", "TM630D Thermal-Mag 50kA"],
+    ["LV563505", "EasyPact CVS630F ETS 2.3 630A 3P (36kA)", 630, 36, 142.9, 5.2, "L_3P", "ETS630", "Electronic ETS 2.3 LSoI (250..630A)"],
+    ["LV563515", "EasyPact CVS630H ETS 2.3 630A 3P (70kA)", 630, 70, 142.9, 5.2, "L_3P", "ETS630", "Electronic ETS 2.3 LSoI 70kA"]
+  ];
+
+  CVS_2024_SPECS.forEach(function (r) {
+    var fr = CVS_FRAMES[r[6]];
+    COMPONENTS.push({
+      part_number: r[0],
+      manufacturer: "Schneider Electric",
+      series: r[1],
+      category: "mccb",
+      poles: fr.poles,
+      rated_amps: r[2],
+      icu_ka: r[3],
+      width_mm: fr.width_mm,
+      height_mm: fr.height_mm,
+      depth_mm: fr.depth_mm,
+      toggle_depth_mm: fr.toggle_depth_mm,
+      weight_kg: r[5] || fr.weight_kg,
+      pole_pitch_mm: fr.pole_pitch_mm,
+      din_rail: false,
+      heat_loss_watts: r[4],
+      arc_clearance_top_mm: fr.safety.top,
+      safety_clearance_mm: { top: fr.safety.top, bottom: fr.safety.bottom, side: fr.safety.side },
+      min_cable_bend_mm: fr.bend,
+      line_terminal_offset_mm: fr.line.slice(),
+      load_terminal_offset_mm: fr.load.slice(),
+      mounting_holes_mm: fr.holes.map(function (h) { return { x: h.x, y: h.y, dia_mm: h.dia_mm, screw: h.screw }; }),
+      derating_by_temp_c: CVS_DERATING[r[7]],
+      catalog_source: "LVED210011EN-2024",
+      rated_voltage_v: r[6].indexOf("BS") === 0 ? "415V AC (Ics 17kA)" : "440V AC (Ics=100% Icu)",
+      breaking_curve: r[8],
+      mounting_note: fr.note
+    });
+  });
+
+  var COPPER_BUSBARS = [
+    { spec: "15x3 Cu", width_mm: 15, thickness_mm: 3, runs: 1, ampacity_a: 140, area_mm2: 45 },
+    { spec: "20x3 Cu", width_mm: 20, thickness_mm: 3, runs: 1, ampacity_a: 185, area_mm2: 60 },
+    { spec: "20x5 Cu", width_mm: 20, thickness_mm: 5, runs: 1, ampacity_a: 250, area_mm2: 100 },
+    { spec: "25x5 Cu", width_mm: 25, thickness_mm: 5, runs: 1, ampacity_a: 310, area_mm2: 125 },
+    { spec: "30x5 Cu", width_mm: 30, thickness_mm: 5, runs: 1, ampacity_a: 375, area_mm2: 150 },
+    { spec: "40x5 Cu", width_mm: 40, thickness_mm: 5, runs: 1, ampacity_a: 485, area_mm2: 200 },
+    { spec: "40x10 Cu", width_mm: 40, thickness_mm: 10, runs: 1, ampacity_a: 690, area_mm2: 400 },
+    { spec: "50x10 Cu", width_mm: 50, thickness_mm: 10, runs: 1, ampacity_a: 840, area_mm2: 500 },
+    { spec: "60x10 Cu", width_mm: 60, thickness_mm: 10, runs: 1, ampacity_a: 990, area_mm2: 600 },
+    { spec: "80x10 Cu", width_mm: 80, thickness_mm: 10, runs: 1, ampacity_a: 1250, area_mm2: 800 },
+    { spec: "100x10 Cu", width_mm: 100, thickness_mm: 10, runs: 1, ampacity_a: 1500, area_mm2: 1000 },
+    { spec: "2x(60x10) Cu", width_mm: 60, thickness_mm: 10, runs: 2, ampacity_a: 1700, area_mm2: 1200 },
+    { spec: "2x(80x10) Cu", width_mm: 80, thickness_mm: 10, runs: 2, ampacity_a: 2150, area_mm2: 1600 },
+    { spec: "2x(100x10) Cu", width_mm: 100, thickness_mm: 10, runs: 2, ampacity_a: 2500, area_mm2: 2000 }
+  ];
+
+  var ENCLOSURES = [
+    { part_number: "NSYCRN46200", manufacturer: "Schneider Electric", series: "Spacial CRN 400x600x200", width_mm: 400, height_mm: 600, depth_mm: 200, ip_rating: "IP66", max_power_dissipation_w: 95 },
+    { part_number: "NSYCRN68250", manufacturer: "Schneider Electric", series: "Spacial CRN 600x800x250", width_mm: 600, height_mm: 800, depth_mm: 250, ip_rating: "IP66", max_power_dissipation_w: 175 },
+    { part_number: "NSYCRN810300", manufacturer: "Schneider Electric", series: "Spacial CRN 800x1000x300", width_mm: 800, height_mm: 1000, depth_mm: 300, ip_rating: "IP66", max_power_dissipation_w: 280 },
+    { part_number: "NSYSF20860", manufacturer: "Schneider Electric", series: "Spacial SF 800x2000x600", width_mm: 800, height_mm: 2000, depth_mm: 600, ip_rating: "IP55", max_power_dissipation_w: 680 },
+    { part_number: "NSYSF201060", manufacturer: "Schneider Electric", series: "Spacial SF 1000x2000x600", width_mm: 1000, height_mm: 2000, depth_mm: 600, ip_rating: "IP55", max_power_dissipation_w: 840 },
+    { part_number: "NSYSF201280", manufacturer: "Schneider Electric", series: "Spacial SF 1200x2000x800", width_mm: 1200, height_mm: 2000, depth_mm: 800, ip_rating: "IP55", max_power_dissipation_w: 1120 },
+    { part_number: "LVS04620", manufacturer: "Schneider Electric", series: "PrismaSeT G Floor 850x1850x500", width_mm: 850, height_mm: 1850, depth_mm: 500, ip_rating: "IP55", max_power_dissipation_w: 610 },
+    { part_number: "AE1060500", manufacturer: "Rittal", series: "AE 600x600x210", width_mm: 600, height_mm: 600, depth_mm: 210, ip_rating: "IP66", max_power_dissipation_w: 140 },
+    { part_number: "AX1090000", manufacturer: "Rittal", series: "AX 600x1200x300", width_mm: 600, height_mm: 1200, depth_mm: 300, ip_rating: "IP66", max_power_dissipation_w: 260 },
+    { part_number: "VX8806500", manufacturer: "Rittal", series: "VX25 800x2000x600", width_mm: 800, height_mm: 2000, depth_mm: 600, ip_rating: "IP55", max_power_dissipation_w: 680 }
+  ];
+
+  var FANS = [
+    { part_number: "NSYCVF85M230PF", manufacturer: "Schneider Electric", series: "ClimaSys Forced Fan 85 m³/h", airflow_m3h: 85, cutout_mm: 125, watts: 17 },
+    { part_number: "NSYCVF165M230PF", manufacturer: "Schneider Electric", series: "ClimaSys Forced Fan 165 m³/h", airflow_m3h: 165, cutout_mm: 223, watts: 24 },
+    { part_number: "NSYCVF300M230PF", manufacturer: "Schneider Electric", series: "ClimaSys Forced Fan 300 m³/h", airflow_m3h: 300, cutout_mm: 291, watts: 36 }
+  ];
+
+  var STORAGE_KEY = "schneider_panel_studio_custom_catalog_v1";
+  var customComponents = [];
+  var svgCache = {};
+
+  function loadCustomComponents() {
+    customComponents = [];
+    try {
+      var raw = global.localStorage && global.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) customComponents = parsed;
+      }
+    } catch (e) { }
+  }
+
+  function saveCustomComponents() {
+    try {
+      if (global.localStorage) {
+        global.localStorage.setItem(STORAGE_KEY, JSON.stringify(customComponents));
+      }
+    } catch (e) { }
+  }
+
+  function getAllComponents() {
+    return COMPONENTS.concat(customComponents);
+  }
+
+  function findComponent(partNumber) {
+    if (!partNumber) return null;
+    var key = String(partNumber).trim().toUpperCase();
+    var all = getAllComponents();
+    for (var i = 0; i < all.length; i++) {
+      if (String(all[i].part_number).toUpperCase() === key) return all[i];
+    }
+    return null;
+  }
+
+  function addOrUpdateCustomComponent(comp) {
+    if (!comp || !comp.part_number) return null;
+    var normalized = {
+      part_number: String(comp.part_number).trim(),
+      manufacturer: String(comp.manufacturer || "Schneider Electric").trim(),
+      series: String(comp.series || comp.part_number).trim(),
+      category: String(comp.category || "mcb").trim().toLowerCase(),
+      poles: Math.max(1, Math.min(4, parseInt(comp.poles || 3, 10) || 3)),
+      rated_amps: parseFloat(comp.rated_amps || 32) || 0,
+      icu_ka: parseFloat(comp.icu_ka || 10) || 0,
+      width_mm: Math.max(8, parseFloat(comp.width_mm || 54) || 54),
+      height_mm: Math.max(20, parseFloat(comp.height_mm || 85) || 85),
+      depth_mm: Math.max(20, parseFloat(comp.depth_mm || 78) || 78),
+      din_rail: comp.din_rail === true || comp.din_rail === "true" || comp.din_rail === "1" || comp.din_rail === 1,
+      heat_loss_watts: Math.max(0, parseFloat(comp.heat_loss_watts || 3) || 0),
+      arc_clearance_top_mm: parseFloat(comp.arc_clearance_top_mm || 35) || 35,
+      min_cable_bend_mm: parseFloat(comp.min_cable_bend_mm || 60) || 60,
+      line_terminal_offset_mm: comp.line_terminal_offset_mm || [ (parseFloat(comp.width_mm || 54) / 2), (parseFloat(comp.height_mm || 85) - 10), 26 ],
+      load_terminal_offset_mm: comp.load_terminal_offset_mm || [ (parseFloat(comp.width_mm || 54) / 2), 10, 26 ],
+      rated_voltage_v: comp.rated_voltage_v || "400V AC",
+      breaking_curve: comp.breaking_curve || "Custom / Imported",
+      mounting_note: comp.mounting_note || "",
+      datasheet_url: comp.datasheet_url || "",
+      custom_image_data_url: comp.custom_image_data_url || "",
+      toggle_depth_mm: comp.toggle_depth_mm ? parseFloat(comp.toggle_depth_mm) : undefined,
+      weight_kg: comp.weight_kg ? parseFloat(comp.weight_kg) : undefined,
+      pole_pitch_mm: comp.pole_pitch_mm ? parseFloat(comp.pole_pitch_mm) : undefined,
+      mounting_holes_mm: Array.isArray(comp.mounting_holes_mm) ? comp.mounting_holes_mm : undefined,
+      safety_clearance_mm: comp.safety_clearance_mm && typeof comp.safety_clearance_mm === "object" ? comp.safety_clearance_mm : undefined,
+      derating_by_temp_c: comp.derating_by_temp_c && typeof comp.derating_by_temp_c === "object" ? comp.derating_by_temp_c : undefined,
+      catalog_source: comp.catalog_source || undefined,
+      is_custom: true
+    };
+    for (var k in svgCache) {
+      if (k.indexOf(normalized.part_number + "|") === 0) delete svgCache[k];
+    }
+    var idx = -1;
+    for (var i = 0; i < customComponents.length; i++) {
+      if (customComponents[i].part_number.toUpperCase() === normalized.part_number.toUpperCase()) {
+        idx = i;
+        break;
+      }
+    }
+    if (idx >= 0) customComponents[idx] = normalized;
+    else customComponents.push(normalized);
+    delete svgCache[normalized.part_number];
+    saveCustomComponents();
+    return normalized;
+  }
+
+  function clearCustomComponents() {
+    customComponents = [];
+    svgCache = {};
+    saveCustomComponents();
+  }
+
+  function matchStandardBusbar(input) {
+    if (!input) return COPPER_BUSBARS[4]; // 30x5 Cu default
+    var txt = String(input).trim().toLowerCase().replace(/×/g, "x");
+    var multiMatch = txt.match(/(\d+)\s*[x\*]\s*\(?\s*(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)\)?/);
+    var runs = 1;
+    var reqW = 30;
+    var reqT = 5;
+    if (multiMatch) {
+      runs = Math.max(1, parseInt(multiMatch[1], 10) || 1);
+      reqW = parseFloat(multiMatch[2]);
+      reqT = parseFloat(multiMatch[3]);
+    } else {
+      var singleMatch = txt.match(/(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)/);
+      if (singleMatch) {
+        reqW = parseFloat(singleMatch[1]);
+        reqT = parseFloat(singleMatch[2]);
+      } else {
+        var ampMatch = txt.match(/(\d+(?:\.\d+)?)\s*a\b/);
+        if (ampMatch) {
+          var targetAmp = parseFloat(ampMatch[1]);
+          for (var j = 0; j < COPPER_BUSBARS.length; j++) {
+            if (COPPER_BUSBARS[j].ampacity_a >= targetAmp) return COPPER_BUSBARS[j];
+          }
+          return COPPER_BUSBARS[COPPER_BUSBARS.length - 1];
+        }
+      }
+    }
+    var reqArea = runs * reqW * reqT;
+    var best = COPPER_BUSBARS[0];
+    var bestScore = Infinity;
+    for (var i = 0; i < COPPER_BUSBARS.length; i++) {
+      var b = COPPER_BUSBARS[i];
+      var score = Math.abs(b.area_mm2 - reqArea) + Math.abs(b.runs - runs) * 180 + Math.abs(b.width_mm - reqW) * 2;
+      if (b.area_mm2 < reqArea * 0.92) score += 260;
+      if (score < bestScore) {
+        bestScore = score;
+        best = b;
+      }
+    }
+    return best;
+  }
+
+  function escapeXml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function generateComponentSvgDataUri(comp) {
+    if (!comp) return "";
+    if (comp.custom_image_data_url) return comp.custom_image_data_url;
+    var key = comp.part_number + "|" + comp.category + "|" + comp.poles;
+    if (svgCache[key]) return svgCache[key];
+
+    var sch = (comp.manufacturer || "").toLowerCase().indexOf("schneider") >= 0;
+    var accent = sch ? "#3DCD58" : ((comp.manufacturer || "").toLowerCase().indexOf("abb") >= 0 ? "#E11D48" : "#06B6D4");
+    var cat = comp.category;
+    var poles = comp.poles || 1;
+    var body = "";
+
+    if (cat === "mcb" || cat === "rccb") {
+      var bodyW = poles === 1 ? 30 : (poles === 2 ? 44 : 56);
+      var startX = 48 - bodyW / 2;
+      body += '<rect x="' + startX + '" y="10" width="' + bodyW + '" height="76" rx="4" fill="#F1F5F9" stroke="#475569" stroke-width="2"/>';
+      body += '<rect x="' + startX + '" y="16" width="' + bodyW + '" height="7" fill="' + accent + '"/>';
+      for (var p = 0; p < Math.min(poles, 4); p++) {
+        var cx = startX + ((p + 0.5) * bodyW / Math.min(poles, 4));
+        body += '<circle cx="' + cx + '" cy="13" r="2.2" fill="#334155"/>';
+        body += '<circle cx="' + cx + '" cy="83" r="2.2" fill="#334155"/>';
+      }
+      body += '<rect x="' + (48 - bodyW * 0.36) + '" y="39" width="' + (bodyW * 0.72) + '" height="14" rx="2" fill="#1E293B"/>';
+      if (cat === "rccb") {
+        body += '<rect x="' + (startX + 4) + '" y="26" width="12" height="8" rx="1" fill="#F59E0B"/>';
+      } else {
+        body += '<rect x="' + (startX + 4) + '" y="26" width="8" height="4" fill="#DC2626"/>';
+      }
+      body += '<text x="48" y="68" text-anchor="middle" font-size="8" font-family="sans-serif" font-weight="bold" fill="#0F172A">' + escapeXml(comp.rated_amps + "A") + '</text>';
+    } else if (cat === "mccb") {
+      var isCvs = (comp.catalog_source === "LVED210011EN-2024") || (comp.series || "").indexOf("EasyPact CVS") >= 0;
+      var bodyFill = isCvs ? "#CBD5E1" : "#273244";
+      var bodyStroke = isCvs ? "#64748B" : "#64748B";
+      var labelFill = isCvs ? "#0F172A" : "#F8FAFC";
+      var pCount = Math.min(4, Math.max(3, poles));
+      for (var k = 0; k < pCount; k++) {
+        var lugX = pCount === 4 ? (24 + k * 14) : (28 + k * 18);
+        body += '<rect x="' + lugX + '" y="4" width="6" height="5" fill="#D97736"/>';
+        body += '<rect x="' + lugX + '" y="87" width="6" height="5" fill="#D97736"/>';
+      }
+      body += '<rect x="17" y="8" width="62" height="80" rx="5" fill="' + bodyFill + '" stroke="' + bodyStroke + '" stroke-width="2"/>';
+      body += '<rect x="17" y="15" width="62" height="5" fill="' + accent + '"/>';
+      body += '<rect x="25" y="34" width="46" height="30" rx="3" fill="' + (isCvs ? "#94A3B8" : "#1E293B") + '" stroke="#475569"/>';
+      body += '<rect x="37" y="42" width="22" height="13" rx="2" fill="#0F172A" stroke="#CBD5E1"/>';
+      if ((comp.series || "").indexOf("ETS") >= 0 || (comp.series || "").indexOf("MicroLogic") >= 0) {
+        body += '<rect x="27" y="67" width="24" height="10" rx="1.5" fill="#0F172A" stroke="#3DCD58" stroke-width="0.9"/>';
+        body += '<circle cx="33" cy="72" r="2.2" fill="#3DCD58"/><circle cx="43" cy="72" r="2.2" fill="#38BDF8"/>';
+      } else {
+        body += '<circle cx="35" cy="72" r="5" fill="#0F172A" stroke="#CBD5E1" stroke-width="1.2"/>';
+      }
+      body += '<circle cx="62" cy="72" r="3" fill="#EF4444"/>';
+      body += '<text x="48" y="29" text-anchor="middle" font-size="8" font-family="sans-serif" font-weight="bold" fill="' + labelFill + '">' + (isCvs ? "CVS " : "NSX ") + comp.rated_amps + 'A</text>';
+    } else if (cat === "acb") {
+      body += '<rect x="8" y="10" width="80" height="76" rx="4" fill="#1E293B" stroke="#94A3B8" stroke-width="2"/>';
+      body += '<rect x="14" y="16" width="68" height="4" fill="' + accent + '"/>';
+      body += '<rect x="16" y="26" width="32" height="22" rx="2" fill="#0F172A" stroke="#475569"/>';
+      body += '<rect x="54" y="26" width="26" height="38" rx="2" fill="#334155"/>';
+      body += '<rect x="61" y="46" width="12" height="14" rx="1" fill="#F59E0B"/>';
+      body += '<circle cx="24" cy="64" r="5" fill="#3DCD58"/><circle cx="40" cy="64" r="5" fill="#EF4444"/>';
+      body += '<text x="48" y="81" text-anchor="middle" font-size="8" font-family="sans-serif" font-weight="bold" fill="#E2E8F0">MasterPact ' + comp.rated_amps + '</text>';
+    } else if (cat === "contactor" || cat === "overload") {
+      var isOv = (cat === "overload");
+      body += '<rect x="22" y="10" width="52" height="76" rx="4" fill="#334155" stroke="#64748B" stroke-width="2"/>';
+      body += '<rect x="22" y="16" width="52" height="4" fill="' + accent + '"/>';
+      for (var t = 0; t < 3; t++) {
+        body += '<circle cx="' + (32 + t * 16) + '" cy="14" r="2.8" fill="#CBD5E1"/>';
+        body += '<circle cx="' + (32 + t * 16) + '" cy="82" r="2.8" fill="#CBD5E1"/>';
+      }
+      if (isOv) {
+        body += '<circle cx="39" cy="48" r="9" fill="#0F172A" stroke="' + accent + '" stroke-width="1.5"/>';
+        body += '<rect x="54" y="40" width="12" height="10" rx="2" fill="#2563EB"/>';
+        body += '<rect x="54" y="54" width="12" height="10" rx="2" fill="#EF4444"/>';
+      } else {
+        body += '<rect x="33" y="34" width="30" height="24" rx="2" fill="#1E293B" stroke="#94A3B8"/>';
+        body += '<rect x="41" y="40" width="14" height="12" fill="#0F172A"/>';
+      }
+      body += '<text x="48" y="72" text-anchor="middle" font-size="8" font-family="sans-serif" font-weight="bold" fill="#F8FAFC">' + escapeXml(comp.part_number.slice(0, 8)) + '</text>';
+    } else if (cat === "fuse") {
+      body += '<rect x="22" y="10" width="52" height="76" rx="4" fill="#E2E8F0" stroke="#475569" stroke-width="2"/>';
+      body += '<rect x="22" y="15" width="52" height="5" fill="' + accent + '"/>';
+      for (var f = 0; f < Math.min(poles, 3); f++) {
+        var fx = 48 - (Math.min(poles, 3) * 14) / 2 + f * 14 + 2;
+        body += '<rect x="' + fx + '" y="26" width="10" height="40" rx="2" fill="#475569"/>';
+        body += '<rect x="' + (fx + 2) + '" y="36" width="6" height="14" fill="#F59E0B"/>';
+      }
+      body += '<text x="48" y="79" text-anchor="middle" font-size="8" font-family="sans-serif" font-weight="bold" fill="#0F172A">FUSE ' + comp.rated_amps + 'A</text>';
+    } else if (cat === "vfd") {
+      body += '<rect x="20" y="6" width="56" height="84" rx="4" fill="#1F2937" stroke="#64748B" stroke-width="2"/>';
+      body += '<rect x="20" y="10" width="56" height="6" fill="' + accent + '"/>';
+      body += '<rect x="28" y="22" width="40" height="24" rx="2" fill="#090D16" stroke="#475569"/>';
+      body += '<text x="48" y="38" text-anchor="middle" font-size="11" font-family="monospace" font-weight="bold" fill="#EF4444">50.0</text>';
+      body += '<circle cx="48" cy="58" r="7" fill="#334155" stroke="' + accent + '" stroke-width="1.5"/>';
+      for (var v = 0; v < 5; v++) {
+        body += '<line x1="27" y1="' + (71 + v * 3) + '" x2="69" y2="' + (71 + v * 3) + '" stroke="#475569" stroke-width="1.5"/>';
+      }
+    } else if (cat === "meter") {
+      body += '<rect x="14" y="12" width="68" height="72" rx="4" fill="#1E293B" stroke="#64748B" stroke-width="2"/>';
+      body += '<rect x="21" y="22" width="54" height="34" rx="2" fill="#0EA5E9" stroke="#38BDF8"/>';
+      body += '<text x="48" y="42" text-anchor="middle" font-size="10" font-family="monospace" font-weight="bold" fill="#082F49">400 V</text>';
+      body += '<rect x="21" y="64" width="54" height="6" fill="' + accent + '"/>';
+    } else if (cat === "relay_plc") {
+      body += '<rect x="16" y="12" width="64" height="72" rx="4" fill="#334155" stroke="#64748B" stroke-width="2"/>';
+      body += '<rect x="16" y="17" width="64" height="5" fill="' + accent + '"/>';
+      for (var l = 0; l < 5; l++) {
+        body += '<circle cx="' + (26 + l * 10) + '" cy="34" r="2.5" fill="' + (l % 2 === 0 ? "#3DCD58" : "#F59E0B") + '"/>';
+      }
+      body += '<rect x="24" y="46" width="48" height="24" rx="2" fill="#0F172A"/>';
+      body += '<text x="48" y="61" text-anchor="middle" font-size="8" font-family="sans-serif" font-weight="bold" fill="#E2E8F0">CONTROL</text>';
+    } else {
+      // terminal
+      var pe = (comp.part_number || "").toUpperCase().indexOf("PE") >= 0;
+      var tColor = pe ? "#22C55E" : "#94A3B8";
+      body += '<rect x="22" y="16" width="52" height="64" rx="3" fill="' + tColor + '" stroke="#475569" stroke-width="2"/>';
+      for (var w = 0; w < 4; w++) {
+        var tx = 28 + w * 11;
+        body += '<line x1="' + tx + '" y1="16" x2="' + tx + '" y2="80" stroke="#334155" stroke-width="1"/>';
+        body += '<circle cx="' + (tx + 5) + '" cy="30" r="2.5" fill="#1E293B"/>';
+        body += '<circle cx="' + (tx + 5) + '" cy="66" r="2.5" fill="#1E293B"/>';
+      }
+    }
+
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">' +
+      '<rect width="96" height="96" rx="10" fill="#0F172A"/>' + body + '</svg>';
+    var uri = "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+    svgCache[key] = uri;
+    return uri;
+  }
+
+  function interpolateDeratingAmps(spec, tempC) {
+    if (!spec) return 0;
+    var nominal = parseFloat(spec.rated_amps) || 0;
+    var t = parseFloat(tempC);
+    if (isNaN(t)) t = 40;
+    var tbl = spec.derating_by_temp_c;
+    if (tbl && typeof tbl === "object") {
+      var keys = Object.keys(tbl).map(function (k) { return parseFloat(k); }).filter(function (k) { return !isNaN(k); }).sort(function (a, b) { return a - b; });
+      if (keys.length > 0) {
+        if (t <= keys[0]) return tbl[keys[0]];
+        if (t >= keys[keys.length - 1]) return tbl[keys[keys.length - 1]];
+        for (var i = 0; i < keys.length - 1; i++) {
+          var t0 = keys[i], t1 = keys[i + 1];
+          if (t >= t0 && t <= t1) {
+            var v0 = tbl[t0], v1 = tbl[t1];
+            var ratio = (t - t0) / (t1 - t0);
+            return Math.round((v0 + (v1 - v0) * ratio) * 10) / 10;
+          }
+        }
+      }
+    }
+    var isElectronic = ((spec.series || "") + " " + (spec.breaking_curve || "")).search(/ETS|MicroLogic|Electronic/i) >= 0;
+    if (isElectronic) {
+      if (t <= 50) return nominal;
+      return Math.round(nominal * Math.max(0.75, 1 - (t - 50) * 0.005) * 10) / 10;
+    }
+    if (t <= 40) return nominal;
+    return Math.round(nominal * Math.max(0.7, 1 - (t - 40) * 0.007) * 10) / 10;
+  }
+
+  loadCustomComponents();
+
+  ROOT.Catalog = {
+    BASE_COMPONENTS: COMPONENTS,
+    COPPER_BUSBARS: COPPER_BUSBARS,
+    ENCLOSURES: ENCLOSURES,
+    FANS: FANS,
+    getAllComponents: getAllComponents,
+    findComponent: findComponent,
+    addOrUpdateCustomComponent: addOrUpdateCustomComponent,
+    clearCustomComponents: clearCustomComponents,
+    matchStandardBusbar: matchStandardBusbar,
+    interpolateDeratingAmps: interpolateDeratingAmps,
+    generateComponentSvgDataUri: generateComponentSvgDataUri
+  };
+})(window);
