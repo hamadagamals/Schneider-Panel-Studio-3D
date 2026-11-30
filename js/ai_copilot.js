@@ -282,6 +282,314 @@
     return log;
   }
 
+  function resolveEngineeringTarget(txt) {
+    var s = String(txt || "");
+    var st = ROOT.State.get();
+    var ampM = s.match(/(\d+(?:\.\d+)?)\s*(?:a\b|amp|أمبير|امبير)/i);
+    if (ampM) {
+      var aVal = Math.round(parseFloat(ampM[1]));
+      return { amps: aVal, loadKw: 0, label: aVal + "A (المحدد في سؤالك)", comp: null, spec: null, source: "explicit_amps" };
+    }
+    var kwM = s.match(/(\d+(?:\.\d+)?)\s*(?:kw\b|كيلو\s*وات|ك\.?\s*و)/i);
+    if (kwM) {
+      var kw = parseFloat(kwM[1]);
+      var kwAmps = Math.ceil((kw * 1000) / (Math.sqrt(3) * 400 * 0.85));
+      return { amps: kwAmps, loadKw: kw, label: kw + " kW (~" + kwAmps + "A @ 400V, PF 0.85)", comp: null, spec: null, source: "explicit_kw" };
+    }
+    var kvaM = s.match(/(\d+(?:\.\d+)?)\s*(?:kva\b|كيلو\s*فولت\s*أمبير)/i);
+    if (kvaM) {
+      var kva = parseFloat(kvaM[1]);
+      var kvaAmps = Math.ceil((kva * 1000) / (Math.sqrt(3) * 400));
+      return { amps: kvaAmps, loadKw: Math.round(kva * 0.85 * 10) / 10, label: kva + " kVA (~" + kvaAmps + "A @ 400V)", comp: null, spec: null, source: "explicit_kva" };
+    }
+    var hpM = s.match(/(\d+(?:\.\d+)?)\s*(?:hp\b|حصان)/i);
+    if (hpM) {
+      var hp = parseFloat(hpM[1]);
+      var hpKw = Math.round(hp * 0.746 * 10) / 10;
+      var hpAmps = Math.ceil((hpKw * 1000) / (Math.sqrt(3) * 400 * 0.85));
+      return { amps: hpAmps, loadKw: hpKw, label: hp + " HP (" + hpKw + " kW ~" + hpAmps + "A)", comp: null, spec: null, source: "explicit_hp" };
+    }
+
+    if (st.selection && st.selection.type === "component") {
+      for (var i = 0; i < st.components.length; i++) {
+        if (st.components[i].uid === st.selection.uid) {
+          var selC = st.components[i];
+          var selSp = ROOT.State.getCompSpec(selC);
+          if (selSp && selSp.rated_amps > 0) {
+            return {
+              amps: selSp.rated_amps,
+              loadKw: 0,
+              label: selC.tag + " (" + selSp.series + " — " + selSp.rated_amps + "A)",
+              comp: selC,
+              spec: selSp,
+              source: "selected"
+            };
+          }
+        }
+      }
+    }
+
+    var bestC = null, bestSp = null;
+    for (var j = 0; j < st.components.length; j++) {
+      var c = st.components[j];
+      var sp = ROOT.State.getCompSpec(c);
+      if (!sp || !sp.rated_amps) continue;
+      if (sp.category === "acb" || sp.category === "mccb" || sp.category === "mcb") {
+        if (c.tag === "QFMAIN" && !bestC) {
+          bestC = c; bestSp = sp;
+        } else if (!bestSp || (bestC.tag !== "QFMAIN" && sp.rated_amps > bestSp.rated_amps)) {
+          bestC = c; bestSp = sp;
+        } else if (c.tag === "QFMAIN" && bestSp && sp.rated_amps >= bestSp.rated_amps) {
+          bestC = c; bestSp = sp;
+        }
+      }
+    }
+    if (bestC && bestSp) {
+      return {
+        amps: bestSp.rated_amps,
+        loadKw: 0,
+        label: bestC.tag + " (" + bestSp.series + " — " + bestSp.rated_amps + "A)",
+        comp: bestC,
+        spec: bestSp,
+        source: "main"
+      };
+    }
+    return { amps: 0, loadKw: 0, label: "اللوحة الحالية فارغة", comp: null, spec: null, source: "none" };
+  }
+
+  function pickBusbarsForAmps(targetAmps, deratingFactor) {
+    var bars = ROOT.Catalog.COPPER_BUSBARS || [];
+    var k = Math.max(0.4, Math.min(1, parseFloat(deratingFactor) || 1));
+    var deratedCap = function (b) { return Math.round(b.ampacity_a * k); };
+    var exact = bars[bars.length - 1] || null;
+    var nominal35 = bars[bars.length - 1] || null;
+    var spare25 = bars[bars.length - 1] || null;
+
+    for (var i = 0; i < bars.length; i++) {
+      if (bars[i].ampacity_a >= targetAmps) { nominal35 = bars[i]; break; }
+    }
+    for (var j = 0; j < bars.length; j++) {
+      if (deratedCap(bars[j]) >= targetAmps) { exact = bars[j]; break; }
+    }
+    var target25 = Math.ceil(targetAmps * 1.25);
+    for (var s = 0; s < bars.length; s++) {
+      if (deratedCap(bars[s]) >= target25) { spare25 = bars[s]; break; }
+    }
+
+    var sPhase = exact ? exact.area_mm2 : 0;
+    var peMinArea = sPhase <= 16 ? sPhase : (sPhase <= 35 ? 16 : sPhase / 2);
+    var peBar = bars[bars.length - 1] || null;
+    for (var p = 0; p < bars.length; p++) {
+      if (bars[p].area_mm2 >= peMinArea) { peBar = bars[p]; break; }
+    }
+    return {
+      exact: exact,
+      nominal35: nominal35,
+      spare25: spare25,
+      peMinArea: Math.round(peMinArea * 10) / 10,
+      peBar: peBar,
+      deratedCap: deratedCap
+    };
+  }
+
+  function pickCableForAmps(targetAmps, ambientC) {
+    var tbl = [
+      [1.5, 22], [2.5, 30], [4, 40], [6, 51], [10, 70], [16, 94],
+      [25, 119], [35, 148], [50, 180], [70, 232], [95, 282], [120, 328],
+      [150, 379], [185, 434], [240, 514], [300, 593]
+    ];
+    var amb = parseFloat(ambientC);
+    if (isNaN(amb)) amb = 35;
+    var kTemp = amb <= 30 ? 1.0 : (amb <= 35 ? 0.96 : (amb <= 40 ? 0.91 : (amb <= 45 ? 0.87 : (amb <= 50 ? 0.82 : 0.76))));
+    var maxRuns = targetAmps > 400 ? 4 : 2;
+    var limitIdx = targetAmps > 400 ? tbl.length - 2 : tbl.length - 1; // prefer <= 240mm² for parallel runs > 400A
+    for (var runs = 1; runs <= maxRuns; runs++) {
+      for (var i = 0; i <= limitIdx; i++) {
+        var cap = Math.round(runs * tbl[i][1] * kTemp);
+        if (cap >= targetAmps) {
+          var size = tbl[i][0];
+          var peSize = size <= 16 ? size : (size <= 35 ? 16 : Math.max(16, Math.round(size / 2)));
+          return { runs: runs, sizeMm2: size, peSizeMm2: peSize, effectiveCapA: cap, kTemp: kTemp, ambientC: amb };
+        }
+      }
+    }
+    var last = tbl[tbl.length - 1];
+    return {
+      runs: 4,
+      sizeMm2: last[0],
+      peSizeMm2: 150,
+      effectiveCapA: Math.round(4 * last[1] * kTemp),
+      kTemp: kTemp,
+      ambientC: amb
+    };
+  }
+
+  function answerEngineeringQuestion(txt, low) {
+    // Never intercept explicit state-mutating commands
+    if (/^(?:أضف|اضف|ضف|ضع|ركب|ارسم|حرك|ارفع|نزل|اقلب|دور|احذف|امسح|تنظيم|رتب|تفعيل|add|insert|move|rotate|delete|remove|draw)\b/i.test(low)) {
+      return null;
+    }
+    // Never intercept UI control / troubleshooting help questions ("لية مش عارف اتحكم...")
+    if (/(?:مش عارف|اتحكم|أتحكم|مقدرش|ما بقدرش)/i.test(low) && !/مساحة|مقطع|كابل|كيلو|حصان|حرارة|مروحة/i.test(low)) {
+      return null;
+    }
+    var isSizingOrCalc = /مساحة|مقطع|مقاس|حجم|مطلوب|مطلوبة|توصيل|توصيلة|سعة|يتحمل|يناسب|مناسب|اختار|اختر|حساب|احسب|أحسب|تقدير|توصية|مواصفات|معلومات|(?:^|[\s،؟?!])(?:كم|كام|قد\s*إيه|قد\s*ايه|ما\s*هو|ما\s*هي|ايه|إيه|هل)(?=$|[\s،؟?!])|\b(?:size|sizing|area|cross|calc|calculate|recommend|what|which|how much|ampacity)\b/i.test(low);
+    if (!isSizingOrCalc) return null;
+
+    var st = ROOT.State.get();
+    var stats = ROOT.State.computeThermalAndStats();
+
+    // Branch 1: Copper Busbar Sizing
+    if (/نحاس|بارة|بارات|بارت|البار|نحاسية|busbar|copper|\bcu\b/i.test(low)) {
+      var target = resolveEngineeringTarget(txt);
+      if (target.amps <= 0) {
+        return {
+          text: "ℹ️ " + target.label + "، ولا يوجد قاطع محدد لحساب مساحة النحاس له.\nأضف قاطعاً على اللوحة أو اسأل بالتيار مباشرة مثل: «كم مساحة النحاس لـ 630 أمبير؟».",
+          appliedCount: 0,
+          mode: "local"
+        };
+      }
+      var res = pickBusbarsForAmps(target.amps, stats.busbarDeratingFactor);
+      var ex = res.exact;
+      var exCap = res.deratedCap(ex);
+      var curDensity = Math.round((target.amps / Math.max(1, ex.area_mm2)) * 100) / 100;
+      var sp = res.spare25;
+      var spCap = res.deratedCap(sp);
+
+      var out = [];
+      out.push("🟧 الحساب الهندسي لمقطع بارات النحاس (DIN 43671 / IEC 61439):");
+      out.push("• القاطع / الحمل المرجعي: " + ltrIso(target.label));
+      out.push("• ظروف اللوحة الحالية: حرارة خارجية " + stats.ambientC + "°C → سقف اللوحة " + stats.topTempC + "°C (معامل خفض النحاس: " + stats.busbarDeratingFactor + ")");
+      out.push("");
+      out.push("✅ المقاس المطلوب والمعتمد حرارياً لكل فاز (L1, L2, L3):");
+      out.push("• البارة القياسية: " + ltrIso(ex.spec) + " ← مساحة المقطع " + ltrIso(ex.area_mm2 + " mm²"));
+      out.push("• التحمل الاسمي عند 35°C: " + ex.ampacity_a + "A | المصحح عند " + stats.topTempC + "°C: " + exCap + "A (كثافة التيار " + curDensity + " A/mm²)");
+      if (res.nominal35 && res.nominal35.spec !== ex.spec) {
+        out.push("• ملاحظة حرارية: عند 35°C نظرياً يكفي " + ltrIso(res.nominal35.spec) + " (" + res.nominal35.area_mm2 + " mm² / " + res.nominal35.ampacity_a + "A)، لكن بعد التصحيح لحرارة السقف يُلزم الترقية إلى " + ltrIso(ex.spec) + ".");
+      }
+      if (sp && sp.spec !== ex.spec) {
+        out.push("• خيار بمعامل أمان/توسعة +25%: " + ltrIso(sp.spec) + " (" + sp.area_mm2 + " mm² — يتحمل " + spCap + "A بعد التصحيح).");
+      }
+      out.push("• بارة النيوترال (N): " + ltrIso(ex.spec) + " (100% للأحمال غير الخطية) أو ≥50% للأحمال المتزنة.");
+      out.push("• بارة الأرضي (PE حسب IEC 61439): حد أدنى " + res.peMinArea + " mm² ← أقرب قياسي بالكتالوج " + ltrIso(res.peBar.spec) + " (" + res.peBar.area_mm2 + " mm²).");
+
+      if (st.busbars && st.busbars.length > 0) {
+        var mainBars = st.busbars.filter(function (b) { return b.tag.indexOf("BB-") === 0; });
+        if (mainBars.length === 0) mainBars = st.busbars;
+        var minBar = mainBars[0];
+        for (var bi = 1; bi < mainBars.length; bi++) {
+          if (mainBars[bi].ampacity_a < minBar.ampacity_a) minBar = mainBars[bi];
+        }
+        var curDerated = Math.round(minBar.ampacity_a * stats.busbarDeratingFactor);
+        out.push("");
+        out.push("🔎 مقارنة مع البارات المرسومة حالياً باللوحة (" + st.busbars.length + " بارات):");
+        out.push("• البارة الرئيسية الحالية: " + minBar.tag + " (" + ltrIso(minBar.spec_label) + " — مصححة " + curDerated + "A) ← " + (curDerated >= target.amps ? "✅ كافية وتغطي المطلوب." : "⚠️ أقل من " + target.amps + "A وتحتاج ترقية إلى " + ltrIso(ex.spec) + "!"));
+      }
+      out.push("\n💡 لإضافة البارة المقترحة فوراً اكتب: «أضف بارة " + ex.spec.replace(/\s*Cu$/i, "") + "»");
+      return { text: out.join("\n"), appliedCount: 0, mode: "local" };
+    }
+
+    // Branch 2: Cable Sizing
+    if (/كابل|كابلات|سلك|أسلاك|اسلاك|cable|wire|conductor/i.test(low)) {
+      var targetCbl = resolveEngineeringTarget(txt);
+      if (targetCbl.amps <= 0) {
+        return {
+          text: "ℹ️ اللوحة الحالية فارغة. أضف قاطعاً أو اكتب سؤالك بالتيار مثلاً: «ما مقاس الكابل المطلوب لـ 250 أمبير؟».",
+          appliedCount: 0,
+          mode: "local"
+        };
+      }
+      var cbl = pickCableForAmps(targetCbl.amps, stats.ambientC);
+      var cfgTxt = cbl.runs + "×(3×" + cbl.sizeMm2 + " + " + cbl.sizeMm2 + "N) + " + cbl.runs + "×" + cbl.peSizeMm2 + "mm² PE";
+      var linesC = [
+        "🔌 حساب مقاس الكابل المطلوب (نحاس XLPE 90°C — IEC 60364-5-52):",
+        "• المرجع: " + ltrIso(targetCbl.label) + " | حرارة الجو: " + cbl.ambientC + "°C (معامل التصحيح: " + cbl.kTemp + ")",
+        "• الكابل الموصى به (رباعي + أرضي): " + ltrIso(cfgTxt),
+        "• السعة الفعالة بعد التصحيح الحراري: " + cbl.effectiveCapA + "A"
+      ];
+      if (targetCbl.spec && targetCbl.spec.min_cable_bend_mm) {
+        linesC.push("• أقل مسافة ثني أمام أطراف القاطع حسب الكتالوج: " + targetCbl.spec.min_cable_bend_mm + " mm");
+      }
+      return { text: linesC.join("\n"), appliedCount: 0, mode: "local" };
+    }
+
+    // Branch 3: Load conversion (kW / HP / kVA) & Schneider Breaker Selection
+    if (/كيلو|حصان|\bkw\b|\bkva\b|\bhp\b|حمل|موتور|محرك|قاطع|قاع|مفتاح|breaker|mccb|mcb|nsx|cvs/i.test(low)) {
+      var targetBr = resolveEngineeringTarget(txt);
+      if (targetBr.amps <= 0) {
+        return {
+          text: "ℹ️ حدد قيمة الحمل أو الأمبير في سؤالك مثلاً: «ما القاطع المناسب لحمل 100 كيلو وات؟» أو «ما القاطع المناسب لـ 250 أمبير؟».",
+          appliedCount: 0,
+          mode: "local"
+        };
+      }
+      var designAmps = targetBr.source.indexOf("explicit_k") === 0 || targetBr.source === "explicit_hp"
+        ? Math.ceil(targetBr.amps * 1.25)
+        : targetBr.amps;
+      var allComp = ROOT.Catalog.getAllComponents();
+      var candidates = allComp.filter(function (sp) {
+        return (sp.category === "mccb" || sp.category === "mcb" || sp.category === "acb") && sp.rated_amps >= designAmps;
+      }).sort(function (a, b) {
+        if (a.rated_amps !== b.rated_amps) return a.rated_amps - b.rated_amps;
+        var aPref = (a.catalog_source === "LVED210011EN-2024" || a.catalog_source === "LVPED217032EN") ? 0 : 1;
+        var bPref = (b.catalog_source === "LVED210011EN-2024" || b.catalog_source === "LVPED217032EN") ? 0 : 1;
+        if (aPref !== bPref) return aPref - bPref;
+        return (a.poles || 3) - (b.poles || 3);
+      });
+      var pick = candidates[0] || null;
+      var busPick = pickBusbarsForAmps(pick ? pick.rated_amps : designAmps, stats.busbarDeratingFactor);
+      var cblPick = pickCableForAmps(pick ? pick.rated_amps : designAmps, stats.ambientC);
+
+      var brLines = [
+        "⚡ اختيار القاطع والتوصيل من كتالوج شنايدر الرسمي:",
+        "• الحمل المرجعي: " + ltrIso(targetBr.label) + (designAmps !== targetBr.amps ? " → تيار التصميم (×1.25): " + designAmps + "A" : "")
+      ];
+      if (pick) {
+        brLines.push("• القاطع الأنسب: " + pick.series + " (" + ltrIso(pick.part_number) + ")");
+        brLines.push("• المواصفات الحقيقية: " + pick.rated_amps + "A | " + pick.poles + "P | Icu=" + pick.icu_ka + "kA | المقاس 1:1 = " + ltrIso(pick.width_mm + "×" + pick.height_mm + "×" + pick.depth_mm + " mm"));
+      } else {
+        brLines.push("• التيار المطلوب (" + designAmps + "A) أكبر من قواطع الموديولات الفردية — يلزم قاطع هوائي ACB (MasterPact).");
+      }
+      brLines.push("• بارة النحاس المقترحة: " + ltrIso(busPick.exact.spec) + " (" + busPick.exact.area_mm2 + " mm²)");
+      brLines.push("• الكابل المقترح (XLPE @ " + stats.ambientC + "°C): " + ltrIso(cblPick.runs + "×" + cblPick.sizeMm2 + " mm²"));
+      if (pick) brLines.push("\n💡 لإضافته مباشرة على اللوحة اكتب: «أضف قاطع " + pick.part_number + "»");
+      return { text: brLines.join("\n"), appliedCount: 0, mode: "local" };
+    }
+
+    // Branch 4: Thermal / Cooling / Fan / Derating Q&A
+    if (/حرارة|تبريد|مروحة|تهوية|فقد|واط|وات|derating|thermal|cooling|fan|heat/i.test(low) && !/(?:حرارة|ambient|temp|temperature|جو)[^\d]*(\d{2})/.test(low)) {
+      var warnList = stats.deratingRows.filter(function (r) { return r.is_warn; });
+      var fanStatus = stats.needsCoolingUnit
+        ? "🔴 يلزم وحدة تكييف للوحة (ClimaSys CU)"
+        : (stats.recommendedFan ? "💨 نحتاج مروحة: " + stats.recommendedFan.series + " (" + stats.requiredAirflowM3h + " m³/h)" : "✅ التهوية الطبيعية كافية ولا تحتاج مروحة حالياً");
+      var tLines = [
+        "🌡️ التحليل الحراري المباشر للوحة (IEC 60890):",
+        "• حرارة الجو الخارجية: " + stats.ambientC + "°C | منتصف اللوحة: " + stats.midTempC + "°C | سقف اللوحة: " + stats.topTempC + "°C (ΔT +" + stats.deltaT + "°C)",
+        "• الفقد الحراري الكلي: " + stats.totalWatts + "W / حد التبديد الطبيعي للدولاب: " + stats.maxDissipationW + "W",
+        "• حالة التبريد: " + fanStatus,
+        "• معامل تصحيح النحاس: " + stats.busbarDeratingFactor + (warnList.length ? " | قواطع متأثرة بالخفض: " + warnList.map(function (w) { return w.tag + "→" + w.effective_amps + "A"; }).join("، ") : " | ✅ كل القواطع تعمل بكامل مقننها بدون هبوط.")
+      ];
+      return { text: tLines.join("\n"), appliedCount: 0, mode: "local" };
+    }
+
+    // Branch 5: Panel Overview / Dimensions / Weight / Space / Standards Q&A
+    if (/أبعاد|ابعاد|وزن|عدد|مكونات|أجهزة|اجهزة|فراغ|احتياطي|دولاب|خزانة|لوحة|selectivity|انتقائية|61439|60890|مواصفة/i.test(low)) {
+      var enc = st.enclosure || {};
+      var tgtO = resolveEngineeringTarget(txt);
+      var ovLines = [
+        "📐 ملخص المواصفات والأبعاد الحقيقية (1:1) للوحة " + st.panelName + ":",
+        "• الدولاب: " + (enc.series || "-") + " | المقاس: " + ltrIso((enc.width_mm || 0) + "×" + (enc.height_mm || 0) + "×" + (enc.depth_mm || 0) + " mm") + " | الحماية: " + (enc.ip_rating || "IP55"),
+        "• لوحة التثبيت (Mounting Plate): " + ltrIso(Math.round(st.plate.width_mm) + "×" + Math.round(st.plate.height_mm) + " mm") + " | خلوص الباب C3: +" + stats.doorClearanceMm + " mm",
+        "• المكونات: " + st.components.length + " جهاز | " + st.busbars.length + " بارة نحاس | " + st.wires.length + " سلك | الوزن التقديري: " + stats.totalWeightKg + " kg",
+        "• استغلال المساحة: " + stats.occupiedPct + "% مستخدم | " + stats.spareSpacePct + "% احتياطي (Spare)",
+        "• المرجع القياسي: IEC 61439-1/2 + خلوص القوس Schneider B-6" + (tgtO.amps > 0 ? " | القاطع الرئيسي: " + ltrIso(tgtO.label) : "")
+      ];
+      return { text: ovLines.join("\n"), appliedCount: 0, mode: "local" };
+    }
+
+    return null;
+  }
+
   function executeLocalCommand(promptText) {
     var txt = String(promptText || "").trim();
     var low = txt.toLowerCase();
@@ -353,6 +661,10 @@
       ROOT.State.recodeAllWires(scheme);
       return { text: "🏷️ تم إعادة ترميز جميع الأسلاك تلقائياً بنظام (" + scheme + ").", appliedCount: 1, mode: "local" };
     }
+
+    // 7a. Direct Offline Switchgear Engineering Consultant Q&A (never mutates state)
+    var engAns = answerEngineeringQuestion(txt, low);
+    if (engAns) return engAns;
 
     var busbarWord = /بارة|بارت|بارات|البارة|البار|نحاس|busbar/i.test(low);
     var isHelpQuestion = /ليه|لية|ازاي|إزاي|كيف|مش عارف|اتحكم|أتحكم|مقدرش|ما بقدرش|الطريقة|شرح|why|how|help/i.test(low);
@@ -431,7 +743,7 @@
 
     // 8. Add Busbar (explicit add/draw intent only)
     if (busbarWord && /أضف|اضف|ضف|إضافة|اضافة|ارسم|ضع|جديد|جديدة|add|create|draw|insert/i.test(low)) {
-      var bbSpecMatch = txt.match(/(\d+(?:\.\d+)?\s*[x×]\s*\d+(?:\.\d+)?|\d+\s*A)/i);
+      var bbSpecMatch = txt.match(/(\d+\s*[x×]\s*\(\s*\d+(?:\.\d+)?\s*[x×]\s*\d+(?:\.\d+)?\s*\)|\d+(?:\.\d+)?\s*[x×]\s*\d+(?:\.\d+)?|\d+\s*A)/i);
       var bbSpec = bbSpecMatch ? bbSpecMatch[1] : "40x5 Cu";
       var plB = ROOT.State.get().plate;
       var addedBb = ROOT.State.addBusbar("L1", bbSpec, 90, Math.round(plB.height_mm * 0.66), plB.width_mm - 90, Math.round(plB.height_mm * 0.66), false);
@@ -457,11 +769,11 @@
     return {
       text:
         "💬 لم أفهم هذا الطلب كأمر هندسي مباشر في وضع Offline المحلي.\n" +
-        "يمكنك تجربة أوامر مثل:\n" +
-        "• «فحص الأخطاء والحرارة» أو «تنظيم تلقائي»\n" +
-        "• «أضف قاطع CVS100BS 40A» | «حرارة خارجية 50»\n" +
-        "• «ارفع البارة 40» | «اقلب البارة رأسي» | «أضف بارة 60x10»\n\n" +
-        "🔌 أو اربط Gemini / OpenAI API Key من «⚙️ إعدادات الربط السحابي» بالأسفل للمحادثة الحرة مع رؤية اللوحة.",
+        "يمكنك تجربة أسئلة وأوامر مثل:\n" +
+        "• «كم مساحة النحاس للقاطع الحالي؟» | «ما الكابل المناسب لـ 250 أمبير؟»\n" +
+        "• «ما القاطع المناسب لحمل 100 كيلو وات؟» | «كم درجة الحرارة وهل نحتاج مروحة؟»\n" +
+        "• «فحص الأخطاء والحرارة» | «أضف قاطع CVS100BS 40A» | «ارفع البارة 40»\n\n" +
+        "🔌 وللمحادثة الحرة الكاملة بالذكاء الاصطناعي مع رؤية صورة اللوحة، اربط Gemini / OpenAI API Key من «⚙️ إعدادات الربط السحابي» بالأسفل.",
       appliedCount: 0,
       mode: "local"
     };

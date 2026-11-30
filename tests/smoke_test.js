@@ -134,4 +134,40 @@ assert.strictEqual(PS.State.get().busbars.length, 0, "newBlankPanel empties busb
 PS.State.undo();
 assert.strictEqual(PS.State.get().components.length, prevCount, "undo restores panel after newBlankPanel");
 
+// Offline Switchgear Engineering Consultant tests
+PS.State.loadPreset("easypact_cvs_630a");
+PS.State.setEnvironment({ ambient_c: 35, mounting_type: "free_standing" });
+const stEng = PS.State.get();
+const barsBeforeQ = stEng.busbars.length;
+const compsBeforeQ = stEng.components.length;
+
+const qBusbarMain = PS.AICopilot.executeLocalCommand("كم مساحة النحاس المطلوب لتوصيلة مع القاع الموجود حاليا");
+assert.strictEqual(qBusbarMain.appliedCount, 0, "Busbar engineering Q&A must not mutate panel");
+assert.strictEqual(PS.State.get().busbars.length, barsBeforeQ, "Busbar engineering Q&A must not add busbar");
+assert.ok(qBusbarMain.text.includes("630A") && qBusbarMain.text.includes("80x10 Cu") && qBusbarMain.text.includes("800 mm²"), "Main 630A busbar Q&A gives derated 80x10 Cu / 800 mm²");
+
+const subBr = stEng.components.find((c) => {
+  const sp = PS.State.getCompSpec(c);
+  return sp && (sp.rated_amps === 250 || sp.rated_amps === 160);
+});
+assert.ok(subBr, "Expected a 160A or 250A sub-breaker in easypact_cvs_630a");
+const subSp = PS.State.getCompSpec(subBr);
+PS.State.setSelection({ type: "component", uid: subBr.uid });
+const qBusbarSel = PS.AICopilot.executeLocalCommand("كم مساحة النحاس للقاطع المحدد؟");
+assert.strictEqual(qBusbarSel.appliedCount, 0, "Selected breaker Q&A must not mutate panel");
+assert.ok(qBusbarSel.text.includes(String(subSp.rated_amps) + "A"), "Selected breaker Q&A uses selected breaker amps");
+
+const qCable = PS.AICopilot.executeLocalCommand("ما مقاس الكابل المطلوب لـ 250 أمبير؟");
+assert.strictEqual(qCable.appliedCount, 0, "Cable Q&A must not mutate panel");
+assert.ok(qCable.text.includes("250A") && qCable.text.includes("mm²"), "Cable Q&A reports mm² for 250A");
+
+const qLoad = PS.AICopilot.executeLocalCommand("ما القاطع المناسب لحمل 100 كيلو وات؟");
+assert.strictEqual(qLoad.appliedCount, 0, "Load conversion Q&A must not mutate panel");
+assert.strictEqual(PS.State.get().components.length, compsBeforeQ, "Load conversion Q&A must not add component");
+assert.ok(qLoad.text.includes("100") && qLoad.text.includes("LV"), "Load conversion Q&A picks Schneider LV breaker for 100kW");
+
+const qThermal = PS.AICopilot.executeLocalCommand("كم درجة الحرارة الداخلية وهل نحتاج مروحة؟");
+assert.strictEqual(qThermal.appliedCount, 0, "Thermal Q&A must not mutate panel");
+assert.ok(qThermal.text.includes("°C"), "Thermal Q&A reports temperatures in °C");
+
 console.log("SMOKE_SUITE=PASSED");

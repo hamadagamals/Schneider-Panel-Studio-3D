@@ -1,7 +1,7 @@
 {
     "schema_version": 1,
     "project": "Schneider-Panel-Studio-3D",
-    "version": "2.3.0",
+    "version": "2.4.0",
     "release_date": "2026-11-30",
     "owner": "Hamada Gamal",
     "github_repo_suggested": "Schneider-Panel-Studio-3D",
@@ -47,8 +47,8 @@
         },
         {
             "path": "CHANGELOG.md",
-            "size_bytes": 9081,
-            "sha256": "fe23a666c34aa302926f2a5c108bb0609fb3cd5e873f68c5d734d5810d97e275"
+            "size_bytes": 11252,
+            "sha256": "d58ba2bcd12050d25aee1d3f13f8fd3c073c4fc0ae7d9d5a3bdfdff835cd24d9"
         },
         {
             "path": "docs/ci-workflow.template.yml",
@@ -62,18 +62,18 @@
         },
         {
             "path": "index.html",
-            "size_bytes": 24206,
-            "sha256": "02eebba48688e740ab2f0c0faf7da06f2d87fdf740822097535ab01f0d79b6e5"
+            "size_bytes": 24430,
+            "sha256": "41a6030dbe00bf0a1a833f94db9bcdd800aee6c964eac5ecd0b24f7660d1a76c"
         },
         {
             "path": "js/ai_copilot.js",
-            "size_bytes": 31718,
-            "sha256": "70808800a578fda74c2dbd0f038ec814dc7c9b66d6187e543d16b28402a7ae71"
+            "size_bytes": 50991,
+            "sha256": "fbf2e0399789ee96a6544726331ac7132d4648f102bc14d93680e43ea83a2a65"
         },
         {
             "path": "js/app.js",
-            "size_bytes": 50636,
-            "sha256": "143ec995afd28ccdc906a44b62a6953f12bc7633d79d7de0e259683731462904"
+            "size_bytes": 51581,
+            "sha256": "3001ded6f325a30ff2af6b2b4b4a5c77137d1f79602e8e25bb95e046ee28f54b"
         },
         {
             "path": "js/catalog_schneider.js",
@@ -117,8 +117,8 @@
         },
         {
             "path": "tests/smoke_test.js",
-            "size_bytes": 6273,
-            "sha256": "3e37c54c3b3ff10b47e4a6186bce96af64401ee1ad8d3942516049474e17499b"
+            "size_bytes": 8826,
+            "sha256": "34148fddb26e57cf72c0d92600399727a47a88eccb4b306194183b928c594f33"
         },
         {
             "path": "VERIFY-AND-PUBLISH-GITHUB.ps1",

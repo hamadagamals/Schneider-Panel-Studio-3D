@@ -890,13 +890,26 @@
         }
       });
       $("btnSaveAiSettings").addEventListener("click", function () {
+        var provider = $("aiProviderSelect").value;
+        var apiKey = ($("aiApiKeyInput").value || "").trim();
+        if (provider === "local" && apiKey) {
+          if (/^AIza/i.test(apiKey)) provider = "gemini";
+          else if (/^sk-/i.test(apiKey)) provider = "openai";
+          $("aiProviderSelect").value = provider;
+        }
         ROOT.AICopilot.saveSettings({
-          provider: $("aiProviderSelect").value,
-          apiKey: $("aiApiKeyInput").value,
+          provider: provider,
+          apiKey: apiKey,
           model: $("aiModelInput").value,
           includeVision: $("aiVisionCheck").checked
         });
-        appendAiMsg("bot", "✅ تم حفظ إعدادات المساعد (" + $("aiProviderSelect").value + ").");
+        if (provider !== "local" && !apiKey) {
+          appendAiMsg("bot", "⚠️ تم حفظ المحرك (" + provider + ") لكن بدون API Key — سيعمل الوضع المحلي حتى تُدخل المفتاح.");
+        } else if (provider !== "local") {
+          appendAiMsg("bot", "☁️ الوضع السحابي الأونلاين مفعّل الآن (" + provider + ") — يمكنك طرح أي سؤال هندسي حر مع تحليل صورة اللوحة 3D.");
+        } else {
+          appendAiMsg("bot", "⚡ الوضع الهندسي المحلي Offline مفعّل (يشمل الحسابات الهندسية لبارات النحاس والكابلات والأحمال والحرارة بدون إنترنت).");
+        }
       });
     }
 

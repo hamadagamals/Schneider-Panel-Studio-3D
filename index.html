@@ -234,6 +234,7 @@
               <div style="font-size:11px; color:var(--muted); margin-bottom:6px;">يرى الرسمة والحرارة والخلوص والأبعاد مباشرة وينفذ تعديلاتك على اللوحة لحظياً.</div>
               <div class="ai-chips">
                 <button class="btn btn-sm btn-schneider" data-ai-quick="فحص الأخطاء والحرارة">🔍 فحص الأخطاء والحرارة</button>
+                <button class="btn btn-sm" data-ai-quick="كم مساحة النحاس المطلوبة للقاطع الحالي؟">🟧 مساحة النحاس</button>
                 <button class="btn btn-sm" data-ai-quick="أضف قاطع CVS250F 3P">+ CVS250F</button>
                 <button class="btn btn-sm" data-ai-quick="حرارة خارجية 50">🌡️ جو 50°C</button>
                 <button class="btn btn-sm" data-ai-quick="تنظيم تلقائي">⚡ تنظيم تلقائي</button>
@@ -243,7 +244,7 @@
             <div class="ai-chat-log" id="aiChatLog"></div>
 
             <div class="form-box" style="margin-bottom:0;">
-              <textarea id="aiPromptInput" rows="2" style="width:100%; resize:vertical;" placeholder="اكتب طلبك: مثال «أضف قاطع CVS100BS 40A» أو «افحص الخلوص والحرارة»..."></textarea>
+              <textarea id="aiPromptInput" rows="2" style="width:100%; resize:vertical;" placeholder="اسأل سؤالاً هندسياً (مثال: كم مساحة النحاس للقاطع الحالي؟) أو اكتب أمراً (أضف قاطع CVS100BS 40A)..."></textarea>
               <div style="display:flex; gap:6px; margin-top:6px;">
                 <button class="btn btn-sm btn-schneider" id="btnAiSend" style="flex:1; justify-content:center;">🚀 إرسال وتنفيذ</button>
                 <button class="btn btn-sm" id="btnAiCopyTwin" title="نسخ Digital Twin JSON مع الحالة الحرارية">📋 نسخ التوأم</button>

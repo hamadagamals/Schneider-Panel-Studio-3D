@@ -2,6 +2,20 @@
 
 All notable changes to **Schneider 3D Switchgear Panel Studio** are documented in this file.
 
+## [2.4.0] — 2026-11-30 (Offline Switchgear Engineering Consultant & Smart AI Auto-Detect)
+### Added
+- **Offline Switchgear Engineering Consultant (`js/ai_copilot.js`):**
+  - Added deterministic, panel- and catalog-aware engineering Q&A in `answerEngineeringQuestion()` covering 5 engineering domains without requiring internet or API keys:
+    1. **DIN 43671 / IEC 61439 Copper Busbar Sizing:** Automatically detects explicit amps/kW/kVA/HP, the currently selected breaker, or the panel's main breaker (`QFMAIN`), applies live IEC 60890 busbar thermal derating at `topTempC`, computes recommended Phase (`L1–L3`), Neutral (`N`), and Protective Earth (`PE`) copper busbars, +25% spare sizing, current density (`A/mm²`), and compares directly against the existing copper busbars drawn on the panel.
+    2. **IEC 60364-5-52 XLPE Cable Sizing:** Recommends single or multi-run Cu 90°C cable cross-sections derated for live `ambientC`, plus PE conductor sizing and breaker bending clearance (`min_cable_bend_mm`).
+    3. **Load Conversion & Schneider Breaker Selection:** Converts `kW` / `kVA` / `HP` to 400V 3-phase full-load and design current (`×1.25`), and picks matching Schneider `EasyPact CVS` / `ComPact NSX` / `Acti9` SKUs with `1:1 mm` dimensions and Icu ratings.
+    4. **Thermal / Cooling / Fan Q&A:** Reports live `ambientC`, `midTempC`, `topTempC`, `ΔT`, dissipation vs limit, `ClimaSys` fan sizing, and derating warnings.
+    5. **Panel 1:1 Overview & Standards Q&A:** Reports cabinet & mounting plate `1:1 mm` sizes, door clearance `C3`, component/busbar/wire counts, weight, and spare space percentage.
+  - Supports multi-run busbar parsing (`أضف بارة 2x(60x10)`) and guards against UI control help questions (`"لية مش عارف اتحكم..."`).
+- **Cloud AI Key Auto-Detection & Quick Prompt Chip (`index.html`, `js/app.js`):**
+  - Pasting a Gemini (`AIza...`) or OpenAI (`sk-...`) key and clicking Save automatically switches `provider` away from `"local"` if forgotten, and displays clear Online vs Offline mode feedback.
+  - Added quick chip `🟧 مساحة النحاس` and updated chat placeholder with engineering Q&A examples.
+
 ## [2.3.0] — 2026-11-30 (Cursor-Centered Zoom, Pan Tool, Clean Busbar Exit, New Drawing & HD Visuals)
 ### Added
 - **Smart Zoom-to-Cursor, Dedicated Pan & Fit View (`js/engine3d.js`, `index.html`, `js/app.js`):**
