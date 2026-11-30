@@ -33,6 +33,7 @@
           <option value="blank_600x800">لوحة فارغة (CRN 600x800x250)</option>
         </select>
 
+        <button class="btn btn-sm btn-schneider" id="btnNewPanel" title="بدء رسم لوحة جديدة فارغة (مع حفظ التراجع Ctrl+Z)">📄 رسم جديد</button>
         <label for="encSelect" id="lblEnc">الدولاب:</label>
         <select id="encSelect"></select>
 
@@ -89,13 +90,19 @@
             <span style="color:var(--border);">|</span>
             <button class="btn btn-sm active" id="btnToolSelect" data-tool="select">🖱️ تحديد / نقل</button>
             <button class="btn btn-sm" id="btnToolOrbit" data-tool="orbit">🔄 تدوير 360°</button>
+            <button class="btn btn-sm" id="btnToolPan" data-tool="pan" title="تحريك اللوحة لأعلى وأسفل ويمين ويسار (أو مسافة Space + سحب)">✋ تحريك</button>
             <button class="btn btn-sm" id="btnToolWire" data-tool="wire">🔌 سلك + ترميز</button>
             <button class="btn btn-sm" id="btnToolWire3P" data-tool="wire3p">🔌 3 فازات</button>
             <button class="btn btn-sm btn-copper" id="btnToolBusbar" data-tool="busbar">🟧 سحب بارة</button>
             <button class="btn btn-sm" id="btnToolTrace" data-tool="trace">🔍 تتبع السلك</button>
+            <button class="btn btn-sm btn-danger" id="btnDeleteSelected" title="حذف العنصر أو البارة المحددة (Delete)">🗑 حذف</button>
           </div>
 
           <div class="toolbar-group">
+            <button class="btn btn-sm" id="btnZoomIn" title="تكبير نحو المركز">➕</button>
+            <button class="btn btn-sm" id="btnZoomOut" title="تصغير">➖</button>
+            <button class="btn btn-sm" id="btnZoomFit" title="احتواء كامل اللوحة في الشاشة">⛶ احتواء</button>
+            <span style="color:var(--border);">|</span>
             <button class="btn btn-sm" data-cam="iso">Iso 3D</button>
             <button class="btn btn-sm" data-cam="front">أمامي</button>
             <button class="btn btn-sm" data-cam="side">جانبي Side</button>

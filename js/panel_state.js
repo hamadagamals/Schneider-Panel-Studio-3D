@@ -1536,6 +1536,22 @@
     emitChange("load_preset");
   }
 
+  function newBlankPanel() {
+    pushUndoSnapshot();
+    state.panelName = "PANEL-NEW-01";
+    if (!state.enclosure) {
+      state.enclosure = cloneJson(ROOT.Catalog.ENCLOSURES[4]);
+    }
+    buildChassisGeometry(state.enclosure);
+    state.components = [];
+    state.busbars = [];
+    state.wires = [];
+    state.selection = null;
+    state.traceResult = null;
+    emitChange("new_panel");
+    return state;
+  }
+
   function addDirectPresetComp(tag, partNumber, x_mm, y_mm, railId) {
     var spec = ROOT.Catalog.findComponent(partNumber);
     var item = {
@@ -1689,6 +1705,7 @@
     detectCollisions: detectCollisions,
     computeThermalAndStats: computeThermalAndStats,
     loadPreset: loadPreset,
+    newBlankPanel: newBlankPanel,
     importCatalogFromCsv: importCatalogFromCsv,
     importCatalogFromJson: importCatalogFromJson,
     setSelection: function (sel) {

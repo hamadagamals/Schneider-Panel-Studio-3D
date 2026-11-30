@@ -569,6 +569,13 @@
     renderCatalog();
   }
 
+  function syncActiveToolButton(toolName) {
+    document.querySelectorAll("[data-tool]").forEach(function (b) {
+      if (b.getAttribute("data-tool") === toolName) b.classList.add("active");
+      else b.classList.remove("active");
+    });
+  }
+
   function init() {
     populateDropdowns();
     renderCategoryPills();
@@ -578,7 +585,8 @@
       onCursorMove: function (mm) {
         $("statusCoord").textContent = "X: " + Math.round(mm.x) + " mm | Y: " + Math.round(mm.y) + " mm";
       },
-      onStatusMsg: setStatus
+      onStatusMsg: setStatus,
+      onToolChange: syncActiveToolButton
     });
 
     global.addEventListener("resize", function () { engine.resize(); });
@@ -598,15 +606,37 @@
     // Tool buttons
     document.querySelectorAll("[data-tool]").forEach(function (btn) {
       btn.addEventListener("click", function () {
-        document.querySelectorAll("[data-tool]").forEach(function (b) { b.classList.remove("active"); });
-        btn.classList.add("active");
         var t = btn.getAttribute("data-tool");
+        syncActiveToolButton(t);
         engine.setToolMode(t);
-        if (t === "wire" || t === "wire3p") setStatus("اضغط على طرف الخروج من الجهاز الأول ثم طرف الدخول في الجهاز الثاني");
-        else if (t === "busbar") setStatus("اضغط نقطتين على اللوحة لسحب بارة نحاس جديدة");
+        if (t === "pan") setStatus("اسحب للتحريك في أي اتجاه (أو اضغط مسافة Space + سحب بالماوس)");
+        else if (t === "wire" || t === "wire3p") setStatus("اضغط على طرف الخروج من الجهاز الأول ثم طرف الدخول في الجهاز الثاني (Esc للإلغاء)");
+        else if (t === "busbar") setStatus("اضغط نقطتين (البداية والنهاية) لرسم بارة — ثم يعود تلقائياً للتحديد (كليك يمين أو Esc للإلغاء)");
         else if (t === "trace") setStatus("اضغط على أي سلك أو قاطع لتتبعه من البداية للنهاية");
+        else setStatus("وضع التحديد والنقل: اسحب أي قاطع أو بارة مباشرة");
       });
     });
+
+    $("btnNewPanel").addEventListener("click", function () {
+      ROOT.State.newBlankPanel();
+      engine.cancelActiveTool();
+      engine.fitView();
+      setStatus("تم فتح لوحة جديدة فارغة — اسحب المكونات من المكتبة أو اضغط Ctrl+Z للتراجع");
+    });
+
+    $("btnDeleteSelected").addEventListener("click", function () {
+      var cur = ROOT.State.get();
+      if (!cur.selection) {
+        setStatus("حدد أي قاطع أو بارة أو سلك أولاً ثم اضغط حذف (أو Delete)");
+        return;
+      }
+      ROOT.State.deleteSelected();
+      setStatus("تم حذف العنصر المحدد (Ctrl+Z للتراجع)");
+    });
+
+    $("btnZoomIn").addEventListener("click", function () { engine.zoomBy(1.25); });
+    $("btnZoomOut").addEventListener("click", function () { engine.zoomBy(0.8); });
+    $("btnZoomFit").addEventListener("click", function () { engine.fitView(); });
 
     // Camera presets
     document.querySelectorAll("[data-cam]").forEach(function (btn) {
@@ -870,10 +900,19 @@
       });
     }
 
-    // Global Delete / Ctrl+Z / Arrow nudge shortcuts
+    // Global Delete / Backspace / Esc / Space-Pan / Ctrl+Z / Arrow nudge shortcuts
     global.addEventListener("keydown", function (e) {
       if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
-      if (e.key === "Delete") {
+      if (e.key === "Escape") {
+        engine.cancelActiveTool();
+        ROOT.State.setSelection(null);
+        setStatus("تم الخروج من أداة الرسم والعودة لوضع التحديد");
+      } else if (e.key === " " || e.code === "Space") {
+        e.preventDefault();
+        engine.spacePressed = true;
+        engine.canvas.style.cursor = "grab";
+      } else if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault();
         ROOT.State.deleteSelected();
       } else if (e.ctrlKey && e.key.toLowerCase() === "z") {
         e.preventDefault();
@@ -891,6 +930,13 @@
           var selC = ROOT.State.findCompByUid(curSt.selection.uid);
           if (selC) ROOT.State.moveComponent(selC.uid, selC.x_mm + dx, selC.y_mm + dy, true);
         }
+      }
+    });
+
+    global.addEventListener("keyup", function (e) {
+      if (e.key === " " || e.code === "Space") {
+        engine.spacePressed = false;
+        engine.canvas.style.cursor = (engine.toolMode === "pan" ? "grab" : (engine.toolMode === "busbar" || engine.toolMode === "wire" || engine.toolMode === "wire3p" ? "crosshair" : "default"));
       }
     });
 

@@ -125,4 +125,13 @@ const aiMoveRes = PS.AICopilot.executeLocalCommand("ارفع البارة 40");
 assert.strictEqual(aiMoveRes.appliedCount, 1, "AI move busbar applies");
 assert.strictEqual(bb0.points[0].y, yBeforeAi + 40, "AI move busbar shifts Y by +40");
 
+// Test newBlankPanel() & undo() recovery
+const prevCount = PS.State.get().components.length;
+assert.ok(prevCount > 0, "Expected non-empty panel before newBlankPanel");
+PS.State.newBlankPanel();
+assert.strictEqual(PS.State.get().components.length, 0, "newBlankPanel empties components");
+assert.strictEqual(PS.State.get().busbars.length, 0, "newBlankPanel empties busbars");
+PS.State.undo();
+assert.strictEqual(PS.State.get().components.length, prevCount, "undo restores panel after newBlankPanel");
+
 console.log("SMOKE_SUITE=PASSED");

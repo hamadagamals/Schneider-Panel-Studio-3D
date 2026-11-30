@@ -2,6 +2,19 @@
 
 All notable changes to **Schneider 3D Switchgear Panel Studio** are documented in this file.
 
+## [2.3.0] — 2026-11-30 (Cursor-Centered Zoom, Pan Tool, Clean Busbar Exit, New Drawing & HD Visuals)
+### Added
+- **Smart Zoom-to-Cursor, Dedicated Pan & Fit View (`js/engine3d.js`, `index.html`, `js/app.js`):**
+  - Mouse-wheel zoom now pivots directly around the cursor position (`zoomBy(factor, pivotSx, pivotSy)` up to `10×` zoom) so top/bottom/corner areas stay centered in view.
+  - Added dedicated `✋ تحريك` (`btnToolPan`) tool + hold `Space` + drag panning, plus toolbar zoom controls `➕ / ➖ / ⛶ احتواء` (`btnZoomIn`, `btnZoomOut`, `btnZoomFit`).
+- **Auto-Exit Busbar Drawing, Ortho Snap & Quick Delete (`js/engine3d.js`, `index.html`, `js/app.js`):**
+  - Busbar draw tool now snaps to a 5 mm grid & Ortho horizontal/vertical alignment, then **automatically returns to `🖱️ تحديد / نقل`** after finishing a bar (and cancels cleanly anytime via **Right-Click** or **`Esc`**).
+  - Added `🗑 حذف` (`btnDeleteSelected`) toolbar button plus `Delete` / `Backspace` shortcuts.
+- **New Drawing Button (`📄 رسم جديد` — `js/panel_state.js`, `index.html`, `js/app.js`):**
+  - Added `newBlankPanel()` (`btnNewPanel`) preserving the active cabinet size, clearing all devices/bars/wires cleanly with full `Ctrl+Z` Undo support.
+- **High-Detail 3D & 2D CAD Component Rendering (`js/engine3d.js`):**
+  - Level-of-detail (LOD) faceplates: metallic terminal screws, ComPact NSXm `NSXm 160A` markings & Vigi rotary dials, ComPact NSX `5.2/5.3` backlit LCD amp readouts (`630 A`) & `NSX 630A 36kA` badges, Acti9 per-pole seams & rating labels, VFD `50.0 Hz`, PM5350 `400 V`, component `W×H mm` dimension labels when zoomed in, copper busbar spec labels, and real `1:1 mm` enclosure/plate rulers in 2D CAD.
+
 ## [2.2.0] — 2026-11-30 (ComPact NSX & NSXm Official Catalog LVPED217032EN + Authentic Exterior Visuals)
 ### Added
 - **53 Verified Schneider Electric ComPact NSX & NSXm SKUs (`LVPED217032EN`):**
