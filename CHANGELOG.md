@@ -2,6 +2,16 @@
 
 All notable changes to **Schneider 3D Switchgear Panel Studio** are documented in this file.
 
+## [2.7.0] — 2026-11-30 (Direct Mouse Drag & Instant Terminal Reconnection for Wires)
+### Added
+- **Direct Mouse Endpoint Dragging (`js/panel_state.js`, `js/engine3d.js`):**
+  - Added `reconnectWireEndpoint(uid, endSide, newCompUid, newTermLabel)` on `PanelStudio.State`.
+  - Selecting any wire draws glowing circular endpoint plugs (`#22C55E` Start `from`, `#38BDF8` End `to`) in both **3D & 2D**; dragging either plug lights up all 166+ per-pole terminals on the panel, snaps magnetically with live tooltip, and dropping onto any terminal/component reconnects the wire immediately.
+- **1-Click Terminal Pick Mode & Instant Wire Inspector (`js/engine3d.js`, `js/app.js`):**
+  - Added **`🎯 تغيير البداية بالماوس`** (`btnWReconnFrom`) and **`🎯 تغيير النهاية بالماوس`** (`btnWReconnTo`) in the Wire Inspector, lighting up every component terminal via `engine.startReconnectWireEnd()`.
+  - Changed `insWFrom`, `insWFromTerm`, `insWTo`, `insWToTerm`, and `insWRouteMode` dropdowns to apply changes **instantly on selection** with descriptive Arabic+English terminal labels (`LINE-P1 (دخول علوي L1)`, `LOAD-P1 (خروج سفلي L1)`, etc.).
+  - Clicking any wire row in the Wires tab now switches directly to the Wire Inspector (`tabBtnInspector`).
+
 ## [2.6.0] — 2026-11-30 (Smart Wire Routing, Editable 3D/2D Waypoints, Terminals & Tool Lock Fix)
 ### Fixed & Added
 - **Fixed Wire Tool Mouse/Selection Lock (`js/engine3d.js`, `js/app.js`):**

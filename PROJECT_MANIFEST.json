@@ -1,7 +1,7 @@
 {
     "schema_version": 1,
     "project": "Schneider-Panel-Studio-3D",
-    "version": "2.6.0",
+    "version": "2.7.0",
     "release_date": "2026-11-30",
     "owner": "Hamada Gamal",
     "github_repo_suggested": "Schneider-Panel-Studio-3D",
@@ -47,8 +47,8 @@
         },
         {
             "path": "CHANGELOG.md",
-            "size_bytes": 14805,
-            "sha256": "41a67bd426a6e3d1cfaf564e883d707a3372704e8d02e629851a2400f9237d27"
+            "size_bytes": 16105,
+            "sha256": "7e1acb326cc3ed8e1a49637cc929b354132a0605c2b65b34315d3168d6237300"
         },
         {
             "path": "docs/ci-workflow.template.yml",
@@ -72,8 +72,8 @@
         },
         {
             "path": "js/app.js",
-            "size_bytes": 65869,
-            "sha256": "052238975da033422ad902bf01eae62721a05c49b64f416c7ed5009c05002047"
+            "size_bytes": 69213,
+            "sha256": "94bc52854b14d805b22e81668e174f3e4b69022b9208f1c7c4ca7f06082174e0"
         },
         {
             "path": "js/catalog_schneider.js",
@@ -82,8 +82,8 @@
         },
         {
             "path": "js/engine3d.js",
-            "size_bytes": 92917,
-            "sha256": "0327887f53393810072016093b77829277013460bc4909b077ab592590a3efd6"
+            "size_bytes": 100901,
+            "sha256": "9ef2c2431388023d575d8ab99f3dbea156d3849e15994097e0f771a3354c1a96"
         },
         {
             "path": "js/exporters.js",
@@ -92,8 +92,8 @@
         },
         {
             "path": "js/panel_state.js",
-            "size_bytes": 90809,
-            "sha256": "6b96d3634ea189587cd6baca4617bae5e54a65951ed734391326a1823889e757"
+            "size_bytes": 91988,
+            "sha256": "ebd502c70e4cacbcb3ade9d927985c1e0db04b7b8d7549e9bfca190eb6f1d8c0"
         },
         {
             "path": "README.md",
@@ -117,8 +117,8 @@
         },
         {
             "path": "tests/smoke_test.js",
-            "size_bytes": 14718,
-            "sha256": "ef2f18a4e4b4604294fbb869cb4195e758865155e416892d3109489526af3442"
+            "size_bytes": 15517,
+            "sha256": "0e2200065a936b67dd7c3f4b17b874b7323ba2a32916c307df53096b500507b4"
         },
         {
             "path": "VERIFY-AND-PUBLISH-GITHUB.ps1",

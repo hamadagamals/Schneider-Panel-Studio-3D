@@ -263,4 +263,16 @@ assert.strictEqual(PS.State.resetWireRoute(rw.uid, "duct"), true, "resetWireRout
 assert.strictEqual(rw.custom_route, false, "resetWireRoute clears custom_route");
 assert.strictEqual(rw.route_mode, "duct", "resetWireRoute updates route_mode");
 
+// reconnectWireEndpoint tests (v2.7.0)
+const rc1 = PS.State.reconnectWireEndpoint(rw.uid, "to", wC2.uid, "LINE-P3");
+assert.strictEqual(rc1, true, "reconnectWireEndpoint(to) succeeds");
+assert.strictEqual(rw.to_uid, wC2.uid, "to_uid updated to wC2");
+assert.strictEqual(rw.to_term, "LINE-P3", "to_term updated to LINE-P3");
+const rc2 = PS.State.reconnectWireEndpoint(rw.uid, "from", wC1.uid, "LOAD-P2");
+assert.strictEqual(rc2, true, "reconnectWireEndpoint(from) succeeds");
+assert.strictEqual(rw.from_uid, wC1.uid, "from_uid updated to wC1");
+assert.strictEqual(rw.from_term, "LOAD-P2", "from_term updated to LOAD-P2");
+const rcSelf = PS.State.reconnectWireEndpoint(rw.uid, "from", wC2.uid, "LOAD");
+assert.strictEqual(rcSelf, false, "reconnectWireEndpoint rejects same component on both ends");
+
 console.log("SMOKE_SUITE=PASSED");

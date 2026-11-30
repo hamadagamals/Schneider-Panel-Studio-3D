@@ -1379,6 +1379,34 @@
     return true;
   }
 
+  function reconnectWireEndpoint(uid, endSide, newCompUid, newTermLabel) {
+    var w = findWireByUid(uid);
+    var newComp = findCompByUid(newCompUid);
+    if (!w || !newComp) return false;
+    var isFrom = (endSide === "from");
+    if (isFrom && newCompUid === w.to_uid) return false;
+    if (!isFrom && newCompUid === w.from_uid) return false;
+    pushUndoSnapshot();
+    if (isFrom) {
+      w.from_uid = newCompUid;
+      w.from_term = (newTermLabel && String(newTermLabel).trim()) ? String(newTermLabel).trim() : "LOAD";
+    } else {
+      w.to_uid = newCompUid;
+      w.to_term = (newTermLabel && String(newTermLabel).trim()) ? String(newTermLabel).trim() : "LINE";
+    }
+    var c1 = findCompByUid(w.from_uid);
+    var c2 = findCompByUid(w.to_uid);
+    if (c1 && c2) {
+      w.custom_route = false;
+      var routed = computeDuctRoute3D(getTerminalCoords3D(c1, w.from_term), getTerminalCoords3D(c2, w.to_term), 0, w.route_mode || "duct");
+      w.route_pts = routed.pts;
+      w.length_mm = routed.length_mm;
+    }
+    state.selection = { type: "wire", uid: w.uid };
+    emitChange("reconnect_wire");
+    return true;
+  }
+
   function updateComponentProperties(uid, patch) {
     var c = findCompByUid(uid);
     if (!c) return false;
@@ -2121,6 +2149,7 @@
     addWireWaypoint: addWireWaypoint,
     resetWireRoute: resetWireRoute,
     reverseWireDirection: reverseWireDirection,
+    reconnectWireEndpoint: reconnectWireEndpoint,
     getTerminalCoords3D: getTerminalCoords3D,
     traceSelection: traceSelection,
     autoOrganizePanel: autoOrganizePanel,

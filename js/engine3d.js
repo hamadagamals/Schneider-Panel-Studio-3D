@@ -44,13 +44,32 @@
     this.hitBoxes = [];
     this.busbarVertexHits = [];
     this.wireVertexHits = [];
+    this.wireEndHits = [];
     this.wireHitPaths = [];
     this.terminalHits = [];
     this.hoverTerminal = null;
+    this.reconnectWire = null; // { uid, endSide }
 
     this._bindEvents();
     this.resize();
   }
+
+  Engine.prototype._shouldShowTerminals = function () {
+    return this.toolMode === "wire" || this.toolMode === "wire3p" || !!this.reconnectWire || !!(this.drag && this.drag.type === "reconnect_wire_end");
+  };
+
+  Engine.prototype.startReconnectWireEnd = function (uid, endSide) {
+    this.drag = null;
+    this.wireSource = null;
+    this.busbarDraft = null;
+    this.ductDraft = null;
+    this.hoverTerminal = null;
+    this.toolMode = "select";
+    this.reconnectWire = { uid: uid, endSide: endSide === "from" ? "from" : "to" };
+    this.canvas.style.cursor = "crosshair";
+    if (this.cb && this.cb.onToolChange) this.cb.onToolChange("select");
+    this.render();
+  };
 
   Engine.prototype.resize = function () {
     var rect = this.canvas.parentElement.getBoundingClientRect();
@@ -74,6 +93,7 @@
     this.busbarDraft = null;
     this.ductDraft = null;
     this.hoverTerminal = null;
+    this.reconnectWire = null;
     this.render();
   };
 
@@ -84,6 +104,7 @@
     this.busbarDraft = null;
     this.ductDraft = null;
     this.hoverTerminal = null;
+    this.reconnectWire = null;
     if (this.toolMode !== "trace" && ROOT.State && ROOT.State.get().traceResult) {
       ROOT.State.traceSelection(null, null);
     }
@@ -97,6 +118,7 @@
     this.busbarDraft = null;
     this.ductDraft = null;
     this.hoverTerminal = null;
+    this.reconnectWire = null;
     this.toolMode = "select";
     this.canvas.style.cursor = "default";
     if (ROOT.State && ROOT.State.get().traceResult) {
@@ -260,6 +282,15 @@
   };
 
   Engine.prototype._pickAt = function (sx, sy) {
+    // 0. Check draggable wire endpoint plugs (Start/End) when a wire is selected
+    if (this.toolMode !== "wire" && this.toolMode !== "wire3p" && !this.reconnectWire) {
+      for (var wei = this.wireEndHits.length - 1; wei >= 0; wei--) {
+        var weh = this.wireEndHits[wei];
+        if (Math.hypot(sx - weh.sx, sy - weh.sy) <= 12) {
+          return { kind: "wire_end", uid: weh.uid, endSide: weh.endSide };
+        }
+      }
+    }
     // 1. Check draggable wire waypoint grips (when a wire is selected)
     for (var wvi = this.wireVertexHits.length - 1; wvi >= 0; wvi--) {
       var wvh = this.wireVertexHits[wvi];
@@ -274,9 +305,9 @@
         return { kind: "busbar_vertex", uid: vh.uid, index: vh.index };
       }
     }
-    // 3. Wiring modes: ONLY pick terminals (priority) or components; never hijack with wires/rails/ducts
-    if (this.toolMode === "wire" || this.toolMode === "wire3p") {
-      var bestT = null, bestTDist = 13;
+    // 3. Wiring / Reconnect-pick modes: ONLY pick terminals (priority) or components; never hijack with wires/rails/ducts
+    if (this.toolMode === "wire" || this.toolMode === "wire3p" || this.reconnectWire) {
+      var bestT = null, bestTDist = this.reconnectWire ? 16 : 13;
       for (var ti = this.terminalHits.length - 1; ti >= 0; ti--) {
         var th = this.terminalHits[ti];
         var dT = Math.hypot(sx - th.sx, sy - th.sy);
@@ -389,8 +420,8 @@
       self.mouseScreen = pt;
       var state = ROOT.State.get();
 
-      // Right-click while drawing/wiring cancels tool & returns to Select; otherwise middle/right click or Pan tool pans camera
-      if (e.button === 2 && (self.busbarDraft || self.ductDraft || self.wireSource || self.toolMode === "busbar" || self.toolMode === "wire" || self.toolMode === "wire3p" || self.toolMode === "rail" || self.toolMode === "duct")) {
+      // Right-click while drawing/wiring/reconnecting cancels tool & returns to Select
+      if (e.button === 2 && (self.busbarDraft || self.ductDraft || self.wireSource || self.reconnectWire || self.toolMode === "busbar" || self.toolMode === "wire" || self.toolMode === "wire3p" || self.toolMode === "rail" || self.toolMode === "duct")) {
         self.cancelActiveTool();
         if (self.cb.onStatusMsg) self.cb.onStatusMsg("تم إلغاء الرسم والعودة لوضع التحديد");
         return;
@@ -477,6 +508,34 @@
 
       var pick = self._pickAt(pt.x, pt.y);
 
+      // 1-click terminal pick mode triggered from Wire Inspector buttons
+      if (self.reconnectWire && self.viewMode !== "sld") {
+        var rTargetComp = null;
+        var rTargetTerm = self.reconnectWire.endSide === "from" ? "LOAD" : "LINE";
+        if (pick && pick.kind === "terminal") {
+          rTargetComp = pick.compUid;
+          rTargetTerm = pick.termLabel;
+        } else if (pick && pick.kind === "component") {
+          rTargetComp = pick.uid;
+        }
+        if (rTargetComp) {
+          var rcCmp = ROOT.State.findCompByUid(rTargetComp);
+          var okRc = ROOT.State.reconnectWireEndpoint(self.reconnectWire.uid, self.reconnectWire.endSide, rTargetComp, rTargetTerm);
+          if (self.cb.onStatusMsg) {
+            self.cb.onStatusMsg(okRc
+              ? ("✅ تم تغيير نقطة توصيل السلك إلى " + (rcCmp ? rcCmp.tag : "") + " (" + rTargetTerm + ")")
+              : "⚠️ لا يمكن توصيل طرفي السلك بنفس الجهاز — اختر جهازاً آخر");
+          }
+        } else if (self.cb.onStatusMsg) {
+          self.cb.onStatusMsg("تم إلغاء تغيير نقطة التوصيل");
+        }
+        self.reconnectWire = null;
+        self.hoverTerminal = null;
+        self.canvas.style.cursor = "default";
+        self.render();
+        return;
+      }
+
       // Wire / Wire3P tool (1st click chooses source terminal -> 2nd click creates wire & auto-exits to Select)
       if ((self.toolMode === "wire" || self.toolMode === "wire3p") && self.viewMode !== "sld") {
         var targetCompUid = null, targetTerm = "LINE";
@@ -545,6 +604,17 @@
         } else {
           self.drag = { type: "pan", startX: pt.x, startY: pt.y, origPanX: self.cam2d.panX, origPanY: self.cam2d.panY };
         }
+        return;
+      }
+
+      if (pick && pick.kind === "wire_end") {
+        ROOT.State.setSelection({ type: "wire", uid: pick.uid });
+        self.drag = { type: "reconnect_wire_end", uid: pick.uid, endSide: pick.endSide };
+        self.canvas.style.cursor = "crosshair";
+        if (self.cb.onStatusMsg) {
+          self.cb.onStatusMsg("اسحب نقطة التوصيل وأفلتها على أي طرف قاطع أو جهاز على اللوحة");
+        }
+        self.render();
         return;
       }
 
@@ -656,8 +726,8 @@
           self.ductDraft.x2 = dox;
           self.ductDraft.y2 = doy;
           self.render();
-        } else if (self.wireSource || self.toolMode === "wire" || self.toolMode === "wire3p") {
-          var nextHover = null, bestHD = 13;
+        } else if (self.wireSource || self.reconnectWire || self.toolMode === "wire" || self.toolMode === "wire3p") {
+          var nextHover = null, bestHD = self.reconnectWire ? 16 : 13;
           for (var hti = 0; hti < self.terminalHits.length; hti++) {
             var hth = self.terminalHits[hti];
             var hd = Math.hypot(pt.x - hth.sx, pt.y - hth.sy);
@@ -726,6 +796,15 @@
           self.drag.committedUndo = true;
           self.render();
         }
+      } else if (self.drag.type === "reconnect_wire_end") {
+        var bestDrop = null, bestDropD = 16;
+        for (var dti = 0; dti < self.terminalHits.length; dti++) {
+          var dth = self.terminalHits[dti];
+          var dd = Math.hypot(pt.x - dth.sx, pt.y - dth.sy);
+          if (dd <= bestDropD) { bestDropD = dd; bestDrop = dth; }
+        }
+        self.hoverTerminal = bestDrop;
+        self.render();
       } else if (self.drag.type === "wire_vertex") {
         var mmWv = self._screenToPlateApprox(state, pt.x, pt.y);
         ROOT.State.moveWireWaypoint(self.drag.uid, self.drag.index, mmWv.x, mmWv.y, !self.drag.committedUndo);
@@ -741,6 +820,40 @@
 
     global.addEventListener("mouseup", function () {
       if (self.drag) {
+        if (self.drag.type === "reconnect_wire_end") {
+          var mx = self.mouseScreen.x, my = self.mouseScreen.y;
+          var dropCompUid = null;
+          var dropTerm = self.drag.endSide === "from" ? "LOAD" : "LINE";
+          var bestT = null, bestD = 18;
+          for (var ti = 0; ti < self.terminalHits.length; ti++) {
+            var th = self.terminalHits[ti];
+            var dt = Math.hypot(mx - th.sx, my - th.sy);
+            if (dt <= bestD) { bestD = dt; bestT = th; }
+          }
+          if (bestT) {
+            dropCompUid = bestT.compUid;
+            dropTerm = bestT.termLabel;
+          } else {
+            for (var ci = self.hitBoxes.length - 1; ci >= 0; ci--) {
+              var chb = self.hitBoxes[ci];
+              if (chb.type === "component" && mx >= chb.x1 && mx <= chb.x2 && my >= chb.y1 && my <= chb.y2) {
+                dropCompUid = chb.uid;
+                break;
+              }
+            }
+          }
+          if (dropCompUid) {
+            var dCmp = ROOT.State.findCompByUid(dropCompUid);
+            var okRe = ROOT.State.reconnectWireEndpoint(self.drag.uid, self.drag.endSide, dropCompUid, dropTerm);
+            if (self.cb.onStatusMsg) {
+              self.cb.onStatusMsg(okRe
+                ? ("✅ تم تغيير نقطة توصيل السلك إلى " + (dCmp ? dCmp.tag : "") + " (" + dropTerm + ")")
+                : "⚠️ لا يمكن توصيل طرفي السلك بنفس الجهاز — اسحب إلى جهاز آخر");
+            }
+          }
+          self.hoverTerminal = null;
+          self.canvas.style.cursor = "default";
+        }
         self.drag = null;
         self.snapGuides = { railY: null, snapX: null };
         self.render();
@@ -1283,6 +1396,19 @@
         for (var pk = 1; pk < sPts.length; pk++) ctx.lineTo(sPts[pk].sx, sPts[pk].sy);
         ctx.stroke();
 
+        if (isSelW && sPts.length >= 2) {
+          var ep0 = sPts[0], ep1 = sPts[sPts.length - 1];
+          this.wireEndHits.push({ uid: wr.uid, endSide: "from", sx: ep0.sx, sy: ep0.sy });
+          this.wireEndHits.push({ uid: wr.uid, endSide: "to", sx: ep1.sx, sy: ep1.sy });
+          ctx.save();
+          ctx.beginPath(); ctx.arc(ep0.sx, ep0.sy, 6, 0, Math.PI * 2);
+          ctx.fillStyle = "#22C55E"; ctx.fill();
+          ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = 1.8; ctx.stroke();
+          ctx.beginPath(); ctx.arc(ep1.sx, ep1.sy, 6, 0, Math.PI * 2);
+          ctx.fillStyle = "#38BDF8"; ctx.fill();
+          ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = 1.8; ctx.stroke();
+          ctx.restore();
+        }
         if (isSelW && sPts.length >= 3) {
           for (var wvi3 = 1; wvi3 < sPts.length - 1; wvi3++) {
             var wp3 = sPts[wvi3];
@@ -1317,8 +1443,8 @@
       }
     }
 
-    // 6b. 3D Clickable Component Terminals when Wire / Wire3P tool is active
-    if ((this.toolMode === "wire" || this.toolMode === "wire3p") && state.layers.components) {
+    // 6b. 3D Clickable Component Terminals when Wire / Wire3P / Reconnect tool is active
+    if (this._shouldShowTerminals() && state.layers.components) {
       for (var tc3 = 0; tc3 < state.components.length; tc3++) {
         var cmp3 = state.components[tc3];
         var sp3 = ROOT.State.getCompSpec(cmp3);
@@ -1695,8 +1821,8 @@
           ctx.restore();
         }
 
-        // Clickable terminals when wiring tool active
-        if (this.toolMode === "wire" || this.toolMode === "wire3p") {
+        // Clickable terminals when wiring / reconnecting tool active
+        if (this._shouldShowTerminals()) {
           var tTerms = this._getCompTerminals(spec);
           for (var tt = 0; tt < tTerms.length; tt++) {
             var tc = ROOT.State.getTerminalCoords3D(comp, tTerms[tt]);
@@ -1788,6 +1914,19 @@
         for (var pk = 1; pk < wPts.length; pk++) ctx.lineTo(wPts[pk].sx, wPts[pk].sy);
         ctx.stroke();
 
+        if (isSelW && wPts.length >= 2) {
+          var we0 = wPts[0], we1 = wPts[wPts.length - 1];
+          this.wireEndHits.push({ uid: wr.uid, endSide: "from", sx: we0.sx, sy: we0.sy });
+          this.wireEndHits.push({ uid: wr.uid, endSide: "to", sx: we1.sx, sy: we1.sy });
+          ctx.save();
+          ctx.beginPath(); ctx.arc(we0.sx, we0.sy, 6, 0, Math.PI * 2);
+          ctx.fillStyle = "#22C55E"; ctx.fill();
+          ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = 1.8; ctx.stroke();
+          ctx.beginPath(); ctx.arc(we1.sx, we1.sy, 6, 0, Math.PI * 2);
+          ctx.fillStyle = "#38BDF8"; ctx.fill();
+          ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = 1.8; ctx.stroke();
+          ctx.restore();
+        }
         if (isSelW && wPts.length >= 3) {
           for (var wvi2 = 1; wvi2 < wPts.length - 1; wvi2++) {
             var wp2 = wPts[wvi2];
@@ -1964,6 +2103,7 @@
     this.hitBoxes = [];
     this.busbarVertexHits = [];
     this.wireVertexHits = [];
+    this.wireEndHits = [];
     this.wireHitPaths = [];
     this.terminalHits = [];
 
@@ -2058,7 +2198,36 @@
       ctx.restore();
     }
 
-    if ((this.toolMode === "wire" || this.toolMode === "wire3p") && this.hoverTerminal && this.viewMode !== "sld") {
+    var activeRc = this.reconnectWire || (this.drag && this.drag.type === "reconnect_wire_end" ? this.drag : null);
+    if (activeRc && this.viewMode !== "sld") {
+      var rcWire = ROOT.State.findWireByUid(activeRc.uid);
+      if (rcWire) {
+        var anchorUid = activeRc.endSide === "from" ? rcWire.to_uid : rcWire.from_uid;
+        var anchorTerm = activeRc.endSide === "from" ? rcWire.to_term : rcWire.from_term;
+        var anchorComp = ROOT.State.findCompByUid(anchorUid);
+        if (anchorComp) {
+          var ac = ROOT.State.getTerminalCoords3D(anchorComp, anchorTerm);
+          var asPt;
+          if (this.viewMode === "2d") asPt = this._plateToScreen2D(state, ac.x, ac.y);
+          else {
+            var aw3 = this._plateToWorld3D(state, ac.x, ac.y, ac.z);
+            asPt = this._projectWorld(state, aw3.x, aw3.y, aw3.z);
+          }
+          var destPt = this.hoverTerminal ? { x: this.hoverTerminal.sx, y: this.hoverTerminal.sy } : this.mouseScreen;
+          ctx.save();
+          ctx.strokeStyle = activeRc.endSide === "from" ? "#22C55E" : "#38BDF8";
+          ctx.lineWidth = 2.6;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.moveTo(asPt.sx, asPt.sy);
+          ctx.lineTo(destPt.x, destPt.y);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    if (this._shouldShowTerminals() && this.hoverTerminal && this.viewMode !== "sld") {
       var ht = this.hoverTerminal;
       var htTxt = (ht.compTag || "") + " : " + ht.termLabel;
       ctx.save();
