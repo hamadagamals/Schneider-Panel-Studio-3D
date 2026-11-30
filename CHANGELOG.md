@@ -2,6 +2,17 @@
 
 All notable changes to **Schneider 3D Switchgear Panel Studio** are documented in this file.
 
+## [2.2.0] — 2026-11-30 (ComPact NSX & NSXm Official Catalog LVPED217032EN + Authentic Exterior Visuals)
+### Added
+- **53 Verified Schneider Electric ComPact NSX & NSXm SKUs (`LVPED217032EN`):**
+  - Added 48 new SKUs + upgraded 5 core NSX SKUs (`LV429630`..`LV432893`) with verbatim catalog dimensions (`81×137×80`, `108×137×80`, `108×144×80`, `105×161×86`, `140×161×86`, `140×255×110`, `185×255×110 mm`), toggle depths (`C3 = 101.9 / 126 / 168 mm`), official IEC power loss (`P/pole`), `40°C..70°C` derating tables, `D1/D2` safety clearances, and exact backplate CNC mounting holes (`2×Ø4.5 M4`, `2×Ø6`, `4×Ø6`).
+  - Covers `ComPact NSXm TM-D EverLink` (16A–160A 3P/4P), `NSXm MicroLogic Vigi 4.1` (25A–160A integrated earth-leakage), `NSXm NA` switch-disconnectors, `NSX100–250 TM-D / MicroLogic 2.2 / 5.2 A LCD / Vigi 4.2`, and `NSX400–630 MicroLogic 2.3 / 5.3 A LCD / Vigi 4.3`.
+- **Authentic Exterior Visuals in Catalog SVG, 3D Viewport & 2D CAD (`js/catalog_schneider.js`, `js/engine3d.js`):**
+  - **ComPact NSXm:** Charcoal body with bright Schneider Green EverLink top/bottom terminal blocks, dark hex sockets, right-side toggle, and green `MicroLogic Vigi 4.1` dial strip + yellow `Vigi`/`Test` indicators.
+  - **ComPact NSX100–630:** Dark slate-charcoal casing, top/bottom copper pole lugs, central toggle with green indicator & yellow trip dot, plus distinct lower trip-unit faceplates (`MicroLogic 5.2/5.3 A` backlit LCD, `MicroLogic 2.2/2.3` 3-dial, `Vigi 4.2/4.3` green earth-leakage block, and `TM-D`).
+- **UI Filter Pill, Badges, AI Matching & Preset (`index.html`, `js/app.js`, `js/panel_state.js`, `js/ai_copilot.js`):**
+  - Added `ComPact NSX/NSXm` filter pill, crisp `NSXm`/`NSX` badges, and new **`compact_nsx_630a`** flagship preset (`MDB-COMPACT-NSX-630A`, `23` devices, `0` collisions, `0` safety violations).
+
 ## [2.1.0] — 2026-11-30 (Full 3D/2D Busbar Control & Smarter AI Copilot)
 ### Added
 - **Direct 3D & 2D Busbar Manipulation (`js/panel_state.js`, `js/engine3d.js`):**

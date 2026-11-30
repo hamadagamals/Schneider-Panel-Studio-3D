@@ -260,11 +260,11 @@
       mounting_note: "4-Pole Residual Current Breaker"
     },
 
-    // --- Schneider ComPact NSX / EasyPact MCCB ---
+    // --- Schneider ComPact NSX & NSXm (LVPED217032EN Official Core SKUs) ---
     {
       part_number: "LV429630",
       manufacturer: "Schneider Electric",
-      series: "ComPact NSX100F TM100D",
+      series: "ComPact NSX100F TM100D 3P (36kA)",
       category: "mccb",
       poles: 3,
       rated_amps: 100,
@@ -272,20 +272,28 @@
       width_mm: 105,
       height_mm: 161,
       depth_mm: 86,
+      toggle_depth_mm: 126,
+      weight_kg: 2.05,
+      pole_pitch_mm: 35,
       din_rail: false,
-      heat_loss_watts: 19.5,
-      arc_clearance_top_mm: 60,
+      heat_loss_watts: 26.4,
+      arc_clearance_top_mm: 40,
+      safety_clearance_mm: { top: 40, bottom: 40, side: 5 },
       min_cable_bend_mm: 150,
-      line_terminal_offset_mm: [52.5, 148.0, 42.0],
-      load_terminal_offset_mm: [52.5, 13.0, 42.0],
-      rated_voltage_v: "690V AC",
+      line_terminal_offset_mm: [52.5, 148.0, 22.0],
+      load_terminal_offset_mm: [52.5, 13.0, 22.0],
+      mounting_holes_mm: [{ x: 70.0, y: 143.0, dia_mm: 6.0, screw: "M5/Ø6" }, { x: 35.0, y: 18.0, dia_mm: 6.0, screw: "M5/Ø6" }],
+      derating_by_temp_c: { 40: 100, 45: 97.5, 50: 95, 55: 92.5, 60: 90, 65: 87.5, 70: 85 },
+      catalog_source: "LVPED217032EN",
+      visual_style: "nsx_tmd",
+      rated_voltage_v: "690V AC (Ics=100% Icu)",
       breaking_curve: "TM-D Thermal-Mag 0.7..1xIn",
-      mounting_note: "Backplate Screw M4 (35mm pole pitch)"
+      mounting_note: "Backplate 2x Ø6 (35mm pole pitch)"
     },
     {
       part_number: "LV430630",
       manufacturer: "Schneider Electric",
-      series: "ComPact NSX160F TM160D",
+      series: "ComPact NSX160F TM160D 3P (36kA)",
       category: "mccb",
       poles: 3,
       rated_amps: 160,
@@ -293,20 +301,28 @@
       width_mm: 105,
       height_mm: 161,
       depth_mm: 86,
+      toggle_depth_mm: 126,
+      weight_kg: 2.2,
+      pole_pitch_mm: 35,
       din_rail: false,
-      heat_loss_watts: 28.0,
-      arc_clearance_top_mm: 70,
+      heat_loss_watts: 41.9,
+      arc_clearance_top_mm: 40,
+      safety_clearance_mm: { top: 40, bottom: 40, side: 5 },
       min_cable_bend_mm: 180,
-      line_terminal_offset_mm: [52.5, 148.0, 42.0],
-      load_terminal_offset_mm: [52.5, 13.0, 42.0],
-      rated_voltage_v: "690V AC",
-      breaking_curve: "TM-D Thermal-Mag",
-      mounting_note: "Backplate Screw M4 (35mm pole pitch)"
+      line_terminal_offset_mm: [52.5, 148.0, 22.0],
+      load_terminal_offset_mm: [52.5, 13.0, 22.0],
+      mounting_holes_mm: [{ x: 70.0, y: 143.0, dia_mm: 6.0, screw: "M5/Ø6" }, { x: 35.0, y: 18.0, dia_mm: 6.0, screw: "M5/Ø6" }],
+      derating_by_temp_c: { 40: 160, 45: 156, 50: 152, 55: 148, 60: 144, 65: 140, 70: 136 },
+      catalog_source: "LVPED217032EN",
+      visual_style: "nsx_tmd",
+      rated_voltage_v: "690V AC (Ics=100% Icu)",
+      breaking_curve: "TM-D Thermal-Mag 0.7..1xIn",
+      mounting_note: "Backplate 2x Ø6 (35mm pole pitch)"
     },
     {
       part_number: "LV431630",
       manufacturer: "Schneider Electric",
-      series: "ComPact NSX250F TM250D",
+      series: "ComPact NSX250F TM250D 3P (36kA)",
       category: "mccb",
       poles: 3,
       rated_amps: 250,
@@ -314,57 +330,87 @@
       width_mm: 105,
       height_mm: 161,
       depth_mm: 86,
+      toggle_depth_mm: 126,
+      weight_kg: 2.4,
+      pole_pitch_mm: 35,
       din_rail: false,
-      heat_loss_watts: 38.0,
-      arc_clearance_top_mm: 80,
+      heat_loss_watts: 56.3,
+      arc_clearance_top_mm: 40,
+      safety_clearance_mm: { top: 40, bottom: 40, side: 5 },
       min_cable_bend_mm: 220,
-      line_terminal_offset_mm: [52.5, 148.0, 42.0],
-      load_terminal_offset_mm: [52.5, 13.0, 42.0],
-      rated_voltage_v: "690V AC",
-      breaking_curve: "TM-D Thermal-Mag 175-250A",
-      mounting_note: "Backplate M4 + Busbar lug ready"
+      line_terminal_offset_mm: [52.5, 148.0, 22.0],
+      load_terminal_offset_mm: [52.5, 13.0, 22.0],
+      mounting_holes_mm: [{ x: 70.0, y: 143.0, dia_mm: 6.0, screw: "M5/Ø6" }, { x: 35.0, y: 18.0, dia_mm: 6.0, screw: "M5/Ø6" }],
+      derating_by_temp_c: { 40: 250, 45: 244, 50: 238, 55: 231, 60: 225, 65: 219, 70: 213 },
+      catalog_source: "LVPED217032EN",
+      visual_style: "nsx_tmd",
+      rated_voltage_v: "690V AC (Ics=100% Icu)",
+      breaking_curve: "TM-D Thermal-Mag 0.7..1xIn",
+      mounting_note: "Backplate 2x Ø6 + Busbar lug ready"
     },
     {
       part_number: "LV432693",
       manufacturer: "Schneider Electric",
-      series: "ComPact NSX400F MicroLogic 2.3",
+      series: "ComPact NSX400N MicroLogic 2.3 3P (50kA)",
       category: "mccb",
       poles: 3,
       rated_amps: 400,
-      icu_ka: 36,
+      icu_ka: 50,
       width_mm: 140,
       height_mm: 255,
       depth_mm: 110,
+      toggle_depth_mm: 168,
+      weight_kg: 6.05,
+      pole_pitch_mm: 45,
       din_rail: false,
-      heat_loss_watts: 54.0,
-      arc_clearance_top_mm: 100,
+      heat_loss_watts: 57.6,
+      arc_clearance_top_mm: 40,
+      safety_clearance_mm: { top: 40, bottom: 40, side: 5 },
       min_cable_bend_mm: 300,
-      line_terminal_offset_mm: [70.0, 236.0, 52.0],
-      load_terminal_offset_mm: [70.0, 19.0, 52.0],
-      rated_voltage_v: "690V AC",
-      breaking_curve: "Electronic MicroLogic 2.3 LSoI",
-      mounting_note: "45mm Pole Pitch, M10 Busbar Studs"
+      line_terminal_offset_mm: [70.0, 236.0, 26.0],
+      load_terminal_offset_mm: [70.0, 19.0, 26.0],
+      mounting_holes_mm: [
+        { x: 47.5, y: 227.5, dia_mm: 6.0, screw: "M5/Ø6" }, { x: 92.5, y: 227.5, dia_mm: 6.0, screw: "M5/Ø6" },
+        { x: 47.5, y: 27.5, dia_mm: 6.0, screw: "M5/Ø6" }, { x: 92.5, y: 27.5, dia_mm: 6.0, screw: "M5/Ø6" }
+      ],
+      derating_by_temp_c: { 40: 400, 45: 400, 50: 400, 55: 390, 60: 380, 65: 370, 70: 360 },
+      catalog_source: "LVPED217032EN",
+      visual_style: "nsx_ml2",
+      rated_voltage_v: "690V AC (Ics=100% Icu)",
+      breaking_curve: "Electronic MicroLogic 2.3 LSOI",
+      mounting_note: "Backplate 4x Ø6, 45mm Pole Pitch, M10 Busbar Studs"
     },
     {
       part_number: "LV432893",
       manufacturer: "Schneider Electric",
-      series: "ComPact NSX630F MicroLogic 2.3",
+      series: "ComPact NSX630N MicroLogic 2.3 3P (50kA)",
       category: "mccb",
       poles: 3,
       rated_amps: 630,
-      icu_ka: 36,
+      icu_ka: 50,
       width_mm: 140,
       height_mm: 255,
       depth_mm: 110,
+      toggle_depth_mm: 168,
+      weight_kg: 6.2,
+      pole_pitch_mm: 45,
       din_rail: false,
-      heat_loss_watts: 82.0,
-      arc_clearance_top_mm: 110,
+      heat_loss_watts: 119.1,
+      arc_clearance_top_mm: 40,
+      safety_clearance_mm: { top: 40, bottom: 40, side: 5 },
       min_cable_bend_mm: 340,
-      line_terminal_offset_mm: [70.0, 236.0, 52.0],
-      load_terminal_offset_mm: [70.0, 19.0, 52.0],
-      rated_voltage_v: "690V AC",
-      breaking_curve: "Electronic MicroLogic 2.3 250-630A",
-      mounting_note: "45mm Pole Pitch, M10 Busbar Studs"
+      line_terminal_offset_mm: [70.0, 236.0, 26.0],
+      load_terminal_offset_mm: [70.0, 19.0, 26.0],
+      mounting_holes_mm: [
+        { x: 47.5, y: 227.5, dia_mm: 6.0, screw: "M5/Ø6" }, { x: 92.5, y: 227.5, dia_mm: 6.0, screw: "M5/Ø6" },
+        { x: 47.5, y: 27.5, dia_mm: 6.0, screw: "M5/Ø6" }, { x: 92.5, y: 27.5, dia_mm: 6.0, screw: "M5/Ø6" }
+      ],
+      derating_by_temp_c: { 40: 630, 45: 615, 50: 600, 55: 585, 60: 570, 65: 550, 70: 535 },
+      catalog_source: "LVPED217032EN",
+      visual_style: "nsx_ml2",
+      rated_voltage_v: "690V AC (Ics=100% Icu)",
+      breaking_curve: "Electronic MicroLogic 2.3 250-630A LSOI",
+      mounting_note: "Backplate 4x Ø6, 45mm Pole Pitch, M10 Busbar Studs"
     },
 
     // --- Schneider MasterPact ACB ---
@@ -1147,6 +1193,181 @@
     });
   });
 
+  // Official Schneider Electric ComPact NSX & NSXm (Catalogue LVPED217032EN) frames, CNC holes (p.189/193/200-201), & derating (p.178)
+  var NSX_FRAMES = {
+    NSXM_3P: {
+      poles: 3, width_mm: 81, height_mm: 137, depth_mm: 80, toggle_depth_mm: 101.9, pole_pitch_mm: 27, weight_kg: 1.06, din_rail: true,
+      safety: { top: 40, bottom: 30, side: 5 }, line: [40.5, 128.0, 24.0], load: [40.5, 9.0, 24.0], bend: 120,
+      holes: [{ x: 27.0, y: 125.5, dia_mm: 4.5, screw: "M4" }, { x: 54.0, y: 11.5, dia_mm: 4.5, screw: "M4" }],
+      note: "35mm DIN Rail (integrated) or Backplate 2x Ø4.5 M4 (LVPED217032EN p.193)"
+    },
+    NSXM_4P: {
+      poles: 4, width_mm: 108, height_mm: 137, depth_mm: 80, toggle_depth_mm: 101.9, pole_pitch_mm: 27, weight_kg: 1.42, din_rail: true,
+      safety: { top: 40, bottom: 30, side: 5 }, line: [54.0, 128.0, 24.0], load: [54.0, 9.0, 24.0], bend: 120,
+      holes: [{ x: 27.0, y: 125.5, dia_mm: 4.5, screw: "M4" }, { x: 81.0, y: 11.5, dia_mm: 4.5, screw: "M4" }],
+      note: "35mm DIN Rail (integrated) or Backplate 2x Ø4.5 M4 (p.193)"
+    },
+    NSXM_VIGI_3P: {
+      poles: 3, width_mm: 108, height_mm: 144, depth_mm: 80, toggle_depth_mm: 101.9, pole_pitch_mm: 27, weight_kg: 1.63, din_rail: true,
+      safety: { top: 40, bottom: 30, side: 5 }, line: [54.0, 135.0, 24.0], load: [54.0, 9.0, 24.0], bend: 120,
+      holes: [{ x: 27.0, y: 132.5, dia_mm: 4.5, screw: "M4" }, { x: 81.0, y: 11.5, dia_mm: 4.5, screw: "M4" }],
+      note: "DIN Rail or Backplate 2x Ø4.5 M4, MicroLogic Vigi 4.1 Earth Leakage (p.189/193)"
+    },
+    NSXM_VIGI_4P: {
+      poles: 4, width_mm: 108, height_mm: 144, depth_mm: 80, toggle_depth_mm: 101.9, pole_pitch_mm: 27, weight_kg: 1.75, din_rail: true,
+      safety: { top: 40, bottom: 30, side: 5 }, line: [54.0, 135.0, 24.0], load: [54.0, 9.0, 24.0], bend: 120,
+      holes: [{ x: 27.0, y: 132.5, dia_mm: 4.5, screw: "M4" }, { x: 81.0, y: 11.5, dia_mm: 4.5, screw: "M4" }],
+      note: "DIN Rail or Backplate 2x Ø4.5 M4, 4P MicroLogic Vigi 4.1 (p.189/193)"
+    },
+    NSX_S_3P: {
+      poles: 3, width_mm: 105, height_mm: 161, depth_mm: 86, toggle_depth_mm: 126, pole_pitch_mm: 35, weight_kg: 2.05, din_rail: false,
+      safety: { top: 40, bottom: 40, side: 5 }, line: [52.5, 148.0, 22.0], load: [52.5, 13.0, 22.0], bend: 165,
+      holes: [{ x: 70.0, y: 143.0, dia_mm: 6.0, screw: "M5/Ø6" }, { x: 35.0, y: 18.0, dia_mm: 6.0, screw: "M5/Ø6" }],
+      note: "Backplate 2x Ø6 (p.200) or DIN Adapter"
+    },
+    NSX_S_4P: {
+      poles: 4, width_mm: 140, height_mm: 161, depth_mm: 86, toggle_depth_mm: 126, pole_pitch_mm: 35, weight_kg: 2.6, din_rail: false,
+      safety: { top: 40, bottom: 40, side: 5 }, line: [70.0, 148.0, 22.0], load: [70.0, 13.0, 22.0], bend: 165,
+      holes: [
+        { x: 35.0, y: 143.0, dia_mm: 6.0, screw: "M5/Ø6" }, { x: 105.0, y: 143.0, dia_mm: 6.0, screw: "M5/Ø6" },
+        { x: 35.0, y: 18.0, dia_mm: 6.0, screw: "M5/Ø6" }, { x: 105.0, y: 18.0, dia_mm: 6.0, screw: "M5/Ø6" }
+      ],
+      note: "Backplate 4x Ø6 (p.200), 35mm Pole Pitch"
+    },
+    NSX_L_3P: {
+      poles: 3, width_mm: 140, height_mm: 255, depth_mm: 110, toggle_depth_mm: 168, pole_pitch_mm: 45, weight_kg: 6.05, din_rail: false,
+      safety: { top: 40, bottom: 40, side: 5 }, line: [70.0, 236.0, 26.0], load: [70.0, 19.0, 26.0], bend: 300,
+      holes: [
+        { x: 47.5, y: 227.5, dia_mm: 6.0, screw: "M5/Ø6" }, { x: 92.5, y: 227.5, dia_mm: 6.0, screw: "M5/Ø6" },
+        { x: 47.5, y: 27.5, dia_mm: 6.0, screw: "M5/Ø6" }, { x: 92.5, y: 27.5, dia_mm: 6.0, screw: "M5/Ø6" }
+      ],
+      note: "Backplate 4x Ø6 (p.200), 45mm Pitch, M10 Studs"
+    },
+    NSX_L_4P: {
+      poles: 4, width_mm: 185, height_mm: 255, depth_mm: 110, toggle_depth_mm: 168, pole_pitch_mm: 45, weight_kg: 7.9, din_rail: false,
+      safety: { top: 40, bottom: 40, side: 5 }, line: [92.5, 236.0, 26.0], load: [92.5, 19.0, 26.0], bend: 300,
+      holes: [
+        { x: 47.5, y: 227.5, dia_mm: 6.0, screw: "M5/Ø6" }, { x: 137.5, y: 227.5, dia_mm: 6.0, screw: "M5/Ø6" },
+        { x: 47.5, y: 27.5, dia_mm: 6.0, screw: "M5/Ø6" }, { x: 137.5, y: 27.5, dia_mm: 6.0, screw: "M5/Ø6" }
+      ],
+      note: "Backplate 4x Ø6 (p.200), 45mm Pitch, M10 Studs"
+    }
+  };
+
+  var NSX_DERATING = {
+    TM16: { 40: 16, 45: 15.6, 50: 15.2, 55: 14.8, 60: 14.5, 65: 14, 70: 13.8 },
+    TM25: { 40: 25, 45: 24.5, 50: 24, 55: 23.5, 60: 23, 65: 22, 70: 21 },
+    TM32: { 40: 32, 45: 31.3, 50: 30.5, 55: 30, 60: 29.5, 65: 29, 70: 28.5 },
+    TM40: { 40: 40, 45: 39, 50: 38, 55: 37, 60: 36, 65: 35, 70: 34 },
+    TM50: { 40: 50, 45: 49, 50: 48, 55: 47, 60: 46, 65: 45, 70: 44 },
+    TM63: { 40: 63, 45: 61.5, 50: 60, 55: 58, 60: 57, 65: 55, 70: 54 },
+    TM80: { 40: 80, 45: 78, 50: 76, 55: 74, 60: 72, 65: 70, 70: 68 },
+    TM100: { 40: 100, 45: 97.5, 50: 95, 55: 92.5, 60: 90, 65: 87.5, 70: 85 },
+    TM125: { 40: 125, 45: 122, 50: 119, 55: 116, 60: 113, 65: 109, 70: 106 },
+    TM160: { 40: 160, 45: 156, 50: 152, 55: 148, 60: 144, 65: 140, 70: 136 },
+    TM250: { 40: 250, 45: 244, 50: 238, 55: 231, 60: 225, 65: 219, 70: 213 },
+    EL100: { 40: 100, 45: 100, 50: 100, 55: 100, 60: 100, 65: 100, 70: 100 },
+    EL160: { 40: 160, 45: 160, 50: 160, 55: 160, 60: 160, 65: 160, 70: 160 },
+    EL250: { 40: 250, 45: 250, 50: 250, 55: 245, 60: 237, 65: 230, 70: 225 },
+    EL400: { 40: 400, 45: 400, 50: 400, 55: 390, 60: 380, 65: 370, 70: 360 },
+    EL570: { 40: 570, 45: 570, 50: 570, 55: 555, 60: 540, 65: 525, 70: 510 },
+    EL630: { 40: 630, 45: 615, 50: 600, 55: 585, 60: 570, 65: 550, 70: 535 }
+  };
+
+  // [part_number, series, rated_amps, icu_ka, heat_loss_watts, weight_kg, frameKey, deratingKey, breaking_curve, visual_style]
+  var NSX_2019_SPECS = [
+    // ComPact NSXm TM-D EverLink (p.177, p.189, p.261-262)
+    ["LV426300", "ComPact NSXm 16F TM16D 3P EverLink (36kA)", 16, 36, 6.9, 1.06, "NSXM_3P", "TM16", "TM16D Thermal-Mag EverLink", "nsxm_tmd"],
+    ["LV426301", "ComPact NSXm 25F TM25D 3P EverLink (36kA)", 25, 36, 8.4, 1.06, "NSXM_3P", "TM25", "TM25D Thermal-Mag EverLink", "nsxm_tmd"],
+    ["LV426302", "ComPact NSXm 32F TM32D 3P EverLink (36kA)", 32, 36, 9.9, 1.06, "NSXM_3P", "TM32", "TM32D Thermal-Mag EverLink", "nsxm_tmd"],
+    ["LV426303", "ComPact NSXm 40F TM40D 3P EverLink (36kA)", 40, 36, 11.4, 1.06, "NSXM_3P", "TM40", "TM40D Thermal-Mag EverLink", "nsxm_tmd"],
+    ["LV426304", "ComPact NSXm 50F TM50D 3P EverLink (36kA)", 50, 36, 13.8, 1.06, "NSXM_3P", "TM50", "TM50D Thermal-Mag EverLink", "nsxm_tmd"],
+    ["LV426305", "ComPact NSXm 63F TM63D 3P EverLink (36kA)", 63, 36, 17.1, 1.06, "NSXM_3P", "TM63", "TM63D Thermal-Mag EverLink", "nsxm_tmd"],
+    ["LV426306", "ComPact NSXm 80F TM80D 3P EverLink (36kA)", 80, 36, 17.4, 1.06, "NSXM_3P", "TM80", "TM80D Thermal-Mag EverLink", "nsxm_tmd"],
+    ["LV426307", "ComPact NSXm 100F TM100D 3P EverLink (36kA)", 100, 36, 22.5, 1.06, "NSXM_3P", "TM100", "TM100D Thermal-Mag EverLink", "nsxm_tmd"],
+    ["LV426308", "ComPact NSXm 125F TM125D 3P EverLink (36kA)", 125, 36, 27.9, 1.06, "NSXM_3P", "TM125", "TM125D Thermal-Mag EverLink", "nsxm_tmd"],
+    ["LV426309", "ComPact NSXm 160F TM160D 3P EverLink (36kA)", 160, 36, 41.1, 1.06, "NSXM_3P", "TM160", "TM160D Thermal-Mag EverLink", "nsxm_tmd"],
+    ["LV426325", "ComPact NSXm 63F TM63D 4P4d EverLink (36kA)", 63, 36, 22.8, 1.42, "NSXM_4P", "TM63", "TM63D 4P4d Thermal-Mag EverLink", "nsxm_tmd"],
+    ["LV426327", "ComPact NSXm 100F TM100D 4P4d EverLink (36kA)", 100, 36, 30.0, 1.42, "NSXM_4P", "TM100", "TM100D 4P4d Thermal-Mag EverLink", "nsxm_tmd"],
+    ["LV426329", "ComPact NSXm 160F TM160D 4P4d EverLink (36kA)", 160, 36, 54.8, 1.42, "NSXM_4P", "TM160", "TM160D 4P4d Thermal-Mag EverLink", "nsxm_tmd"],
+    ["LV426407", "ComPact NSXm 100N TM100D 3P EverLink (50kA)", 100, 50, 22.5, 1.06, "NSXM_3P", "TM100", "TM100D Thermal-Mag 50kA EverLink", "nsxm_tmd"],
+    ["LV426409", "ComPact NSXm 160N TM160D 3P EverLink (50kA)", 160, 50, 41.1, 1.06, "NSXM_3P", "TM160", "TM160D Thermal-Mag 50kA EverLink", "nsxm_tmd"],
+    ["LV426509", "ComPact NSXm 160H TM160D 3P EverLink (70kA)", 160, 70, 41.1, 1.06, "NSXM_3P", "TM160", "TM160D Thermal-Mag 70kA EverLink", "nsxm_tmd"],
+
+    // ComPact NSXm MicroLogic Vigi 4.1 Integrated Earth Leakage (p.50, p.177, p.189, p.263-264)
+    ["LV426720", "ComPact NSXm 25F MicroLogic Vigi 4.1 3P (36kA)", 25, 36, 4.5, 1.63, "NSXM_VIGI_3P", "EL100", "MicroLogic Vigi 4.1 (30mA..5A ELR)", "nsxm_vigi"],
+    ["LV426721", "ComPact NSXm 50F MicroLogic Vigi 4.1 3P (36kA)", 50, 36, 3.6, 1.63, "NSXM_VIGI_3P", "EL100", "MicroLogic Vigi 4.1 (30mA..5A ELR)", "nsxm_vigi"],
+    ["LV426722", "ComPact NSXm 100F MicroLogic Vigi 4.1 3P (36kA)", 100, 36, 14.4, 1.63, "NSXM_VIGI_3P", "EL100", "MicroLogic Vigi 4.1 (30mA..5A ELR)", "nsxm_vigi"],
+    ["LV426723", "ComPact NSXm 160F MicroLogic Vigi 4.1 3P (36kA)", 160, 36, 36.9, 1.63, "NSXM_VIGI_3P", "EL160", "MicroLogic Vigi 4.1 (30mA..5A ELR)", "nsxm_vigi"],
+    ["LV426727", "ComPact NSXm 100F MicroLogic Vigi 4.1 4P (36kA)", 100, 36, 19.2, 1.75, "NSXM_VIGI_4P", "EL100", "MicroLogic Vigi 4.1 4P (30mA..5A ELR)", "nsxm_vigi"],
+    ["LV426728", "ComPact NSXm 160F MicroLogic Vigi 4.1 4P (36kA)", 160, 36, 49.2, 1.75, "NSXM_VIGI_4P", "EL160", "MicroLogic Vigi 4.1 4P (30mA..5A ELR)", "nsxm_vigi"],
+    ["LV426743", "ComPact NSXm 160H MicroLogic Vigi 4.1 3P (70kA)", 160, 70, 36.9, 1.63, "NSXM_VIGI_3P", "EL160", "MicroLogic Vigi 4.1 70kA ELR", "nsxm_vigi"],
+
+    // ComPact NSXm NA Switch-Disconnectors (p.265)
+    ["LV426601", "ComPact NSXm 100NA Switch-Disconnector 3P", 100, 0, 22.5, 1.06, "NSXM_3P", "TM100", "IEC 60947-3 Isolator (AC-22A/23A)", "nsxm_na"],
+    ["LV426602", "ComPact NSXm 160NA Switch-Disconnector 3P", 160, 0, 41.1, 1.06, "NSXM_3P", "TM160", "IEC 60947-3 Isolator (AC-22A/23A)", "nsxm_na"],
+
+    // ComPact NSX100/160/250 Complete Fixed (p.187-188, p.275, p.278)
+    ["LV429634", "ComPact NSX100F TM40D 3P (36kA)", 40, 36, 16.4, 2.05, "NSX_S_3P", "TM40", "TM40D Thermal-Mag 0.7..1xIn", "nsx_tmd"],
+    ["LV429632", "ComPact NSX100F TM63D 3P (36kA)", 63, 36, 25.8, 2.05, "NSX_S_3P", "TM63", "TM63D Thermal-Mag 0.7..1xIn", "nsx_tmd"],
+    ["LV429650", "ComPact NSX100F TM100D 4P4d (36kA)", 100, 36, 35.2, 2.4, "NSX_S_4P", "TM100", "TM100D 4P4d Thermal-Mag", "nsx_tmd"],
+    ["LV429770", "ComPact NSX100F MicroLogic 2.2 100A 3P (36kA)", 100, 36, 14.1, 2.05, "NSX_S_3P", "EL100", "Electronic MicroLogic 2.2 LSOI (40..100A)", "nsx_ml2"],
+    ["LV429880", "ComPact NSX100F MicroLogic 5.2 A 100A LCD 3P (36kA)", 100, 36, 14.1, 2.05, "NSX_S_3P", "EL100", "MicroLogic 5.2 A LSI + LCD Ammeter", "nsx_ml5"],
+    ["LV430650", "ComPact NSX160F TM160D 4P4d (36kA)", 160, 36, 55.8, 2.6, "NSX_S_4P", "TM160", "TM160D 4P4d Thermal-Mag", "nsx_tmd"],
+    ["LV430770", "ComPact NSX160F MicroLogic 2.2 160A 3P (36kA)", 160, 36, 27.6, 2.2, "NSX_S_3P", "EL160", "Electronic MicroLogic 2.2 LSOI (63..160A)", "nsx_ml2"],
+    ["LV430880", "ComPact NSX160F MicroLogic 5.2 A 160A LCD 3P (36kA)", 160, 36, 27.6, 2.2, "NSX_S_3P", "EL160", "MicroLogic 5.2 A LSI + LCD Ammeter", "nsx_ml5"],
+    ["LV431650", "ComPact NSX250F TM250D 4P4d (36kA)", 250, 36, 75.0, 2.8, "NSX_S_4P", "TM250", "TM250D 4P4d Thermal-Mag", "nsx_tmd"],
+    ["LV431770", "ComPact NSX250F MicroLogic 2.2 250A 3P (36kA)", 250, 36, 52.8, 2.4, "NSX_S_3P", "EL250", "Electronic MicroLogic 2.2 LSOI (100..250A)", "nsx_ml2"],
+    ["LV431860", "ComPact NSX250F MicroLogic 5.2 A 250A LCD 3P (36kA)", 250, 36, 52.8, 2.4, "NSX_S_3P", "EL250", "MicroLogic 5.2 A LSI + LCD Ammeter", "nsx_ml5"],
+    ["LV431870", "ComPact NSX250N MicroLogic 2.2 250A 3P (50kA)", 250, 50, 52.8, 2.4, "NSX_S_3P", "EL250", "Electronic MicroLogic 2.2 LSOI 50kA", "nsx_ml2"],
+    ["LV433832", "ComPact NSX250F MicroLogic Vigi 4.2 250A 3P (36kA)", 250, 36, 70.6, 2.6, "NSX_S_3P", "EL250", "MicroLogic Vigi 4.2 LSOIR Integrated ELR", "nsx_vigi"],
+
+    // ComPact NSX400/630 Complete Fixed (p.188, p.308, p.310, p.312)
+    ["LV432676", "ComPact NSX400F MicroLogic 2.3 400A 3P (36kA)", 400, 36, 57.6, 6.05, "NSX_L_3P", "EL400", "Electronic MicroLogic 2.3 LSOI (160..400A)", "nsx_ml2"],
+    ["LV432677", "ComPact NSX400F MicroLogic 2.3 400A 4P (36kA)", 400, 36, 76.8, 7.9, "NSX_L_4P", "EL400", "Electronic MicroLogic 2.3 4P LSOI", "nsx_ml2"],
+    ["LV432678", "ComPact NSX400F MicroLogic 5.3 A 400A LCD 3P (36kA)", 400, 36, 57.6, 6.05, "NSX_L_3P", "EL400", "MicroLogic 5.3 A LSI + LCD Ammeter", "nsx_ml5"],
+    ["LV432695", "ComPact NSX400H MicroLogic 2.3 400A 3P (70kA)", 400, 70, 57.6, 6.05, "NSX_L_3P", "EL400", "Electronic MicroLogic 2.3 LSOI 70kA", "nsx_ml2"],
+    ["LV433934", "ComPact NSX400F MicroLogic Vigi 4.3 400A 3P (36kA)", 400, 36, 73.6, 6.3, "NSX_L_3P", "EL400", "MicroLogic Vigi 4.3 LSOIR Integrated ELR", "nsx_vigi"],
+    ["LV432876", "ComPact NSX630F MicroLogic 2.3 630A 3P (36kA)", 630, 36, 119.1, 6.2, "NSX_L_3P", "EL630", "Electronic MicroLogic 2.3 LSOI (250..630A)", "nsx_ml2"],
+    ["LV432877", "ComPact NSX630F MicroLogic 2.3 630A 4P (36kA)", 630, 36, 158.8, 8.1, "NSX_L_4P", "EL630", "Electronic MicroLogic 2.3 4P LSOI", "nsx_ml2"],
+    ["LV432878", "ComPact NSX630F MicroLogic 5.3 A 630A LCD 3P (36kA)", 630, 36, 119.1, 6.2, "NSX_L_3P", "EL630", "MicroLogic 5.3 A LSI + LCD Ammeter", "nsx_ml5"],
+    ["LV432895", "ComPact NSX630H MicroLogic 2.3 630A 3P (70kA)", 630, 70, 119.1, 6.2, "NSX_L_3P", "EL630", "Electronic MicroLogic 2.3 LSOI 70kA", "nsx_ml2"],
+    ["LV433935", "ComPact NSX630F MicroLogic Vigi 4.3 570A 3P (36kA)", 570, 36, 158.8, 6.45, "NSX_L_3P", "EL570", "MicroLogic Vigi 4.3 LSOIR Integrated ELR", "nsx_vigi"]
+  ];
+
+  NSX_2019_SPECS.forEach(function (r) {
+    var fr = NSX_FRAMES[r[6]];
+    COMPONENTS.push({
+      part_number: r[0],
+      manufacturer: "Schneider Electric",
+      series: r[1],
+      category: "mccb",
+      poles: fr.poles,
+      rated_amps: r[2],
+      icu_ka: r[3],
+      width_mm: fr.width_mm,
+      height_mm: fr.height_mm,
+      depth_mm: fr.depth_mm,
+      toggle_depth_mm: fr.toggle_depth_mm,
+      weight_kg: r[5] || fr.weight_kg,
+      pole_pitch_mm: fr.pole_pitch_mm,
+      din_rail: !!fr.din_rail,
+      heat_loss_watts: r[4],
+      arc_clearance_top_mm: fr.safety.top,
+      safety_clearance_mm: { top: fr.safety.top, bottom: fr.safety.bottom, side: fr.safety.side },
+      min_cable_bend_mm: fr.bend,
+      line_terminal_offset_mm: fr.line.slice(),
+      load_terminal_offset_mm: fr.load.slice(),
+      mounting_holes_mm: fr.holes.map(function (h) { return { x: h.x, y: h.y, dia_mm: h.dia_mm, screw: h.screw }; }),
+      derating_by_temp_c: NSX_DERATING[r[7]],
+      catalog_source: "LVPED217032EN",
+      visual_style: r[9],
+      rated_voltage_v: "690V AC (Ics=100% Icu)",
+      breaking_curve: r[8],
+      mounting_note: fr.note
+    });
+  });
+
   var COPPER_BUSBARS = [
     { spec: "15x3 Cu", width_mm: 15, thickness_mm: 3, runs: 1, ampacity_a: 140, area_mm2: 45 },
     { spec: "20x3 Cu", width_mm: 20, thickness_mm: 3, runs: 1, ampacity_a: 185, area_mm2: 60 },
@@ -1329,7 +1550,7 @@
   function generateComponentSvgDataUri(comp) {
     if (!comp) return "";
     if (comp.custom_image_data_url) return comp.custom_image_data_url;
-    var key = comp.part_number + "|" + comp.category + "|" + comp.poles;
+    var key = comp.part_number + "|" + comp.category + "|" + comp.poles + "|" + (comp.visual_style || "");
     if (svgCache[key]) return svgCache[key];
 
     var sch = (comp.manufacturer || "").toLowerCase().indexOf("schneider") >= 0;
@@ -1356,28 +1577,111 @@
       }
       body += '<text x="48" y="68" text-anchor="middle" font-size="8" font-family="sans-serif" font-weight="bold" fill="#0F172A">' + escapeXml(comp.rated_amps + "A") + '</text>';
     } else if (cat === "mccb") {
+      var vs = comp.visual_style || "";
+      var isNsxm = vs.indexOf("nsxm_") === 0 || (comp.series || "").indexOf("NSXm") >= 0;
       var isCvs = (comp.catalog_source === "LVED210011EN-2024") || (comp.series || "").indexOf("EasyPact CVS") >= 0;
-      var bodyFill = isCvs ? "#CBD5E1" : "#273244";
-      var bodyStroke = isCvs ? "#64748B" : "#64748B";
-      var labelFill = isCvs ? "#0F172A" : "#F8FAFC";
+      var isNsx = !isNsxm && !isCvs && (comp.catalog_source === "LVPED217032EN" || (comp.series || "").indexOf("ComPact NSX") >= 0);
       var pCount = Math.min(4, Math.max(3, poles));
-      for (var k = 0; k < pCount; k++) {
-        var lugX = pCount === 4 ? (24 + k * 14) : (28 + k * 18);
-        body += '<rect x="' + lugX + '" y="4" width="6" height="5" fill="#D97736"/>';
-        body += '<rect x="' + lugX + '" y="87" width="6" height="5" fill="#D97736"/>';
-      }
-      body += '<rect x="17" y="8" width="62" height="80" rx="5" fill="' + bodyFill + '" stroke="' + bodyStroke + '" stroke-width="2"/>';
-      body += '<rect x="17" y="15" width="62" height="5" fill="' + accent + '"/>';
-      body += '<rect x="25" y="34" width="46" height="30" rx="3" fill="' + (isCvs ? "#94A3B8" : "#1E293B") + '" stroke="#475569"/>';
-      body += '<rect x="37" y="42" width="22" height="13" rx="2" fill="#0F172A" stroke="#CBD5E1"/>';
-      if ((comp.series || "").indexOf("ETS") >= 0 || (comp.series || "").indexOf("MicroLogic") >= 0) {
-        body += '<rect x="27" y="67" width="24" height="10" rx="1.5" fill="#0F172A" stroke="#3DCD58" stroke-width="0.9"/>';
-        body += '<circle cx="33" cy="72" r="2.2" fill="#3DCD58"/><circle cx="43" cy="72" r="2.2" fill="#38BDF8"/>';
+
+      if (isNsxm) {
+        var isVigiM = vs === "nsxm_vigi" || (comp.series || "").indexOf("Vigi") >= 0;
+        var isNaM = vs === "nsxm_na" || (comp.series || "").indexOf("NA") >= 0;
+        // Authentic ComPact NSXm: Dark charcoal body + iconic bright Schneider Green EverLink top/bottom terminal blocks
+        body += '<rect x="16" y="7" width="64" height="82" rx="4" fill="#3B3E44" stroke="#64748B" stroke-width="1.8"/>';
+        body += '<rect x="18" y="8" width="60" height="12" rx="2" fill="#16A34A"/>';
+        body += '<rect x="18" y="76" width="60" height="12" rx="2" fill="#16A34A"/>';
+        for (var mk = 0; mk < pCount; mk++) {
+          var mx = pCount === 4 ? (24 + mk * 15) : (27 + mk * 20);
+          body += '<circle cx="' + mx + '" cy="14" r="3.2" fill="#0F172A" stroke="#86EFAC" stroke-width="0.8"/>';
+          body += '<circle cx="' + mx + '" cy="82" r="3.2" fill="#0F172A" stroke="#86EFAC" stroke-width="0.8"/>';
+        }
+        // Left nameplate + toggle on right-center
+        body += '<rect x="21" y="25" width="29" height="28" rx="2" fill="#1E293B" stroke="#475569"/>';
+        body += '<text x="35.5" y="34" text-anchor="middle" font-size="6.5" font-family="sans-serif" font-weight="bold" fill="#F8FAFC">NSXm</text>';
+        body += '<text x="35.5" y="44" text-anchor="middle" font-size="7.5" font-family="sans-serif" font-weight="bold" fill="#4ADE80">' + escapeXml(comp.rated_amps + (isNaM ? "NA" : "A")) + '</text>';
+        body += '<rect x="53" y="25" width="20" height="28" rx="2" fill="#111827" stroke="#64748B"/>';
+        body += '<rect x="55" y="34" width="16" height="10" rx="1.5" fill="#0F172A" stroke="#CBD5E1" stroke-width="0.9"/>';
+        body += '<rect x="57" y="27" width="12" height="4" fill="#22C55E"/>';
+        if (isVigiM) {
+          body += '<rect x="21" y="57" width="14" height="7" rx="1" fill="#FACC15"/>';
+          body += '<text x="28" y="62.5" text-anchor="middle" font-size="5.5" font-family="sans-serif" font-weight="bold" fill="#0F172A">Vigi</text>';
+          body += '<rect x="37" y="56" width="26" height="17" rx="2" fill="#22C55E" stroke="#14532D"/>';
+          body += '<circle cx="44" cy="64" r="3.5" fill="#0F172A" stroke="#DCFCE7" stroke-width="0.8"/>';
+          body += '<circle cx="55" cy="64" r="3.5" fill="#0F172A" stroke="#DCFCE7" stroke-width="0.8"/>';
+          body += '<circle cx="69" cy="64" r="3.8" fill="#FACC15" stroke="#0F172A" stroke-width="0.8"/>';
+        } else {
+          body += '<rect x="21" y="57" width="52" height="15" rx="2" fill="#1F2937" stroke="#475569"/>';
+          body += '<circle cx="33" cy="64.5" r="4" fill="#0F172A" stroke="#94A3B8" stroke-width="0.9"/>';
+          body += '<circle cx="48" cy="64.5" r="4" fill="#0F172A" stroke="#94A3B8" stroke-width="0.9"/>';
+          body += '<circle cx="64" cy="64.5" r="2.6" fill="#EF4444"/>';
+        }
+      } else if (isNsx) {
+        var serStr = comp.series || "";
+        var isLcd = vs === "nsx_ml5" || serStr.indexOf("5.2") >= 0 || serStr.indexOf("5.3") >= 0;
+        var isMl2 = vs === "nsx_ml2" || serStr.indexOf("2.2") >= 0 || serStr.indexOf("2.3") >= 0;
+        var isVigiX = vs === "nsx_vigi" || serStr.indexOf("Vigi") >= 0;
+        // Top & bottom pole lugs + barrier slots
+        for (var nxk = 0; nxk < pCount; nxk++) {
+          var nLx = pCount === 4 ? (23 + nxk * 14.5) : (27 + nxk * 18);
+          body += '<rect x="' + nLx + '" y="4" width="6" height="5" fill="#D97736"/>';
+          body += '<rect x="' + nLx + '" y="87" width="6" height="5" fill="#D97736"/>';
+        }
+        body += '<rect x="16" y="8" width="64" height="80" rx="4" fill="#373B42" stroke="#64748B" stroke-width="1.8"/>';
+        body += '<rect x="16" y="13" width="64" height="4.5" fill="' + accent + '"/>';
+        // Left nameplate & Schneider badge
+        body += '<rect x="20" y="21" width="56" height="10" rx="1.5" fill="#1E293B"/>';
+        body += '<text x="48" y="28.5" text-anchor="middle" font-size="7.2" font-family="sans-serif" font-weight="bold" fill="#F8FAFC">NSX ' + comp.rated_amps + 'A</text>';
+        // Central stepped toggle housing with green/red indicator & yellow trip button
+        body += '<rect x="25" y="34" width="46" height="23" rx="3" fill="#1F242D" stroke="#475569"/>';
+        body += '<rect x="37" y="38" width="22" height="14" rx="2" fill="#0B0F19" stroke="#CBD5E1"/>';
+        body += '<rect x="42" y="35" width="12" height="3.5" fill="#22C55E"/>';
+        body += '<circle cx="64" cy="49" r="2.8" fill="#FACC15"/>';
+        // Lower Trip Unit faceplate matching MicroLogic 5.2/5.3 LCD, 2.2/2.3 dials, Vigi 4.2/4.3, or TM-D
+        if (isLcd) {
+          body += '<rect x="21" y="60" width="54" height="23" rx="2" fill="#E2E8F0" stroke="#475569"/>';
+          body += '<rect x="31" y="63" width="38" height="12" rx="1.5" fill="#A3B18A" stroke="#334155"/>';
+          body += '<text x="50" y="72" text-anchor="middle" font-size="8" font-family="monospace" font-weight="bold" fill="#0F172A">' + comp.rated_amps + 'A</text>';
+          body += '<rect x="24" y="77" width="14" height="4" rx="1" fill="#0F172A"/>';
+          body += '<rect x="58" y="77" width="12" height="4" rx="1" fill="#0F172A"/>';
+        } else if (isVigiX) {
+          body += '<rect x="21" y="60" width="54" height="23" rx="2" fill="#1E293B" stroke="#475569"/>';
+          body += '<rect x="33" y="62" width="32" height="18" rx="2" fill="#22C55E" stroke="#14532D"/>';
+          body += '<circle cx="42" cy="70" r="3.5" fill="#0F172A" stroke="#DCFCE7" stroke-width="0.8"/>';
+          body += '<circle cx="54" cy="70" r="3.5" fill="#0F172A" stroke="#DCFCE7" stroke-width="0.8"/>';
+          body += '<circle cx="69" cy="72" r="3" fill="#FACC15"/>';
+        } else if (isMl2) {
+          body += '<rect x="21" y="60" width="54" height="23" rx="2" fill="#E2E8F0" stroke="#475569"/>';
+          body += '<circle cx="29" cy="71" r="4" fill="#334155"/>';
+          body += '<circle cx="42" cy="71" r="3.5" fill="#2563EB" stroke="#0F172A" stroke-width="0.8"/>';
+          body += '<circle cx="53" cy="71" r="3.5" fill="#2563EB" stroke="#0F172A" stroke-width="0.8"/>';
+          body += '<circle cx="64" cy="71" r="3.5" fill="#2563EB" stroke="#0F172A" stroke-width="0.8"/>';
+        } else {
+          body += '<rect x="21" y="60" width="54" height="23" rx="2" fill="#CBD5E1" stroke="#475569"/>';
+          body += '<circle cx="38" cy="71" r="4.5" fill="#0F172A" stroke="#64748B" stroke-width="1"/>';
+          body += '<circle cx="56" cy="71" r="4.5" fill="#0F172A" stroke="#64748B" stroke-width="1"/>';
+        }
       } else {
-        body += '<circle cx="35" cy="72" r="5" fill="#0F172A" stroke="#CBD5E1" stroke-width="1.2"/>';
+        var bodyFill = isCvs ? "#CBD5E1" : "#273244";
+        var bodyStroke = "#64748B";
+        var labelFill = isCvs ? "#0F172A" : "#F8FAFC";
+        for (var k = 0; k < pCount; k++) {
+          var lugX = pCount === 4 ? (24 + k * 14) : (28 + k * 18);
+          body += '<rect x="' + lugX + '" y="4" width="6" height="5" fill="#D97736"/>';
+          body += '<rect x="' + lugX + '" y="87" width="6" height="5" fill="#D97736"/>';
+        }
+        body += '<rect x="17" y="8" width="62" height="80" rx="5" fill="' + bodyFill + '" stroke="' + bodyStroke + '" stroke-width="2"/>';
+        body += '<rect x="17" y="15" width="62" height="5" fill="' + accent + '"/>';
+        body += '<rect x="25" y="34" width="46" height="30" rx="3" fill="' + (isCvs ? "#94A3B8" : "#1E293B") + '" stroke="#475569"/>';
+        body += '<rect x="37" y="42" width="22" height="13" rx="2" fill="#0F172A" stroke="#CBD5E1"/>';
+        if ((comp.series || "").indexOf("ETS") >= 0 || (comp.series || "").indexOf("MicroLogic") >= 0) {
+          body += '<rect x="27" y="67" width="24" height="10" rx="1.5" fill="#0F172A" stroke="#3DCD58" stroke-width="0.9"/>';
+          body += '<circle cx="33" cy="72" r="2.2" fill="#3DCD58"/><circle cx="43" cy="72" r="2.2" fill="#38BDF8"/>';
+        } else {
+          body += '<circle cx="35" cy="72" r="5" fill="#0F172A" stroke="#CBD5E1" stroke-width="1.2"/>';
+        }
+        body += '<circle cx="62" cy="72" r="3" fill="#EF4444"/>';
+        body += '<text x="48" y="29" text-anchor="middle" font-size="8" font-family="sans-serif" font-weight="bold" fill="' + labelFill + '">' + (isCvs ? "CVS " : "NSX ") + comp.rated_amps + 'A</text>';
       }
-      body += '<circle cx="62" cy="72" r="3" fill="#EF4444"/>';
-      body += '<text x="48" y="29" text-anchor="middle" font-size="8" font-family="sans-serif" font-weight="bold" fill="' + labelFill + '">' + (isCvs ? "CVS " : "NSX ") + comp.rated_amps + 'A</text>';
     } else if (cat === "acb") {
       body += '<rect x="8" y="10" width="80" height="76" rx="4" fill="#1E293B" stroke="#94A3B8" stroke-width="2"/>';
       body += '<rect x="14" y="16" width="68" height="4" fill="' + accent + '"/>';

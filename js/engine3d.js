@@ -563,12 +563,16 @@
 
   Engine.prototype._getComponentVisualColors = function (spec) {
     var sch = (spec.manufacturer || "").toLowerCase().indexOf("schneider") >= 0;
-    var isCvs = (spec.catalog_source === "LVED210011EN-2024") || (spec.series || "").indexOf("EasyPact CVS") >= 0;
+    var vs = spec.visual_style || "";
+    var ser = spec.series || "";
+    var isNsxm = vs.indexOf("nsxm_") === 0 || ser.indexOf("NSXm") >= 0;
+    var isCvs = (spec.catalog_source === "LVED210011EN-2024") || ser.indexOf("EasyPact CVS") >= 0;
+    var isNsx = !isNsxm && !isCvs && (spec.catalog_source === "LVPED217032EN" || ser.indexOf("ComPact NSX") >= 0);
     var accent = sch ? "#3DCD58" : ((spec.manufacturer || "").toLowerCase().indexOf("abb") >= 0 ? "#EF4444" : "#06B6D4");
     var bodyMap = {
       mcb: "#E2E8F0",
       rccb: "#E2E8F0",
-      mccb: isCvs ? "#CBD5E1" : "#2D3748",
+      mccb: isCvs ? "#CBD5E1" : (isNsxm ? "#3B3E44" : (isNsx ? "#373B42" : "#2D3748")),
       acb: "#1E293B",
       contactor: "#334155",
       overload: "#475569",
@@ -578,7 +582,7 @@
       meter: "#1F2937",
       terminal: (spec.part_number || "").indexOf("PE") >= 0 ? "#22C55E" : "#94A3B8"
     };
-    return { body: bodyMap[spec.category] || "#475569", accent: accent, isCvs: isCvs };
+    return { body: bodyMap[spec.category] || "#475569", accent: accent, isCvs: isCvs, isNsxm: isNsxm, isNsx: isNsx };
   };
 
   Engine.prototype._drawComponentFaceplate = function (ctx, state, comp, spec, isSelected, isColliding, dimFactor) {
@@ -622,20 +626,81 @@
       quad(0.18, 0.42, 0.82, 0.58, "#0F172A", "#334155");
       if (spec.category === "rccb") quad(0.12, 0.24, 0.38, 0.34, "#F59E0B", null);
     } else if (spec.category === "mccb" || spec.category === "acb") {
-      var isCvsF = colors.isCvs;
-      quad(0.14, 0.25, 0.86, 0.72, isCvsF ? "#94A3B8" : "#1E293B", "#475569");
-      quad(0.32, 0.38, 0.68, 0.56, "#090D16", "#CBD5E1");
-      if (isCvsF) {
-        var isEts = (spec.series || "").indexOf("ETS") >= 0;
-        quad(0.18, 0.62, 0.54, 0.70, "#0F172A", isEts ? "#3DCD58" : "#64748B");
-        var polesC = Math.min(4, Math.max(3, spec.poles || 3));
+      var vs = spec.visual_style || "";
+      var ser = spec.series || "";
+      var polesC = Math.min(4, Math.max(3, spec.poles || 3));
+      if (colors.isNsxm) {
+        var isVigiM = vs === "nsxm_vigi" || ser.indexOf("Vigi") >= 0;
+        // Bright Schneider Green EverLink top & bottom terminal collars
+        quad(0.03, 0.02, 0.97, 0.15, "#16A34A", "#14532D");
+        quad(0.03, 0.85, 0.97, 0.98, "#16A34A", "#14532D");
+        for (var mk = 0; mk < polesC; mk++) {
+          var mu = 0.08 + mk * (0.84 / polesC) + 0.05;
+          quad(mu, 0.04, mu + 0.10, 0.12, "#0F172A", "#86EFAC");
+          quad(mu, 0.88, mu + 0.10, 0.96, "#0F172A", "#86EFAC");
+        }
+        // Left nameplate + Right toggle & green ON flag
+        quad(0.08, 0.21, 0.46, 0.56, "#1E293B", "#475569");
+        quad(0.50, 0.21, 0.90, 0.56, "#111827", "#64748B");
+        quad(0.56, 0.31, 0.84, 0.46, "#090D16", "#CBD5E1");
+        quad(0.58, 0.23, 0.82, 0.29, "#22C55E", null);
+        if (isVigiM) {
+          quad(0.08, 0.61, 0.28, 0.72, "#FACC15", "#78350F");
+          quad(0.30, 0.59, 0.78, 0.81, "#22C55E", "#14532D");
+          quad(0.81, 0.65, 0.91, 0.77, "#FACC15", "#0F172A");
+        } else {
+          quad(0.08, 0.60, 0.90, 0.79, "#1F2937", "#475569");
+          quad(0.70, 0.65, 0.83, 0.74, "#EF4444", null);
+        }
+      } else if (colors.isNsx) {
+        var isLcd = vs === "nsx_ml5" || ser.indexOf("5.2") >= 0 || ser.indexOf("5.3") >= 0;
+        var isMl2 = vs === "nsx_ml2" || ser.indexOf("2.2") >= 0 || ser.indexOf("2.3") >= 0;
+        var isVigiX = vs === "nsx_vigi" || ser.indexOf("Vigi") >= 0;
         for (var pk = 0; pk < polesC; pk++) {
           var u0 = 0.08 + pk * (0.84 / polesC) + 0.04;
           quad(u0, -0.03, u0 + 0.09, 0.03, "#D97736", null);
           quad(u0, 0.97, u0 + 0.09, 1.03, "#D97736", null);
         }
+        // Central toggle window + green indicator + yellow trip dot
+        quad(0.16, 0.28, 0.84, 0.56, "#1F242D", "#475569");
+        quad(0.32, 0.34, 0.68, 0.50, "#090D16", "#CBD5E1");
+        quad(0.38, 0.29, 0.62, 0.33, "#22C55E", null);
+        quad(0.71, 0.44, 0.80, 0.52, "#FACC15", null);
+        // Trip Unit Faceplate matching catalog photo
+        if (isLcd) {
+          quad(0.14, 0.59, 0.86, 0.82, "#E2E8F0", "#475569");
+          quad(0.24, 0.62, 0.78, 0.74, "#A3B18A", "#334155");
+          quad(0.18, 0.76, 0.36, 0.80, "#0F172A", null);
+          quad(0.64, 0.76, 0.82, 0.80, "#0F172A", null);
+        } else if (isVigiX) {
+          quad(0.14, 0.59, 0.86, 0.82, "#1E293B", "#475569");
+          quad(0.28, 0.61, 0.72, 0.80, "#22C55E", "#14532D");
+          quad(0.75, 0.67, 0.84, 0.76, "#FACC15", null);
+        } else if (isMl2) {
+          quad(0.14, 0.59, 0.86, 0.82, "#E2E8F0", "#475569");
+          quad(0.34, 0.65, 0.46, 0.76, "#2563EB", "#0F172A");
+          quad(0.50, 0.65, 0.62, 0.76, "#2563EB", "#0F172A");
+          quad(0.66, 0.65, 0.78, 0.76, "#2563EB", "#0F172A");
+        } else {
+          quad(0.14, 0.59, 0.86, 0.82, "#CBD5E1", "#475569");
+          quad(0.28, 0.65, 0.44, 0.76, "#0F172A", "#64748B");
+          quad(0.56, 0.65, 0.72, 0.76, "#0F172A", "#64748B");
+        }
+      } else {
+        var isCvsF = colors.isCvs;
+        quad(0.14, 0.25, 0.86, 0.72, isCvsF ? "#94A3B8" : "#1E293B", "#475569");
+        quad(0.32, 0.38, 0.68, 0.56, "#090D16", "#CBD5E1");
+        if (isCvsF) {
+          var isEts = ser.indexOf("ETS") >= 0;
+          quad(0.18, 0.62, 0.54, 0.70, "#0F172A", isEts ? "#3DCD58" : "#64748B");
+          for (var pk2 = 0; pk2 < polesC; pk2++) {
+            var u02 = 0.08 + pk2 * (0.84 / polesC) + 0.04;
+            quad(u02, -0.03, u02 + 0.09, 0.03, "#D97736", null);
+            quad(u02, 0.97, u02 + 0.09, 1.03, "#D97736", null);
+          }
+        }
+        quad(0.64, 0.62, 0.78, 0.70, "#EF4444", null);
       }
-      quad(0.64, 0.62, 0.78, 0.70, "#EF4444", null);
     } else if (spec.category === "vfd") {
       quad(0.14, 0.18, 0.86, 0.44, "#020617", "#475569");
       quad(0.24, 0.25, 0.76, 0.36, "#EF4444", null);
@@ -1047,8 +1112,38 @@
         ctx.globalAlpha = trace ? (isTr ? 1.0 : 0.22) : 1.0;
         ctx.fillStyle = colors.body;
         ctx.fillRect(cp.sx, cp.sy, cw, ch);
-        ctx.fillStyle = colors.accent;
-        ctx.fillRect(cp.sx, cp.sy + ch * 0.06, cw, Math.max(2, ch * 0.08));
+        if (colors.isNsxm) {
+          ctx.fillStyle = "#16A34A";
+          ctx.fillRect(cp.sx + cw * 0.04, cp.sy + ch * 0.02, cw * 0.92, ch * 0.12);
+          ctx.fillRect(cp.sx + cw * 0.04, cp.sy + ch * 0.86, cw * 0.92, ch * 0.12);
+          if ((spec.visual_style || "") === "nsxm_vigi" || (spec.series || "").indexOf("Vigi") >= 0) {
+            ctx.fillStyle = "#22C55E";
+            ctx.fillRect(cp.sx + cw * 0.26, cp.sy + ch * 0.62, cw * 0.52, ch * 0.20);
+            ctx.fillStyle = "#FACC15";
+            ctx.fillRect(cp.sx + cw * 0.08, cp.sy + ch * 0.64, cw * 0.15, ch * 0.10);
+          }
+          ctx.fillStyle = "#0F172A";
+          ctx.fillRect(cp.sx + cw * 0.52, cp.sy + ch * 0.28, cw * 0.34, ch * 0.22);
+        } else if (colors.isNsx) {
+          ctx.fillStyle = colors.accent;
+          ctx.fillRect(cp.sx, cp.sy + ch * 0.06, cw, Math.max(2, ch * 0.05));
+          ctx.fillStyle = "#0F172A";
+          ctx.fillRect(cp.sx + cw * 0.28, cp.sy + ch * 0.34, cw * 0.44, ch * 0.18);
+          var nVs = spec.visual_style || "";
+          if (nVs === "nsx_ml5") {
+            ctx.fillStyle = "#A3B18A";
+            ctx.fillRect(cp.sx + cw * 0.22, cp.sy + ch * 0.61, cw * 0.56, ch * 0.16);
+          } else if (nVs === "nsx_vigi") {
+            ctx.fillStyle = "#22C55E";
+            ctx.fillRect(cp.sx + cw * 0.24, cp.sy + ch * 0.61, cw * 0.48, ch * 0.18);
+          } else {
+            ctx.fillStyle = "#E2E8F0";
+            ctx.fillRect(cp.sx + cw * 0.18, cp.sy + ch * 0.61, cw * 0.64, ch * 0.18);
+          }
+        } else {
+          ctx.fillStyle = colors.accent;
+          ctx.fillRect(cp.sx, cp.sy + ch * 0.06, cw, Math.max(2, ch * 0.08));
+        }
         ctx.strokeStyle = isCol ? "#EF4444" : (isSel ? "#38BDF8" : "#0F172A");
         ctx.lineWidth = isCol || isSel ? 2.4 : 1.1;
         ctx.strokeRect(cp.sx, cp.sy, cw, ch);
@@ -1058,7 +1153,7 @@
           ctx.font = "bold " + Math.max(8, Math.min(11, Math.round(cw * 0.25))) + "px sans-serif";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(comp.tag, cp.sx + cw / 2, cp.sy + ch * 0.5);
+          ctx.fillText(comp.tag, cp.sx + cw / 2, cp.sy + (colors.isNsxm || colors.isNsx ? ch * 0.23 : ch * 0.5));
         }
         ctx.restore();
 

@@ -53,11 +53,23 @@ for (const rel of [
 
 const PS = sandbox.PanelStudio;
 const all = PS.Catalog.getAllComponents();
-assert.strictEqual(all.length, 76, "Expected 76 catalog components");
+assert.strictEqual(all.length, 124, "Expected 124 catalog components");
 const cvs2024 = all.filter((c) => c.catalog_source === "LVED210011EN-2024");
 assert.strictEqual(cvs2024.length, 29, "Expected 29 EasyPact CVS 2024 SKUs");
+const nsx2019 = all.filter((c) => c.catalog_source === "LVPED217032EN");
+assert.strictEqual(nsx2019.length, 53, "Expected 53 ComPact NSX & NSXm LVPED217032EN SKUs");
 
-for (const preset of ["easypact_cvs_630a", "mcc_400a", "smdb_250a", "blank_600x800"]) {
+// Verify exact official dimensions & SVGs from LVPED217032EN
+const xm160 = PS.Catalog.findComponent("LV426309");
+assert.strictEqual(`${xm160.width_mm}x${xm160.height_mm}x${xm160.depth_mm}`, "81x137x80", "LV426309 dims");
+const xmVigi = PS.Catalog.findComponent("LV426722");
+assert.strictEqual(`${xmVigi.width_mm}x${xmVigi.height_mm}x${xmVigi.depth_mm}`, "108x144x80", "LV426722 dims");
+const nsx630Lcd = PS.Catalog.findComponent("LV432878");
+assert.strictEqual(`${nsx630Lcd.width_mm}x${nsx630Lcd.height_mm}x${nsx630Lcd.depth_mm}`, "140x255x110", "LV432878 dims");
+assert.ok(PS.Catalog.generateComponentSvgDataUri(xmVigi).includes("Vigi"), "NSXm Vigi SVG");
+assert.ok(PS.Catalog.generateComponentSvgDataUri(nsx630Lcd).includes("630A"), "NSX630 LCD SVG");
+
+for (const preset of ["easypact_cvs_630a", "compact_nsx_630a", "mcc_400a", "smdb_250a", "blank_600x800"]) {
   PS.State.loadPreset(preset);
   const cols = PS.State.detectCollisions();
   const clr = PS.State.detectSafetyClearanceViolations();
@@ -82,7 +94,15 @@ assert.ok(PS.Exporters.buildBomCsv(st).length > 100, "BOM CSV check");
 assert.ok(PS.Exporters.buildWireCutListCsv(st).length > 100, "WireCutList CSV check");
 assert.ok(PS.Exporters.buildCncDrillingCsv(st).length > 100, "CNC CSV check");
 assert.strictEqual(JSON.parse(PS.Exporters.buildAiEngPanelJson(st)).components.length, 32, "AIENGPANEL JSON count");
-assert.strictEqual(JSON.parse(PS.Exporters.buildUnifiedCatalogJson()).components.length, 76, "Unified catalog count");
+assert.strictEqual(JSON.parse(PS.Exporters.buildUnifiedCatalogJson()).components.length, 124, "Unified catalog count");
+
+// AI Copilot NSXm matching test
+const addXm = PS.AICopilot.executeLocalCommand("أضف قاطع NSXm160F");
+assert.strictEqual(addXm.appliedCount, 1, "AI add NSXm160F applies");
+assert.ok(addXm.text.includes("LV426309"), "AI matched LV426309 for NSXm160F");
+const addXmVigi = PS.AICopilot.executeLocalCommand("أضف قاطع NSXm Vigi 100A");
+assert.strictEqual(addXmVigi.appliedCount, 1, "AI add NSXm Vigi 100A applies");
+assert.ok(addXmVigi.text.includes("LV426722"), "AI matched LV426722 for NSXm Vigi 100A");
 
 // Busbar full control + AI Copilot help/busbar tests
 const barCountBefore = st.busbars.length;

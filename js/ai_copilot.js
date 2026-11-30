@@ -146,11 +146,15 @@
     var want4P = /\b4\s*P\b|4\s*أقطاب|رباعي/i.test(q);
     var wantBS = /100BS|\bBS\b/i.test(q);
     var wantETS = /\bETS\b|ELECTRONIC|إلكتروني|الكتروني/i.test(q);
-    var wantCVS = /\bCVS\b|EASYPACT/i.test(q);
+    var wantCVS = /\bCVS/i.test(q) || /EASYPACT/i.test(q);
+    var wantNsxm = /NSXM/i.test(q);
+    var wantNsx = /\bNSX/i.test(q);
+    var wantVigi = /VIGI|تسريب|4\.1|4\.2|4\.3/i.test(q);
+    var wantLcd = /\bLCD\b|5\.2|5\.3|MICROLOGIC\s*5/i.test(q);
     var wantContactor = /CONTACTOR|كونتاكتور|LC1D/i.test(q);
     var wantMcb = /\bMCB\b|فرعي|ACTI9|IC60/i.test(q);
     var wantVfd = /\bVFD\b|إنفرتر|انفرتر|ATV/i.test(q);
-    var ampMatch = q.match(/\b(6|10|16|20|25|32|40|50|63|80|100|125|160|200|250|320|400|500|630|800|1600)\s*A?\b/);
+    var ampMatch = q.match(/(?:CVS|NSXM|NSX)?\s*(6|10|16|20|25|32|40|50|63|80|100|125|160|200|250|320|400|500|570|630|800|1600)\s*(?:[BFNH])?\s*A?\b/);
     var wantAmps = ampMatch ? parseInt(ampMatch[1], 10) : 0;
 
     var best = null;
@@ -159,8 +163,18 @@
       var sp = all[j];
       var hay = (sp.part_number + " " + sp.series + " " + sp.category).toUpperCase();
       var score = 0;
-      if (sp.catalog_source === "LVED210011EN-2024") score += 12;
-      if (wantCVS && hay.indexOf("EASYPACT CVS") >= 0) score += 40;
+      if (sp.catalog_source === "LVED210011EN-2024" || sp.catalog_source === "LVPED217032EN") score += 12;
+      if (wantCVS && hay.indexOf("EASYPACT CVS") >= 0) score += 45;
+      if (wantNsxm && hay.indexOf("NSXM") >= 0) score += 55;
+      else if (wantNsxm && hay.indexOf("NSXM") < 0) score -= 25;
+      if (wantNsx && !wantNsxm && hay.indexOf("COMPACT NSX") >= 0 && hay.indexOf("NSXM") < 0) score += 45;
+      if (wantVigi && hay.indexOf("VIGI") >= 0) score += 45;
+      else if (wantVigi && hay.indexOf("VIGI") < 0) score -= 15;
+      else if (!wantVigi && hay.indexOf("VIGI") >= 0) score -= 12;
+      if (wantLcd && (hay.indexOf("5.2") >= 0 || hay.indexOf("5.3") >= 0 || hay.indexOf("LCD") >= 0)) score += 40;
+      if (/\d+F\b/i.test(q) && sp.icu_ka === 36) score += 12;
+      if (/\d+N\b/i.test(q) && sp.icu_ka === 50) score += 12;
+      if (/\d+H\b/i.test(q) && sp.icu_ka === 70) score += 12;
       if (wantBS && hay.indexOf("CVS100BS") >= 0) score += 60;
       else if (wantBS && hay.indexOf("CVS100BS") < 0) score -= 25;
       if (wantETS && hay.indexOf("ETS") >= 0) score += 35;
@@ -425,7 +439,7 @@
     }
 
     // 9. Add Component (EasyPact CVS / Acti9 / TeSys / Part Number)
-    if (/أضف|اضف|ضف|ضع|ركب|حط|هات|عايز|add|place|insert|LV\d{6}|CVS|NSX|LC1D|ATV|A9F/i.test(txt)) {
+    if (/أضف|اضف|ضف|ضع|ركب|حط|هات|عايز|add|place|insert|LV\d{6}|CVS|NSX|VIGI|MICROLOGIC|LC1D|ATV|A9F/i.test(txt)) {
       var matchedSpec = findBestComponentMatch(txt);
       if (matchedSpec) {
         var addedC = ROOT.State.addComponent(matchedSpec.part_number);

@@ -6,6 +6,7 @@
   var CATEGORIES = [
     { id: "ALL", ar: "الكل", en: "All" },
     { id: "cvs2024", ar: "EasyPact CVS 2024", en: "EasyPact CVS 2024" },
+    { id: "nsx2019", ar: "ComPact NSX/NSXm", en: "ComPact NSX/NSXm" },
     { id: "mcb", ar: "MCB قواطع فرعية", en: "MCB" },
     { id: "mccb", ar: "MCCB قواطع رئيسية", en: "MCCB" },
     { id: "acb", ar: "ACB قواطع هواء", en: "ACB" },
@@ -88,6 +89,8 @@
       if (uiState.activeBrand !== "ALL" && c.manufacturer !== uiState.activeBrand) return false;
       if (uiState.activeCategory === "cvs2024") {
         if (c.catalog_source !== "LVED210011EN-2024") return false;
+      } else if (uiState.activeCategory === "nsx2019") {
+        if (c.catalog_source !== "LVPED217032EN") return false;
       } else if (uiState.activeCategory !== "ALL" && c.category !== uiState.activeCategory) {
         return false;
       }
@@ -128,7 +131,11 @@
 
         var pnRow = document.createElement("div");
         pnRow.className = "cat-pn";
-        var cvsTag = comp.catalog_source === "LVED210011EN-2024" ? '<span class="cvs-badge">CVS 2024</span>' : '';
+        var cvsTag = comp.catalog_source === "LVED210011EN-2024"
+          ? '<span class="cvs-badge">CVS 2024</span>'
+          : (comp.catalog_source === "LVPED217032EN"
+            ? '<span class="cvs-badge" style="background:' + ((comp.series || "").indexOf("NSXm") >= 0 ? '#0f766e' : '#1d4ed8') + ';color:#f8fafc;">' + ((comp.series || "").indexOf("NSXm") >= 0 ? 'NSXm' : 'NSX') + '</span>'
+            : '');
         pnRow.innerHTML = '<span>' + escapeHtml(comp.part_number) + '</span>' +
           '<span style="display:flex;gap:4px;align-items:center;">' + cvsTag +
           '<span style="color:var(--accent-blue); font-size:10.5px;">' + comp.rated_amps + 'A ' + comp.poles + 'P</span></span>';

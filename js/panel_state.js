@@ -1344,6 +1344,68 @@
       addWireInternal(psuC.uid, "LOAD", plcC.uid, "LINE", "CTRL", 1.5, "24V+", 1);
       addWireInternal(plcC.uid, "LOAD", cKa1.uid, "LINE", "CTRL", 1.0, "Q0.0", 2);
       addWireInternal(cKa1.uid, "LOAD", cKm3.uid, "LINE-P1", "CTRL", 1.0, "K-3", -2);
+    } else if (presetName === "compact_nsx_630a") {
+      state.panelName = "MDB-COMPACT-NSX-630A";
+      state.enclosure = cloneJson(ROOT.Catalog.ENCLOSURES[4]); // Spacial SF 1000x2000x600
+      buildChassisGeometry(state.enclosure);
+
+      // Top Incoming Zone: NSX630F MicroLogic 5.3 A LCD + NSX400F ML 5.3 A LCD + Metering/PLC
+      var nMain = addDirectPresetComp("QFMAIN", "LV432878", 85, 1538, null);
+      var nSub400 = addDirectPresetComp("QF_NSX400", "LV432678", 265, 1538, null);
+      var nPm = addDirectPresetComp("PM1", "METSEPM5350", 460, 1620, null);
+      var nPsu = addDirectPresetComp("PSU1", "ABLS1A24050", 600, 1600, null);
+      var nPlc = addDirectPresetComp("PLC1", "TM221CE24R", 680, 1620, null);
+
+      // Main 630A Copper Busbars + 45mm Pitch Droppers to NSX630F
+      addPresetBusbar("BB-L1", "L1", "60x10 Cu", [{ x: 90, y: 1425 }, { x: 825, y: 1425 }], 58);
+      addPresetBusbar("BB-L2", "L2", "60x10 Cu", [{ x: 90, y: 1365 }, { x: 825, y: 1365 }], 48);
+      addPresetBusbar("BB-L3", "L3", "60x10 Cu", [{ x: 90, y: 1305 }, { x: 825, y: 1305 }], 38);
+      addPresetBusbar("DROP-L1", "L1", "40x10 Cu", [{ x: 110, y: 1555 }, { x: 110, y: 1425 }], 58);
+      addPresetBusbar("DROP-L2", "L2", "40x10 Cu", [{ x: 155, y: 1555 }, { x: 155, y: 1365 }], 48);
+      addPresetBusbar("DROP-L3", "L3", "40x10 Cu", [{ x: 200, y: 1555 }, { x: 200, y: 1305 }], 38);
+
+      // DIN Rail 1 (y=1155): ComPact NSXm EverLink DIN-rail Feeders + Acti9 MCBs
+      var nR1y = state.rails[0].y_mm;
+      var nXm1 = addDirectPresetComp("QF_XM160", "LV426309", 80, nR1y - 68.5, state.rails[0].id);
+      var nXmV = addDirectPresetComp("QFV_XM100", "LV426722", 180, nR1y - 72.0, state.rails[0].id);
+      var nXm2 = addDirectPresetComp("QF_XM63", "LV426305", 308, nR1y - 68.5, state.rails[0].id);
+      var nXmNa = addDirectPresetComp("QS_XM100", "LV426601", 408, nR1y - 68.5, state.rails[0].id);
+      var nQf1 = addDirectPresetComp("QF1", "A9F74332", 520, nR1y - 42.5, state.rails[0].id);
+      var nQf2 = addDirectPresetComp("QF2", "A9F74120", 590, nR1y - 42.5, state.rails[0].id);
+
+      // DIN Rail 2 (y=965): Control / Motor Starters
+      var nR2y = state.rails[1].y_mm;
+      var nKm1 = addDirectPresetComp("KM1", "LC1D65A", 80, nR2y - 61, state.rails[1].id);
+      var nKm2 = addDirectPresetComp("KM2", "LC1D32", 155, nR2y - 42.5, state.rails[1].id);
+      var nFr1 = addDirectPresetComp("FR1", "LRD32", 215, nR2y - 33, state.rails[1].id);
+      var nKpr = addDirectPresetComp("KPR1", "RM22TR33", 295, nR2y - 45, state.rails[1].id);
+      var nKa1 = addDirectPresetComp("KA1", "RXM4AB2BD", 340, nR2y - 39.5, state.rails[1].id);
+
+      // ComPact NSX Sub-Feeder Backplate Bank (y=400 clear zone with D1/D2 clearance)
+      var nNsx250V = addDirectPresetComp("QFV_NSX250", "LV433832", 85, 400, null);
+      var nNsx250L = addDirectPresetComp("QF_NSX250", "LV431860", 225, 400, null);
+      var nNsx160 = addDirectPresetComp("QF_NSX160", "LV430770", 365, 400, null);
+      var nNsx100L = addDirectPresetComp("QF_NSX100", "LV429880", 505, 400, null);
+
+      // Terminal Rail 4 (y=165)
+      var nR4y = state.rails[3].y_mm;
+      var nXt1 = addDirectPresetComp("XT1", "NSYTRV352-3W", 90, nR4y - 30.1, state.rails[3].id);
+      var nXt2 = addDirectPresetComp("XT2", "NSYTRV102-3W", 165, nR4y - 24, state.rails[3].id);
+      var nPe1 = addDirectPresetComp("PE1", "NSYTRV42PE", 230, nR4y - 24, state.rails[3].id);
+
+      addWireInternal(nMain.uid, "LOAD-P1", nPm.uid, "LINE-P1", "L1", 2.5, "PM-L1", -1);
+      addWireInternal(nMain.uid, "LOAD-P2", nPm.uid, "LINE-P2", "L2", 2.5, "PM-L2", 0);
+      addWireInternal(nSub400.uid, "LOAD-P1", nNsx250V.uid, "LINE-P1", "L1", 35, "N250-L1", -1);
+      addWireInternal(nSub400.uid, "LOAD-P2", nNsx250V.uid, "LINE-P2", "L2", 35, "N250-L2", 0);
+      addWireInternal(nSub400.uid, "LOAD-P3", nNsx250V.uid, "LINE-P3", "L3", 35, "N250-L3", 1);
+      addWireInternal(nXm1.uid, "LOAD-P1", nKm1.uid, "LINE-P1", "L1", 16, "M1-L1", -1);
+      addWireInternal(nXm1.uid, "LOAD-P2", nKm1.uid, "LINE-P2", "L2", 16, "M1-L2", 0);
+      addWireInternal(nXm1.uid, "LOAD-P3", nKm1.uid, "LINE-P3", "L3", 16, "M1-L3", 1);
+      addWireInternal(nXm2.uid, "LOAD-P1", nXt1.uid, "LINE-P1", "L1", 10, "XM2-L1", -1);
+      addWireInternal(nQf1.uid, "LOAD-P1", nKm2.uid, "LINE-P1", "L1", 6, "M2-L1", -1);
+      addWireInternal(nKm2.uid, "LOAD-P1", nFr1.uid, "LINE-P1", "L1", 6, "M2-T1", 0);
+      addWireInternal(nPsu.uid, "LOAD", nPlc.uid, "LINE", "CTRL", 1.5, "24V+", 1);
+      addWireInternal(nPlc.uid, "LOAD", nKa1.uid, "LINE", "CTRL", 1.0, "Q0.0", 2);
     } else if (presetName === "smdb_250a") {
       state.panelName = "SMDB-SCH-250A";
       state.enclosure = cloneJson(ROOT.Catalog.ENCLOSURES[2]); // Spacial CRN 800x1000x300

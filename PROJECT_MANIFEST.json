@@ -1,7 +1,7 @@
 {
     "schema_version": 1,
     "project": "Schneider-Panel-Studio-3D",
-    "version": "2.1.0",
+    "version": "2.2.0",
     "release_date": "2026-11-30",
     "owner": "Hamada Gamal",
     "github_repo_suggested": "Schneider-Panel-Studio-3D",
@@ -47,8 +47,8 @@
         },
         {
             "path": "CHANGELOG.md",
-            "size_bytes": 5467,
-            "sha256": "590ba99e75ded8e3ceb0b09cc9a8974ef47c2961008bc22e55ef39653d2098f4"
+            "size_bytes": 7336,
+            "sha256": "d60032b2cc4e91d8e57c03fb2b77a9a8faf9a5ba82f051b69313ce1dbfe82631"
         },
         {
             "path": "docs/ci-workflow.template.yml",
@@ -62,28 +62,28 @@
         },
         {
             "path": "index.html",
-            "size_bytes": 23155,
-            "sha256": "ce38d9cecdc57b7b65b1b0f7290bf7951155ea5ffe290dac2575e9b750a6a283"
+            "size_bytes": 23262,
+            "sha256": "0df2b651f78d24fd8279614602d0e0d69a0571742d14707fbf4ac895e425d76d"
         },
         {
             "path": "js/ai_copilot.js",
-            "size_bytes": 30689,
-            "sha256": "b6dea6731a9577674bce7e9648409a759382f084717431d4f6ee6e70c1cb7efd"
+            "size_bytes": 31718,
+            "sha256": "70808800a578fda74c2dbd0f038ec814dc7c9b66d6187e543d16b28402a7ae71"
         },
         {
             "path": "js/app.js",
-            "size_bytes": 47828,
-            "sha256": "e058d508940276ecd35a0265b87178242b03724f2d00df20e2c8afec043f104b"
+            "size_bytes": 48320,
+            "sha256": "895d282097b730065eccb76732ec264178dba9e9d26e6bfc8a88122a99f39823"
         },
         {
             "path": "js/catalog_schneider.js",
-            "size_bytes": 59966,
-            "sha256": "4cfd5f9220dc1e1a376b6bde8dc5fa9df3897c622fd0700f2f52ced4d0eb167f"
+            "size_bytes": 84167,
+            "sha256": "cb6c865704ea3e58fe0d138b834dbc6ea1b7dd92fa048cec4ce8716bcfc4edf6"
         },
         {
             "path": "js/engine3d.js",
-            "size_bytes": 60641,
-            "sha256": "098f354b7d817595aa8a70f6907217faf06f376d08824eaceecf952b562ff9b6"
+            "size_bytes": 65682,
+            "sha256": "436c526a49137017123c70eeae502b7f4c22e3d8f375e7e5d6cb995887ce34f8"
         },
         {
             "path": "js/exporters.js",
@@ -92,8 +92,8 @@
         },
         {
             "path": "js/panel_state.js",
-            "size_bytes": 69513,
-            "sha256": "f7f3af15507e2b6c91a4b5b49248bf3b6e029e404f77c78629a7897586788cc9"
+            "size_bytes": 74087,
+            "sha256": "3d6cd9bae33844a1ce6d75a884101e4f93f1997a7d0aedb2e97afb78ce573c55"
         },
         {
             "path": "README.md",
@@ -117,8 +117,8 @@
         },
         {
             "path": "tests/smoke_test.js",
-            "size_bytes": 4311,
-            "sha256": "980988f714457df475e4f40f0bf20de7e984aee85325a7288cf3c7f943ff07ca"
+            "size_bytes": 5772,
+            "sha256": "dbd3b632d7a3a44df7690b569f31913a55ced051cafe2c6c93970dead00cf487"
         },
         {
             "path": "VERIFY-AND-PUBLISH-GITHUB.ps1",
