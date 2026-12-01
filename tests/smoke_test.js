@@ -303,4 +303,54 @@ const addPm2120 = PS.AICopilot.executeLocalCommand("أضف عداد PM2120");
 assert.strictEqual(addPm2120.appliedCount, 1, "AI add PM2120 applies");
 assert.ok(addPm2120.text.includes("METSEPM2120"), "AI matched METSEPM2120");
 
+// Inner Hinged Door / Deadfront Panel tests (v2.9.0)
+PS.State.loadPreset("easypact_cvs_630a");
+const st29 = PS.State.get();
+const pm1 = st29.components.find((c) => c.tag === "PM1");
+assert.ok(pm1, "PM1 meter present in preset");
+assert.strictEqual(pm1.mount_plane, "inner_door", "PM1 defaults to inner_door mount_plane");
+const expectedDoorZ = Math.max(115, Math.round(st29.enclosure.depth_mm - 105));
+assert.strictEqual(PS.State.getInnerDoorZ(), expectedDoorZ, "getInnerDoorZ matches enclosure depth minus 105mm");
+assert.ok(PS.State.getEffectiveCompZ(pm1) > PS.State.getInnerDoorZ() - 70, "Inner-door meter positioned flush at inner door front plane");
+
+const pm2120Comp = PS.State.addComponent("METSEPM2120", 700, 1520, "PM2");
+assert.ok(pm2120Comp, "METSEPM2120 adds cleanly on inner_door");
+assert.strictEqual(pm2120Comp.mount_plane, "inner_door", "METSEPM2120 defaults to inner_door mount_plane");
+
+const cutouts29 = PS.State.getInnerDoorCutouts();
+const pm2Cut = cutouts29.find((k) => k.tag === "PM2");
+assert.ok(pm2Cut && pm2Cut.kind === "meter_cutout", "PM2 generates meter_cutout on inner door");
+assert.strictEqual(pm2Cut.w_mm, 92, "PM2120 cutout width is 92mm");
+assert.strictEqual(pm2Cut.h_mm, 92, "PM2120 cutout height is 92mm");
+assert.ok(cutouts29.some((k) => k.kind === "breaker_escutcheon"), "Breaker escutcheon cutouts present on inner door");
+
+// Switching PM2 between plate and inner_door
+PS.State.updateComponentProperties(pm2120Comp.uid, { mount_plane: "plate" });
+assert.strictEqual(pm2120Comp.mount_plane, "plate", "updateComponentProperties switches to plate");
+PS.State.updateComponentProperties(pm2120Comp.uid, { mount_plane: "inner_door" });
+assert.strictEqual(pm2120Comp.mount_plane, "inner_door", "updateComponentProperties switches back to inner_door");
+
+// DXF export includes Inner Door + Cutouts layers
+const dxf29 = PS.Exporters.buildDxfString(PS.State.get());
+assert.ok(dxf29.includes("_AI_3D_07_INNER_DOOR"), "DXF includes _AI_3D_07_INNER_DOOR layer");
+assert.ok(dxf29.includes("_AI_INNER_DOOR_CUTOUTS"), "DXF includes _AI_INNER_DOOR_CUTOUTS layer");
+assert.ok(dxf29.includes("PM2 CUTOUT 92x92"), "DXF includes PM2 92x92 cutout annotation");
+
+// AI Copilot local toggle test
+const aiHideId = PS.AICopilot.executeLocalCommand("إخفاء الباب الداخلي");
+assert.strictEqual(aiHideId.appliedCount, 1, "AI hides inner door");
+assert.strictEqual(PS.State.get().layers.inner_door, false, "inner_door layer hidden");
+const aiShowId = PS.AICopilot.executeLocalCommand("إظهار التقفيلة الداخلية");
+assert.strictEqual(aiShowId.appliedCount, 1, "AI shows inner door");
+assert.strictEqual(PS.State.get().layers.inner_door, true, "inner_door layer visible");
+
+// Verify all 5 presets have 0 collisions and >= 25mm outer door clearance with inner door active
+for (const pk29 of ["easypact_cvs_630a", "compact_nsx_630a", "smdb_250a", "mcc_400a", "custom_empty"]) {
+  PS.State.loadPreset(pk29);
+  const cols29 = PS.State.detectCollisions();
+  const stats29 = PS.State.computeThermalAndStats();
+  assert.strictEqual(cols29.count, 0, "Preset " + pk29 + " zero collisions with inner door");
+  assert.ok(stats29.doorClearanceMm >= 25, "Preset " + pk29 + " outer door clearance >= 25mm (got " + stats29.doorClearanceMm + ")");
+}
+
 console.log("SMOKE_SUITE=PASSED");

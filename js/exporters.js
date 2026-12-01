@@ -114,6 +114,22 @@
       }
     }
 
+    // Inner Hinged Door / Deadfront Panel & CNC Cutouts (v2.9.0)
+    if (!state.layers || state.layers.inner_door !== false) {
+      var idM = 18;
+      var idW = Math.max(100, (enc.width_mm || 1000) - idM * 2);
+      var idH = Math.max(100, (enc.height_mm || 2000) - idM * 2);
+      parts.push(dxfRect("_AI_3D_07_INNER_DOOR", 9, idM, idM, idW, idH));
+      var cutouts = ROOT.State.getInnerDoorCutouts ? ROOT.State.getInnerDoorCutouts() : [];
+      for (var k = 0; k < cutouts.length; k++) {
+        var cut = cutouts[k];
+        var col = cut.kind === "meter_cutout" ? 4 : 8;
+        parts.push(dxfRect("_AI_INNER_DOOR_CUTOUTS", col, cut.x_mm, cut.y_mm, cut.w_mm, cut.h_mm));
+        parts.push(dxfText("_AI_INNER_DOOR_CUTOUTS", col, cut.x_mm + 2, cut.y_mm + cut.h_mm + 3, 7,
+          cut.tag + " CUTOUT " + Math.round(cut.w_mm) + "x" + Math.round(cut.h_mm)));
+      }
+    }
+
     parts.push("0", "ENDSEC", "0", "EOF", "");
     return parts.join("\r\n");
   }

@@ -41,6 +41,7 @@
       components: true,
       busbars: true,
       wires: true,
+      inner_door: true,
       door: true,
       cnc_holes: false,
       safety_zones: false
@@ -170,6 +171,61 @@
     return ROOT.Catalog.findComponent(comp.part_number) || comp._inline_spec || null;
   }
 
+  function isInnerDoorDefaultSpec(spec) {
+    return !!(spec && spec.category === "meter" && !spec.din_rail);
+  }
+
+  function getInnerDoorZ(encOpt) {
+    var enc = encOpt || state.enclosure || { depth_mm: 600 };
+    var depth = enc.depth_mm || 600;
+    return Math.max(115, Math.round(depth - 105));
+  }
+
+  function getEffectiveCompZ(comp, specOpt) {
+    if (!comp) return 16;
+    var spec = specOpt || getCompSpec(comp);
+    if ((comp.mount_plane || "plate") === "inner_door") {
+      var bezelProj = (spec && spec.depth_mm > 20) ? 14.5 : 2;
+      return Math.round((getInnerDoorZ() + bezelProj - (spec ? spec.depth_mm : 60)) * 10) / 10;
+    }
+    return typeof comp.z_mm === "number" ? comp.z_mm : (spec && spec.din_rail ? 22 : 12);
+  }
+
+  function getInnerDoorCutouts() {
+    var cutouts = [];
+    for (var i = 0; i < state.components.length; i++) {
+      var c = state.components[i];
+      var s = getCompSpec(c);
+      if (!s) continue;
+      if ((c.mount_plane || "plate") === "inner_door") {
+        var cw = Math.max(20, Math.round((s.width_mm - 4) * 10) / 10);
+        var ch = Math.max(20, Math.round((s.height_mm - 4) * 10) / 10);
+        cutouts.push({
+          kind: "meter_cutout",
+          uid: c.uid,
+          tag: c.tag,
+          part_number: c.part_number,
+          x_mm: Math.round((c.x_mm + 2) * 10) / 10,
+          y_mm: Math.round((c.y_mm + 2) * 10) / 10,
+          w_mm: cw,
+          h_mm: ch
+        });
+      } else if (s.category === "mccb" || s.category === "acb" || s.category === "mcb" || s.category === "rccb") {
+        cutouts.push({
+          kind: "breaker_escutcheon",
+          uid: c.uid,
+          tag: c.tag,
+          part_number: c.part_number,
+          x_mm: Math.round((c.x_mm + 4) * 10) / 10,
+          y_mm: Math.round((c.y_mm + s.height_mm * 0.22) * 10) / 10,
+          w_mm: Math.max(12, Math.round((s.width_mm - 8) * 10) / 10),
+          h_mm: Math.max(16, Math.round((s.height_mm * 0.56) * 10) / 10)
+        });
+      }
+    }
+    return cutouts;
+  }
+
   function buildChassisGeometry(enc) {
     var w = Math.max(350, enc.width_mm);
     var h = Math.max(450, enc.height_mm);
@@ -245,17 +301,18 @@
     return null;
   }
 
-  function snapComponentPosition(spec, targetX, targetY, excludeUid) {
+  function snapComponentPosition(spec, targetX, targetY, excludeUid, mountPlaneOpt) {
     var pw = state.plate.width_mm;
     var ph = state.plate.height_mm;
     var cw = spec ? spec.width_mm : 50;
     var ch = spec ? spec.height_mm : 80;
-    var x = Math.max(54, Math.min(pw - 54 - cw, targetX));
+    var mPlane = mountPlaneOpt || (isInnerDoorDefaultSpec(spec) ? "inner_door" : "plate");
+    var x = Math.max(mPlane === "inner_door" ? 30 : 54, Math.min(pw - (mPlane === "inner_door" ? 30 : 54) - cw, targetX));
     var y = Math.max(30, Math.min(ph - 30 - ch, targetY));
     var railId = null;
     var guides = { railY: null, snapX: null };
 
-    if (spec && spec.din_rail && state.rails.length > 0) {
+    if (mPlane === "plate" && spec && spec.din_rail && state.rails.length > 0) {
       var cy = y + ch / 2;
       var bestRail = null;
       var bestDist = Infinity;
@@ -301,9 +358,25 @@
     return { x_mm: Math.round(x * 10) / 10, y_mm: Math.round(y * 10) / 10, rail_id: railId, guides: guides };
   }
 
-  function findFirstFreePosition(spec) {
+  function findFirstFreePosition(spec, mountPlaneOpt) {
     var cw = spec.width_mm;
     var ch = spec.height_mm;
+    var mPlane = mountPlaneOpt || (isInnerDoorDefaultSpec(spec) ? "inner_door" : "plate");
+    if (mPlane === "inner_door") {
+      for (var my = Math.max(80, state.plate.height_mm - 200); my >= 120; my -= 120) {
+        for (var mx = Math.max(60, Math.round(state.plate.width_mm * 0.45)); mx <= state.plate.width_mm - 60 - cw; mx += 25) {
+          if (!overlapsAnything(mx, my, cw, ch, null, "inner_door")) {
+            return { x_mm: mx, y_mm: my, rail_id: null };
+          }
+        }
+        for (var mx2 = 60; mx2 <= state.plate.width_mm - 60 - cw; mx2 += 25) {
+          if (!overlapsAnything(mx2, my, cw, ch, null, "inner_door")) {
+            return { x_mm: mx2, y_mm: my, rail_id: null };
+          }
+        }
+      }
+      return { x_mm: 80, y_mm: Math.max(80, state.plate.height_mm - 200), rail_id: null };
+    }
     if (spec.din_rail && state.rails.length > 0) {
       // Prefer spare rails (like RAIL-3 or whichever has space)
       var order = [];
@@ -316,7 +389,7 @@
         var rail = order[ri];
         var y = rail.y_mm - ch / 2;
         for (var cx = rail.x_start_mm; cx <= rail.x_end_mm - cw; cx += 12) {
-          if (!overlapsAnything(cx, y, cw, ch, null)) {
+          if (!overlapsAnything(cx, y, cw, ch, null, "plate")) {
             return { x_mm: cx, y_mm: y, rail_id: rail.id };
           }
         }
@@ -325,7 +398,7 @@
     // Backplate non-DIN search
     for (var py = Math.max(90, state.plate.height_mm - 260); py >= 90; py -= 35) {
       for (var px = 70; px <= state.plate.width_mm - 70 - cw; px += 25) {
-        if (!overlapsAnything(px, py, cw, ch, null)) {
+        if (!overlapsAnything(px, py, cw, ch, null, "plate")) {
           return { x_mm: px, y_mm: py, rail_id: null };
         }
       }
@@ -338,14 +411,17 @@
     return (ax < bx + bw + p) && (ax + aw + p > bx) && (ay < by + bh + p) && (ay + ah + p > by);
   }
 
-  function overlapsAnything(x, y, w, h, excludeUid) {
+  function overlapsAnything(x, y, w, h, excludeUid, mountPlaneOpt) {
+    var mPlane = mountPlaneOpt || "plate";
     for (var i = 0; i < state.components.length; i++) {
       var o = state.components[i];
       if (o.uid === excludeUid) continue;
+      if ((o.mount_plane || "plate") !== mPlane) continue;
       var os = getCompSpec(o);
       if (!os) continue;
       if (rectsOverlap(x, y, w, h, o.x_mm, o.y_mm, os.width_mm, os.height_mm, 3)) return true;
     }
+    if (mPlane === "inner_door") return false;
     for (var d = 0; d < state.ducts.length; d++) {
       var dk = state.ducts[d];
       if (rectsOverlap(x, y, w, h, dk.x_mm, dk.y_mm, dk.width_mm, dk.height_mm, 1)) return true;
@@ -380,8 +456,10 @@
       var a = state.components[i];
       var as = getCompSpec(a);
       if (!as) continue;
+      var aPlane = a.mount_plane || "plate";
       for (var j = i + 1; j < state.components.length; j++) {
         var b = state.components[j];
+        if ((b.mount_plane || "plate") !== aPlane) continue;
         var bs = getCompSpec(b);
         if (!bs) continue;
         if (rectsOverlap(a.x_mm, a.y_mm, as.width_mm, as.height_mm, b.x_mm, b.y_mm, bs.width_mm, bs.height_mm, -0.5)) {
@@ -390,11 +468,13 @@
           details.push(a.tag + " ↔ " + b.tag);
         }
       }
-      for (var d = 0; d < state.ducts.length; d++) {
-        var dk = state.ducts[d];
-        if (rectsOverlap(a.x_mm, a.y_mm, as.width_mm, as.height_mm, dk.x_mm, dk.y_mm, dk.width_mm, dk.height_mm, -1)) {
-          collidingUids[a.uid] = true;
-          details.push(a.tag + " ↔ " + dk.id);
+      if (aPlane === "plate") {
+        for (var d = 0; d < state.ducts.length; d++) {
+          var dk = state.ducts[d];
+          if (rectsOverlap(a.x_mm, a.y_mm, as.width_mm, as.height_mm, dk.x_mm, dk.y_mm, dk.width_mm, dk.height_mm, -1)) {
+            collidingUids[a.uid] = true;
+            details.push(a.tag + " ↔ " + dk.id);
+          }
         }
       }
     }
@@ -406,6 +486,7 @@
     var details = [];
     for (var i = 0; i < state.components.length; i++) {
       var a = state.components[i];
+      if ((a.mount_plane || "plate") !== "plate") continue;
       var as = getCompSpec(a);
       if (!as) continue;
       var sc = as.safety_clearance_mm;
@@ -416,6 +497,7 @@
       for (var j = 0; j < state.components.length; j++) {
         if (i === j) continue;
         var b = state.components[j];
+        if ((b.mount_plane || "plate") !== "plate") continue;
         var bs = getCompSpec(b);
         if (!bs) continue;
         if (topC > 0 && rectsOverlap(a.x_mm, a.y_mm + as.height_mm, as.width_mm, topC, b.x_mm, b.y_mm, bs.width_mm, bs.height_mm, -0.5)) {
@@ -484,15 +566,16 @@
     }
   }
 
-  function addComponent(partNumber, x_mm, y_mm, tagOpt) {
+  function addComponent(partNumber, x_mm, y_mm, tagOpt, mountPlaneOpt) {
     var spec = ROOT.Catalog.findComponent(partNumber);
     if (!spec) return null;
     pushUndoSnapshot();
+    var mPlane = mountPlaneOpt || (isInnerDoorDefaultSpec(spec) ? "inner_door" : "plate");
     var pos;
     if (typeof x_mm === "number" && typeof y_mm === "number") {
-      pos = snapComponentPosition(spec, x_mm, y_mm, null);
+      pos = snapComponentPosition(spec, x_mm, y_mm, null, mPlane);
     } else {
-      pos = findFirstFreePosition(spec);
+      pos = findFirstFreePosition(spec, mPlane);
     }
     var item = {
       uid: nextUid("cmp"),
@@ -501,9 +584,11 @@
       x_mm: pos.x_mm,
       y_mm: pos.y_mm,
       z_mm: spec.din_rail ? 22 : 12,
+      mount_plane: mPlane,
       rail_id: pos.rail_id || null,
       notes: ""
     };
+    item.z_mm = getEffectiveCompZ(item, spec);
     state.components.push(item);
     state.selection = { type: "component", uid: item.uid };
     emitChange("add_component");
@@ -516,7 +601,7 @@
     var spec = getCompSpec(comp);
     if (!spec) return null;
     if (commitUndo) pushUndoSnapshot();
-    var res = snapComponentPosition(spec, x_mm, y_mm, uid);
+    var res = snapComponentPosition(spec, x_mm, y_mm, uid, comp.mount_plane || "plate");
     comp.x_mm = res.x_mm;
     comp.y_mm = res.y_mm;
     comp.rail_id = res.rail_id;
@@ -989,7 +1074,8 @@
     var baseOffset = isTop ? spec.line_terminal_offset_mm : spec.load_terminal_offset_mm;
     var tx = comp.x_mm + spec.width_mm / 2;
     var ty = comp.y_mm + (isTop ? spec.height_mm - 5 : 5);
-    var tz = (comp.z_mm || 20) + (baseOffset && baseOffset[2] ? Math.min(spec.depth_mm - 8, baseOffset[2]) : spec.depth_mm * 0.45);
+    var effZ = getEffectiveCompZ(comp, spec);
+    var tz = effZ + (baseOffset && baseOffset[2] ? Math.min(spec.depth_mm - 8, baseOffset[2]) : spec.depth_mm * 0.45);
 
     // Pole X sub-offset using verified catalog pole_pitch_mm when available
     var poles = Math.max(1, spec.poles || 1);
@@ -1410,9 +1496,18 @@
   function updateComponentProperties(uid, patch) {
     var c = findCompByUid(uid);
     if (!c) return false;
+    var spec = getCompSpec(c);
     pushUndoSnapshot();
     if (typeof patch.tag === "string" && patch.tag.trim()) c.tag = patch.tag.trim();
     var moved = false;
+    if (patch.mount_plane === "inner_door" || patch.mount_plane === "plate") {
+      if ((c.mount_plane || "plate") !== patch.mount_plane) {
+        c.mount_plane = patch.mount_plane;
+        if (c.mount_plane === "inner_door") c.rail_id = null;
+        c.z_mm = getEffectiveCompZ(c, spec);
+        moved = true;
+      }
+    }
     if (typeof patch.x_mm === "number" && !isNaN(patch.x_mm)) { c.x_mm = patch.x_mm; moved = true; }
     if (typeof patch.y_mm === "number" && !isNaN(patch.y_mm)) { c.y_mm = patch.y_mm; moved = true; }
     if (moved) recomputeWireRoutesForComponent(uid);
@@ -1472,7 +1567,8 @@
     var ph = state.plate.height_mm;
     var railSorted = state.rails.slice().sort(function (a, b) { return b.y_mm - a.y_mm; }); // Top to bottom
 
-    // Separate DIN components vs Backplate heavy components
+    // Separate Inner Door meters vs DIN components vs Backplate heavy components
+    var innerDoorItems = [];
     var terminals = [];
     var dinOthers = [];
     var plateHeavy = [];
@@ -1480,9 +1576,24 @@
       var c = state.components[i];
       var spec = getCompSpec(c);
       if (!spec) continue;
-      if (spec.category === "terminal") terminals.push({ c: c, s: spec });
+      if ((c.mount_plane || "plate") === "inner_door") innerDoorItems.push({ c: c, s: spec });
+      else if (spec.category === "terminal") terminals.push({ c: c, s: spec });
       else if (spec.din_rail && railSorted.length > 0) dinOthers.push({ c: c, s: spec });
       else plateHeavy.push({ c: c, s: spec });
+    }
+
+    var idX = Math.max(72, Math.round(pw * 0.45));
+    var idY = Math.max(95, ph - 200);
+    for (var ii = 0; ii < innerDoorItems.length; ii++) {
+      var idIt = innerDoorItems[ii];
+      if (idX + idIt.s.width_mm > pw - 60) {
+        idX = 72;
+        idY = Math.max(120, idY - 120);
+      }
+      idIt.c.x_mm = idX;
+      idIt.c.y_mm = idY;
+      idIt.c.rail_id = null;
+      idX += idIt.s.width_mm + 24;
     }
 
     // Place plateHeavy cleanly in top incoming zone first, then lower power zone
@@ -1566,7 +1677,7 @@
       totalWeightKg += s.weight_kg || (s.din_rail ? 0.35 : 1.6);
       compAreaMm2 += (s.width_mm || 0) * (s.height_mm || 0);
       var effDepth = Math.max(s.depth_mm || 0, s.toggle_depth_mm || 0);
-      var frontZ = (state.components[i].z_mm || 16) + effDepth;
+      var frontZ = getEffectiveCompZ(state.components[i], s) + effDepth;
       if (frontZ > maxCompDepth) maxCompDepth = frontZ;
     }
     for (var b = 0; b < state.busbars.length; b++) {
@@ -1990,8 +2101,9 @@
     return state;
   }
 
-  function addDirectPresetComp(tag, partNumber, x_mm, y_mm, railId) {
+  function addDirectPresetComp(tag, partNumber, x_mm, y_mm, railId, mountPlaneOpt) {
     var spec = ROOT.Catalog.findComponent(partNumber);
+    var mPlane = mountPlaneOpt || (isInnerDoorDefaultSpec(spec) ? "inner_door" : "plate");
     var item = {
       uid: nextUid("cmp"),
       tag: tag,
@@ -1999,9 +2111,11 @@
       x_mm: x_mm,
       y_mm: y_mm,
       z_mm: spec && spec.din_rail ? 22 : 12,
-      rail_id: railId || null,
+      mount_plane: mPlane,
+      rail_id: mPlane === "inner_door" ? null : (railId || null),
       notes: ""
     };
+    item.z_mm = getEffectiveCompZ(item, spec);
     state.components.push(item);
     return item;
   }
@@ -2108,6 +2222,9 @@
     subscribe: subscribe,
     emitChange: emitChange,
     getCompSpec: getCompSpec,
+    getInnerDoorZ: getInnerDoorZ,
+    getEffectiveCompZ: getEffectiveCompZ,
+    getInnerDoorCutouts: getInnerDoorCutouts,
     findCompByUid: findCompByUid,
     findBusbarByUid: findBusbarByUid,
     findWireByUid: findWireByUid,

@@ -961,10 +961,11 @@
 
   Engine.prototype._drawComponentFaceplate = function (ctx, state, comp, spec, isSelected, isColliding, dimFactor) {
     // Draws Schneider stripe, toggle/dial, LCD, and label on the front face in 3D
-    var pTL = this._plateToWorld3D(state, comp.x_mm, comp.y_mm + spec.height_mm, comp.z_mm + spec.depth_mm + 0.5);
-    var pTR = this._plateToWorld3D(state, comp.x_mm + spec.width_mm, comp.y_mm + spec.height_mm, comp.z_mm + spec.depth_mm + 0.5);
-    var pBL = this._plateToWorld3D(state, comp.x_mm, comp.y_mm, comp.z_mm + spec.depth_mm + 0.5);
-    var pBR = this._plateToWorld3D(state, comp.x_mm + spec.width_mm, comp.y_mm, comp.z_mm + spec.depth_mm + 0.5);
+    var effZ = ROOT.State.getEffectiveCompZ(comp, spec);
+    var pTL = this._plateToWorld3D(state, comp.x_mm, comp.y_mm + spec.height_mm, effZ + spec.depth_mm + 0.5);
+    var pTR = this._plateToWorld3D(state, comp.x_mm + spec.width_mm, comp.y_mm + spec.height_mm, effZ + spec.depth_mm + 0.5);
+    var pBL = this._plateToWorld3D(state, comp.x_mm, comp.y_mm, effZ + spec.depth_mm + 0.5);
+    var pBR = this._plateToWorld3D(state, comp.x_mm + spec.width_mm, comp.y_mm, effZ + spec.depth_mm + 0.5);
 
     var sTL = this._projectWorld(state, pTL.x, pTL.y, pTL.z);
     var sTR = this._projectWorld(state, pTR.x, pTR.y, pTR.z);
@@ -1295,8 +1296,9 @@
         var isCol = !!collisions.uids[comp.uid];
         var dim = trace ? (trace.compUids[comp.uid] ? 1.0 : 0.25) : 1.0;
         var colors = this._getComponentVisualColors(spec);
+        var effZ = ROOT.State.getEffectiveCompZ(comp, spec);
         var faces = this._buildBoxFaces3D(
-          state, comp.x_mm, comp.y_mm, comp.z_mm || 16,
+          state, comp.x_mm, comp.y_mm, effZ,
           spec.width_mm, spec.height_mm, spec.depth_mm,
           colors.body, isCol ? "#EF4444" : (isSel ? "#38BDF8" : "#0F172A"), dim,
           { hitType: "component", uid: comp.uid, comp: comp, spec: spec, isSel: isSel, isCol: isCol, dim: dim }
@@ -1339,7 +1341,17 @@
       }
     }
 
-    // 7. Front Door Frame & Glass (z = ed - 62)
+    // 6c. Inner Hinged Door / Deadfront Escutcheon (التقفيلة الداخلية)
+    if (state.layers.inner_door !== false) {
+      var innerZ = ROOT.State.getInnerDoorZ(enc);
+      prims = prims.concat(this._buildBoxFaces3D(
+        state, -pl.offset_x_mm + 14, -pl.offset_y_mm + 14, innerZ,
+        enc.width_mm - 28, enc.height_mm - 28, 3,
+        "#CBD5E1", "#64748B", 0.24, null
+      ));
+    }
+
+    // 7. Front Door Frame & Glass (z = ed - 60)
     if (state.layers.door) {
       var doorZ = enc.depth_mm - 60;
       prims = prims.concat(this._buildBoxFaces3D(state, -pl.offset_x_mm + 6, -pl.offset_y_mm + 6, doorZ, enc.width_mm - 12, enc.height_mm - 12, 10, "#94A3B8", "#38BDF8", 0.14, null));
@@ -1557,20 +1569,107 @@
       ctx.restore();
     }
 
+    // Inner Hinged Door / Deadfront Cutouts, Hinges & Quarter-Turn Latches in 3D
+    if (state.layers.inner_door !== false) {
+      var innerZ3 = ROOT.State.getInnerDoorZ(enc) + 3.2;
+      var ix0 = -pl.offset_x_mm + 14;
+      var iy0 = -pl.offset_y_mm + 14;
+      var iw = enc.width_mm - 28;
+      var ih = enc.height_mm - 28;
+      var idQ = [
+        this._projectWorld(state, this._plateToWorld3D(state, ix0, iy0, innerZ3).x, this._plateToWorld3D(state, ix0, iy0, innerZ3).y, this._plateToWorld3D(state, ix0, iy0, innerZ3).z),
+        this._projectWorld(state, this._plateToWorld3D(state, ix0 + iw, iy0, innerZ3).x, this._plateToWorld3D(state, ix0 + iw, iy0, innerZ3).y, this._plateToWorld3D(state, ix0 + iw, iy0, innerZ3).z),
+        this._projectWorld(state, this._plateToWorld3D(state, ix0 + iw, iy0 + ih, innerZ3).x, this._plateToWorld3D(state, ix0 + iw, iy0 + ih, innerZ3).y, this._plateToWorld3D(state, ix0 + iw, iy0 + ih, innerZ3).z),
+        this._projectWorld(state, this._plateToWorld3D(state, ix0, iy0 + ih, innerZ3).x, this._plateToWorld3D(state, ix0, iy0 + ih, innerZ3).y, this._plateToWorld3D(state, ix0, iy0 + ih, innerZ3).z)
+      ];
+      ctx.save();
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.72)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(idQ[0].sx, idQ[0].sy); ctx.lineTo(idQ[1].sx, idQ[1].sy); ctx.lineTo(idQ[2].sx, idQ[2].sy); ctx.lineTo(idQ[3].sx, idQ[3].sy);
+      ctx.closePath();
+      ctx.stroke();
+
+      // 3 Left steel hinges & 2 Right quarter-turn latches
+      var hingeFracs = [0.18, 0.5, 0.82];
+      for (var hf = 0; hf < hingeFracs.length; hf++) {
+        var hPt = this._plateToWorld3D(state, ix0 - 4, iy0 + ih * hingeFracs[hf], innerZ3);
+        var hS = this._projectWorld(state, hPt.x, hPt.y, hPt.z);
+        ctx.fillStyle = "#CBD5E1";
+        ctx.strokeStyle = "#0F172A";
+        ctx.lineWidth = 1;
+        ctx.fillRect(hS.sx - 3, hS.sy - 6, 6, 12);
+        ctx.strokeRect(hS.sx - 3, hS.sy - 6, 6, 12);
+      }
+      var latchFracs = [0.32, 0.68];
+      for (var lf = 0; lf < latchFracs.length; lf++) {
+        var lPt = this._plateToWorld3D(state, ix0 + iw - 12, iy0 + ih * latchFracs[lf], innerZ3);
+        var lS = this._projectWorld(state, lPt.x, lPt.y, lPt.z);
+        ctx.fillStyle = "#0F172A";
+        ctx.strokeStyle = "#38BDF8";
+        ctx.lineWidth = 1.1;
+        ctx.fillRect(lS.sx - 4, lS.sy - 4, 8, 8);
+        ctx.strokeRect(lS.sx - 4, lS.sy - 4, 8, 8);
+      }
+
+      // Header tag on Inner Door top frame
+      var hdrPt = this._plateToWorld3D(state, ix0 + iw * 0.5, iy0 + ih - 18, innerZ3);
+      var hdrS = this._projectWorld(state, hdrPt.x, hdrPt.y, hdrPt.z);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+      ctx.fillRect(hdrS.sx - 85, hdrS.sy - 8, 170, 15);
+      ctx.fillStyle = "#38BDF8";
+      ctx.font = "bold 9px Consolas,monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("INNER DOOR Z=" + Math.round(innerZ3 - 3) + "mm", hdrS.sx, hdrS.sy);
+
+      // CNC Meter Cutouts & Deadfront Breaker Toggle Windows
+      var idCutouts = ROOT.State.getInnerDoorCutouts();
+      for (var ic = 0; ic < idCutouts.length; ic++) {
+        var ct = idCutouts[ic];
+        var c0 = this._plateToWorld3D(state, ct.x_mm, ct.y_mm, innerZ3);
+        var c1 = this._plateToWorld3D(state, ct.x_mm + ct.w_mm, ct.y_mm, innerZ3);
+        var c2 = this._plateToWorld3D(state, ct.x_mm + ct.w_mm, ct.y_mm + ct.h_mm, innerZ3);
+        var c3 = this._plateToWorld3D(state, ct.x_mm, ct.y_mm + ct.h_mm, innerZ3);
+        var s0 = this._projectWorld(state, c0.x, c0.y, c0.z);
+        var s1 = this._projectWorld(state, c1.x, c1.y, c1.z);
+        var s2 = this._projectWorld(state, c2.x, c2.y, c2.z);
+        var s3 = this._projectWorld(state, c3.x, c3.y, c3.z);
+        ctx.beginPath();
+        ctx.moveTo(s0.sx, s0.sy); ctx.lineTo(s1.sx, s1.sy); ctx.lineTo(s2.sx, s2.sy); ctx.lineTo(s3.sx, s3.sy);
+        ctx.closePath();
+        if (ct.kind === "meter_cutout") {
+          ctx.setLineDash([]);
+          ctx.strokeStyle = "#38BDF8";
+          ctx.lineWidth = 2.0;
+          ctx.stroke();
+          ctx.fillStyle = "#38BDF8";
+          ctx.font = "bold 8px Consolas,monospace";
+          ctx.fillText("Cutout " + ct.w_mm + "×" + ct.h_mm, (s0.sx + s1.sx) / 2, s3.sy - 8);
+        } else {
+          ctx.setLineDash([4, 3]);
+          ctx.strokeStyle = "rgba(203, 213, 225, 0.55)";
+          ctx.lineWidth = 1.0;
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
     // Side section Z-depth Door Clearance annotation when near -90 or +90 yaw
     if (Math.abs(Math.abs(this.cam.yawDeg) - 90) <= 18) {
       var stats = ROOT.State.computeThermalAndStats();
       ctx.save();
       ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
-      ctx.fillRect(14, 14, 290, 44);
+      ctx.fillRect(14, 14, 340, 44);
       ctx.strokeStyle = "#3DCD58";
-      ctx.strokeRect(14, 14, 290, 44);
+      ctx.strokeRect(14, 14, 340, 44);
       ctx.fillStyle = "#F8FAFC";
       ctx.font = "bold 12px sans-serif";
-      ctx.fillText("Side Section | Z-Depth Layers (Back -> Door)", 24, 32);
+      ctx.fillText("Side Section | Z-Depth: Plate -> Inner Door -> Door", 24, 32);
       ctx.fillStyle = stats.doorClearanceMm >= 25 ? "#4ADE80" : "#EF4444";
       ctx.font = "11px monospace";
-      ctx.fillText("Door Clearance: " + stats.doorClearanceMm + " mm  (Depth: " + enc.depth_mm + " mm)", 24, 49);
+      ctx.fillText("Inner Door: Z=" + ROOT.State.getInnerDoorZ(enc) + "mm | Door Clr: " + stats.doorClearanceMm + "mm", 24, 49);
       ctx.restore();
     }
   };
@@ -1802,6 +1901,13 @@
             ctx.font = "9px Consolas,monospace";
             ctx.fillText(spec.width_mm + "×" + spec.height_mm + "mm", cp.sx + cw / 2, cp.sy + ch * 0.92);
           }
+          if ((comp.mount_plane || "plate") === "inner_door" && cw >= 24) {
+            ctx.fillStyle = "#0EA5E9";
+            ctx.fillRect(cp.sx + 2, cp.sy + 2, Math.min(cw - 4, 32), 10);
+            ctx.fillStyle = "#FFFFFF";
+            ctx.font = "bold 7px monospace";
+            ctx.fillText("DOOR", cp.sx + 18, cp.sy + 7);
+          }
         }
         ctx.restore();
 
@@ -1993,6 +2099,39 @@
         ctx.fillText(wr.code, mid.sx, mid.sy);
         ctx.restore();
       }
+    }
+
+    // 7b. Inner Hinged Door / Deadfront Cutouts in 2D CAD
+    if (state.layers.inner_door !== false) {
+      ctx.save();
+      var id2Pt = this._plateToScreen2D(state, -pl.offset_x_mm + 14, -pl.offset_y_mm + enc.height_mm - 14);
+      var id2W = (enc.width_mm - 28) * tr.scale;
+      var id2H = (enc.height_mm - 28) * tr.scale;
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([8, 4]);
+      ctx.strokeRect(id2Pt.sx, id2Pt.sy, id2W, id2H);
+      var cuts2 = ROOT.State.getInnerDoorCutouts();
+      for (var c2i = 0; c2i < cuts2.length; c2i++) {
+        var ct2 = cuts2[c2i];
+        var cp2 = this._plateToScreen2D(state, ct2.x_mm, ct2.y_mm + ct2.h_mm);
+        if (ct2.kind === "meter_cutout") {
+          ctx.setLineDash([]);
+          ctx.strokeStyle = "#22D3EE";
+          ctx.lineWidth = 1.8;
+          ctx.strokeRect(cp2.sx, cp2.sy, ct2.w_mm * tr.scale, ct2.h_mm * tr.scale);
+          ctx.fillStyle = "#22D3EE";
+          ctx.font = "bold 8px Consolas,monospace";
+          ctx.textAlign = "center";
+          ctx.fillText("Cutout " + ct2.w_mm + "×" + ct2.h_mm, cp2.sx + (ct2.w_mm * tr.scale) / 2, cp2.sy - 6);
+        } else {
+          ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = "rgba(203, 213, 225, 0.45)";
+          ctx.lineWidth = 0.9;
+          ctx.strokeRect(cp2.sx, cp2.sy, ct2.w_mm * tr.scale, ct2.h_mm * tr.scale);
+        }
+      }
+      ctx.restore();
     }
 
     // 8. Cyan Alignment Snap Guides during Drag / Drop

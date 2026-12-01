@@ -1,7 +1,7 @@
 {
     "schema_version": 1,
     "project": "Schneider-Panel-Studio-3D",
-    "version": "2.8.0",
+    "version": "2.9.0",
     "release_date": "2026-12-01",
     "owner": "Hamada Gamal",
     "github_repo_suggested": "Schneider-Panel-Studio-3D",
@@ -26,7 +26,8 @@
         "Interactive IEC 60890 thermal calculator (ambient 25..55C, mounting style, SVG curve, ClimaSys sizing, breaker & busbar derating, spare space %)",
         "Built-in Direct AI Panel Copilot (offline audit & Arabic/English command engine + optional Gemini/OpenAI Vision API)",
         "WinRT local PDF catalog indexer & PNG renderer (EXTRACT-PDF-CATALOG.ps1)",
-        "Autonomous SHA-256 + AST + Git/GitHub CLI verifier & publisher (VERIFY-AND-PUBLISH-GITHUB.ps1)"
+        "Autonomous SHA-256 + AST + Git/GitHub CLI verifier & publisher (VERIFY-AND-PUBLISH-GITHUB.ps1)",
+        "Inner Hinged Door / Deadfront Panel (mounting plane isolation, 3D hinges/latches, 92x92mm meter & breaker cutouts, Side Section callout, DXF CNC layers)"
     ],
     "pending_roadmap": [
         "Run VERIFY-AND-PUBLISH-GITHUB.ps1 to commit and push repo to Hamada Gamal's GitHub + enable GitHub Pages",
@@ -47,8 +48,8 @@
         },
         {
             "path": "CHANGELOG.md",
-            "size_bytes": 17531,
-            "sha256": "353b017b223b017441aa3e154f671f0248607f0d012c2fa0ac9c0af2802b094c"
+            "size_bytes": 19382,
+            "sha256": "f4e31447cdf157b8495d910d4ed0cbf46eaf5ea6f50de50f41d7e8135ab3bcd6"
         },
         {
             "path": "docs/ci-workflow.template.yml",
@@ -62,18 +63,18 @@
         },
         {
             "path": "index.html",
-            "size_bytes": 26414,
-            "sha256": "da2b59ec578014026dd6774b3138ae15b1d1a1552e65e3a77370a0296bc86360"
+            "size_bytes": 26557,
+            "sha256": "c8fb98a4cdd66ce85885f688e6f6da75a4279f5ad63143d974b19874ba6ca08e"
         },
         {
             "path": "js/ai_copilot.js",
-            "size_bytes": 58137,
-            "sha256": "18725876bf3a40944ad2d34ab0b1dec2446d3af5b934663e9a94bd408feaa20d"
+            "size_bytes": 61338,
+            "sha256": "2976181b14341d54a276391a7072b74e2c3d9ecd7f30970dc295dba574062cc9"
         },
         {
             "path": "js/app.js",
-            "size_bytes": 69223,
-            "sha256": "d475c33d07833203b19d99206de367985a6fa540b6e03b7fbcca45d99e493de0"
+            "size_bytes": 70008,
+            "sha256": "eb62702dce60cbc7ff97f516c1cf61318d8cad01814d9bd478bbdcfbed1b96bb"
         },
         {
             "path": "js/catalog_schneider.js",
@@ -82,18 +83,18 @@
         },
         {
             "path": "js/engine3d.js",
-            "size_bytes": 103029,
-            "sha256": "c3716ec68352e75a834b6b71193fddaf576ff5088156de4f8d5956dd521ecd43"
+            "size_bytes": 109833,
+            "sha256": "432310a758a3839dfacd486c3ff43c730c893c3e8b536b01f8bc3460f1009430"
         },
         {
             "path": "js/exporters.js",
-            "size_bytes": 13286,
-            "sha256": "044096819a6eebe92a983fa1e53b9af8304f70b1775bdf894f82e0fd1029903e"
+            "size_bytes": 14166,
+            "sha256": "b33a1f4a64c15c8b8d278f5e2d31516ba76854ef336707eb292fc4be711041ad"
         },
         {
             "path": "js/panel_state.js",
-            "size_bytes": 91988,
-            "sha256": "ebd502c70e4cacbcb3ade9d927985c1e0db04b7b8d7549e9bfca190eb6f1d8c0"
+            "size_bytes": 97045,
+            "sha256": "2721e7cdd119bf015bb68a55a765b1901140f0092e0d6c3de268d48b25210b83"
         },
         {
             "path": "README.md",
@@ -117,8 +118,8 @@
         },
         {
             "path": "tests/smoke_test.js",
-            "size_bytes": 17385,
-            "sha256": "cda65ef9c0ac1b72ebd587e3eae1f883e0ae512bcd794446802b8a8e884c322c"
+            "size_bytes": 20666,
+            "sha256": "6ee244318263a5c49c6564471b3ecfad9a199f1144dc1c51fa75f457a8cd8825"
         },
         {
             "path": "VERIFY-AND-PUBLISH-GITHUB.ps1",

@@ -216,7 +216,20 @@
         var sp = ROOT.Catalog.findComponent(act.part_number) || findBestComponentMatch(act.part_number || act.query || "");
         if (sp) {
           var added = ROOT.State.addComponent(sp.part_number, typeof act.x_mm === "number" ? act.x_mm : undefined, typeof act.y_mm === "number" ? act.y_mm : undefined, act.tag);
+          if (added && (act.mount_plane === "inner_door" || act.mount_plane === "plate")) {
+            ROOT.State.updateComponentProperties(added.uid, { mount_plane: act.mount_plane });
+          }
           if (added) log.push("تمت إضافة " + added.tag + " (" + sp.part_number + " — " + ltrIso(sp.width_mm + "×" + sp.height_mm + "×" + sp.depth_mm + " mm") + ")");
+        }
+      } else if (type === "set_mount_plane" && act.tag) {
+        var mpSt = ROOT.State.get();
+        var mpPlane = act.mount_plane === "inner_door" ? "inner_door" : "plate";
+        for (var mc = 0; mc < mpSt.components.length; mc++) {
+          if (mpSt.components[mc].tag.toUpperCase() === String(act.tag).toUpperCase()) {
+            ROOT.State.updateComponentProperties(mpSt.components[mc].uid, { mount_plane: mpPlane });
+            log.push("تم نقل " + mpSt.components[mc].tag + " إلى " + (mpPlane === "inner_door" ? "الباب الداخلي (التقفيلة)" : "البليتة"));
+            break;
+          }
         }
       } else if (type === "move_component" && act.tag) {
         var st = ROOT.State.get();
@@ -666,6 +679,41 @@
         text: saf.count === 0
           ? "🛡️ تم إظهار مناطق الأمان D1/D2 فوق وأسفل القواطع — 0 مخالفات للمواصفة."
           : "⚠️ تم إظهار مناطق الأمان D1/D2 — يوجد " + saf.count + " تداخل: " + saf.details.join(" | "),
+        appliedCount: 1,
+        mode: "local"
+      };
+    }
+
+    // 5b. Inner Hinged Door / Deadfront Panel & Meter Cutouts (v2.9.0)
+    if (/باب داخلي|الباب الداخلي|تقفيل[ةه]|التقفيل[ةه]|inner.?door|dead.?front/i.test(low) && !/أضف|اضف|add/i.test(low)) {
+      var idSt = ROOT.State.get();
+      if (/اخفاء|إخفاء|اخفِ|hide|off/i.test(low)) {
+        ROOT.State.setLayerVisible("inner_door", false);
+        return { text: "🚪 تم إخفاء طبقة الباب الداخلي (التقفيلة) مؤقتاً لرؤية القواطع والبارات الداخلية بوضوح.", appliedCount: 1, mode: "local" };
+      }
+      if (/انقل|ثبت|حط|ضع|move|mount/i.test(low)) {
+        var movedTags = [];
+        var idTagM = txt.match(/\b([A-Z]{1,4}\d{1,3}[A-Z0-9_-]*)\b/i);
+        for (var ic = 0; ic < idSt.components.length; ic++) {
+          var compIc = idSt.components[ic];
+          var spIc = ROOT.State.getCompSpec(compIc);
+          var matchTag = idTagM && compIc.tag.toUpperCase() === idTagM[1].toUpperCase();
+          var matchMeter = !idTagM && /عداد|شاش|meter/i.test(low) && spIc && spIc.category === "meter" && !spIc.din_rail;
+          if (matchTag || matchMeter) {
+            ROOT.State.updateComponentProperties(compIc.uid, { mount_plane: "inner_door" });
+            movedTags.push(compIc.tag);
+          }
+        }
+        ROOT.State.setLayerVisible("inner_door", true);
+        if (movedTags.length > 0) {
+          return { text: "🎛️ تم تثبيت " + movedTags.join(", ") + " على الباب الداخلي (التقفيلة Z=" + ROOT.State.getInnerDoorZ() + "mm) مع قص فتحة 92×92 mm تلقائياً.", appliedCount: movedTags.length, mode: "local" };
+        }
+      }
+      ROOT.State.setLayerVisible("inner_door", true);
+      var idCuts = ROOT.State.getInnerDoorCutouts();
+      var mCuts = idCuts.filter(function (c) { return c.kind === "meter_cutout"; }).length;
+      return {
+        text: "🚪 طبقة الباب الداخلي (التقفيلة) مفعلة عند العمق " + ltrIso("Z=" + ROOT.State.getInnerDoorZ() + " mm") + " — فتحات العدادات المربعة: " + mCuts + " | فتحات القواطع: " + (idCuts.length - mCuts) + " (مع خلوص أمان للباب الخارجي ≥ 25mm).",
         appliedCount: 1,
         mode: "local"
       };

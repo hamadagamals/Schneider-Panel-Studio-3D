@@ -295,6 +295,10 @@
         '<img src="' + ROOT.Catalog.generateComponentSvgDataUri(s) + '" style="width:46px;height:46px;border-radius:6px;background:#090e1a;border:1px solid var(--border);object-fit:contain;" />' +
         '<div style="font-size:11px; color:var(--muted);">' + escapeHtml(s.series) + '<br/><b>' + s.width_mm + '×' + s.height_mm + '×' + s.depth_mm + ' mm</b> | ' + s.rated_amps + 'A</div></div>' +
         '<div class="field-row"><span>الرمز Tag:</span><input type="text" id="insTag" value="' + escapeHtml(c.tag) + '"/></div>' +
+        '<div class="field-row"><span>مستوى التركيب:</span><select id="insMountPlane">' +
+        '<option value="plate"' + (c.mount_plane !== "inner_door" ? ' selected' : '') + '>البليتة (Backplate)</option>' +
+        '<option value="inner_door"' + (c.mount_plane === "inner_door" ? ' selected' : '') + '>الباب الداخلي (التقفيلة)</option>' +
+        '</select></div>' +
         '<div class="field-row"><span>X (mm):</span><input type="number" id="insX" value="' + c.x_mm + '"/></div>' +
         '<div class="field-row"><span>Y (mm):</span><input type="number" id="insY" value="' + c.y_mm + '"/></div>' +
         '<div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:8px;">' +
@@ -305,11 +309,16 @@
         '<button class="btn btn-sm btn-danger" id="btnInsDel">🗑 حذف</button>' +
         '</div></div>';
 
+      $("insMountPlane").onchange = function () {
+        ROOT.State.updateComponentProperties(c.uid, { mount_plane: $("insMountPlane").value });
+        setStatus("تم نقل " + c.tag + " إلى " + ($("insMountPlane").value === "inner_door" ? "الباب الداخلي (التقفيلة)" : "البليتة"));
+      };
       $("btnInsApply").onclick = function () {
         ROOT.State.updateComponentProperties(c.uid, {
           tag: $("insTag").value,
           x_mm: parseFloat($("insX").value),
-          y_mm: parseFloat($("insY").value)
+          y_mm: parseFloat($("insY").value),
+          mount_plane: $("insMountPlane").value
         });
       };
       $("btnInsSnap").onclick = function () {

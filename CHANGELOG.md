@@ -2,6 +2,20 @@
 
 All notable changes to **Schneider 3D Switchgear Panel Studio** are documented in this file.
 
+## [2.9.0] — 2026-12-01 (Inner Hinged Door / Deadfront Panel & Flush Meter Cutouts)
+### Added
+- **Inner Hinged Door / Deadfront Plane (`js/panel_state.js`):**
+  - Added independent `"inner_door"` mounting plane at depth `Z = max(115, enclosure.depth_mm - 105)` with automatic placement for flush panel meters (`METSEPM2120`, `METSEPM5350`, non-DIN `meter` SKUs).
+  - Implemented `getInnerDoorZ()`, `getEffectiveCompZ()`, and `getInnerDoorCutouts()` generating precision `92×92 mm` meter cutouts (`kind: "meter_cutout"`) and internal breaker toggle escutcheons (`kind: "breaker_escutcheon"`).
+  - Isolated collision detection and snap/placement across `"plate"` vs `"inner_door"`, routed meter wires across Z-depth from backplate to inner door, and preserved `≥ 25 mm` outer door clearance across all presets (`35.5 mm` in `600 mm` enclosure).
+- **3D & 2D Architectural Rendering (`js/engine3d.js`, `index.html`):**
+  - Added translucent RAL-7035 steel Inner Door sheet in 3D with 3 left hinges, 2 right quarter-turn latches, `INNER DOOR Z=...mm` tag, cyan meter cutouts, dashed breaker escutcheons, and updated Side Section callout (`Plate -> Inner Door -> Door`).
+  - Added 2D Inner Door dashed perimeter, cutout overlays, cyan `DOOR` badge on flush meters, and top **`الباب الداخلي (التقفيلة)`** visibility checkbox (`layers.inner_door`) in `#layerStrip` (`9 Layers`).
+- **Component Inspector, DXF CNC Layers & Copilot (`js/app.js`, `js/exporters.js`, `js/ai_copilot.js`, `tests/smoke_test.js`):**
+  - Added **`مستوى التركيب`** (`plate` ↔ `inner_door`) live selector in Component Inspector.
+  - Exported `_AI_3D_07_INNER_DOOR` and `_AI_INNER_DOOR_CUTOUTS` layers (with `CUTOUT 92x92` annotations) to AutoCAD DXF.
+  - Added Arabic/English AI Copilot commands to toggle the inner door and mount meters onto it.
+
 ## [2.8.0] — 2026-12-01 (Official PowerLogic CT METSECT5CC010/020 & EasyLogic PM2120 Datasheets)
 ### Added
 - **3 New Official Schneider Electric Metering & CT Datasheets (`js/catalog_schneider.js` — Total Catalog: 127 SKUs):**
