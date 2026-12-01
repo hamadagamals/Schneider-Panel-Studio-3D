@@ -397,4 +397,17 @@ assert.strictEqual(PS.State.get().enclosureFaces.left_solid, true, "AI sets left
 const aiCable = PS.AICopilot.executeLocalCommand("أضف كابل 95 مم بين " + cA.tag + " و " + cB.tag);
 assert.ok(aiCable.appliedCount >= 1 && aiCable.text.includes("95"), "AI routes 95mm2 cable");
 
+// Project Submittal & Multi-Angle Export checks (v2.11.0)
+PS.State.loadPreset("easypact_cvs_630a");
+const subHtml = PS.Exporters.buildProjectSubmittalHtml(PS.State.get(), [
+  { key: "front", label: "Front Elevation", shortLabel: "FRONT", dataUrl: "data:image/png;base64,iVBORw0KGgo=" }
+]);
+assert.ok(subHtml.includes("Shop Drawing & Technical Submittal"), "Submittal HTML header present");
+assert.ok(subHtml.includes("1000 × 2000 × 600 mm"), "Submittal HTML shows enclosure dimensions");
+assert.ok(subHtml.includes("Front Elevation"), "Submittal HTML embeds view gallery");
+assert.ok(subHtml.includes("window.print()"), "Submittal HTML includes Print/PDF button");
+
+const aiExpHelp = PS.AICopilot.executeLocalCommand("ازاي استخرج اللوحة صور من اكثر من زاوية لملفات المشروع");
+assert.ok(aiExpHelp.text.includes("6 زوايا") && aiExpHelp.text.includes("PDF"), "AI explains submittal & 6-view export");
+
 console.log("SMOKE_SUITE=PASSED");

@@ -955,7 +955,13 @@
       this.value = "";
       if (!kind) return;
       var fn = "";
-      if (kind === "dxf") fn = ROOT.Exporters.exportDxf(st);
+      if (kind === "submittal_sheet") fn = ROOT.Exporters.exportMultiViewSheetPng(engine, st, null, true);
+      else if (kind === "submittal_html") fn = ROOT.Exporters.exportProjectSubmittalHtml(engine, st, null, true, true);
+      else if (kind === "multi_angles") {
+        var cnt = ROOT.Exporters.exportMultiAnglePngBundle(engine, st, null, true);
+        setStatus("تم بدء تحميل " + cnt + " صور بزوايا وأبعاد اللوحة كاملة.");
+        return;
+      } else if (kind === "dxf") fn = ROOT.Exporters.exportDxf(st);
       else if (kind === "cnc") fn = ROOT.Exporters.exportCncDrillingCsv(st);
       else if (kind === "aieng") fn = ROOT.Exporters.exportAiEngPanelJson(st);
       else if (kind === "catalog") fn = ROOT.Exporters.exportUnifiedCatalogJson();
@@ -964,6 +970,79 @@
       else if (kind === "png") fn = ROOT.Exporters.exportPng($("panelCanvas"), st);
       if (fn) setStatus("تم تصدير الملف بنجاح: " + fn);
     });
+
+    // Project Submittal & Multi-Angle Modal
+    function getSelectedSubmittalKeys() {
+      var keys = [];
+      document.querySelectorAll("#subAngleChecks input[type='checkbox']:checked").forEach(function (chk) {
+        keys.push(chk.value);
+      });
+      return keys;
+    }
+    function refreshSubmittalPreview() {
+      if (!engine || !$("subSheetPreviewImg")) return;
+      try {
+        var keys = getSelectedSubmittalKeys();
+        var showDims = !$("subShowDims") || $("subShowDims").checked;
+        var sheet = ROOT.Exporters.buildMultiViewSheetCanvas(engine, ROOT.State.get(), keys, showDims);
+        $("subSheetPreviewImg").src = sheet.toDataURL("image/png");
+        $("subSheetPreviewImg").style.display = "block";
+        if ($("subSheetPreviewMsg")) $("subSheetPreviewMsg").style.display = "none";
+      } catch (err) {
+        if ($("subSheetPreviewMsg")) $("subSheetPreviewMsg").textContent = "تعذر توليد المعاينة: " + err.message;
+      }
+    }
+    function openSubmittalModal() {
+      var wrap = $("subAngleChecks");
+      if (wrap && wrap.children.length === 0 && engine && engine.getStandardViewSpecs) {
+        var defOn = { realistic_closed: true, realistic_open: true, front: true, side: true, cad_2d: true, sld: true };
+        var specs = engine.getStandardViewSpecs();
+        for (var i = 0; i < specs.length; i++) {
+          var sp = specs[i];
+          var lbl = document.createElement("label");
+          lbl.style.cssText = "display:flex;align-items:center;gap:6px;background:#111c33;padding:5px 8px;border-radius:5px;border:1px solid var(--border);cursor:pointer;";
+          lbl.innerHTML = '<input type="checkbox" value="' + escapeHtml(sp.key) + '"' + (defOn[sp.key] ? ' checked' : '') + ' /> <span>' + escapeHtml(sp.label) + '</span>';
+          wrap.appendChild(lbl);
+        }
+        wrap.addEventListener("change", refreshSubmittalPreview);
+      }
+      if ($("subExportStatus")) $("subExportStatus").textContent = "";
+      $("submittalModal").classList.add("open");
+      setTimeout(refreshSubmittalPreview, 40);
+    }
+    ROOT.openSubmittalModal = openSubmittalModal;
+    if ($("btnOpenSubmittal")) $("btnOpenSubmittal").addEventListener("click", openSubmittalModal);
+    if ($("btnCloseSubmittal")) $("btnCloseSubmittal").addEventListener("click", function () { $("submittalModal").classList.remove("open"); });
+    if ($("subShowDims")) $("subShowDims").addEventListener("change", refreshSubmittalPreview);
+    if ($("btnSubSheet6")) {
+      $("btnSubSheet6").addEventListener("click", function () {
+        var fn = ROOT.Exporters.exportMultiViewSheetPng(engine, ROOT.State.get(), getSelectedSubmittalKeys(), $("subShowDims").checked);
+        if ($("subExportStatus")) $("subExportStatus").textContent = "✅ تم تحميل اللوحة المجمعة: " + fn;
+        setStatus("تم تصدير لوحة 6 زوايا مع الأبعاد: " + fn);
+      });
+    }
+    if ($("btnSubReportHtml")) {
+      $("btnSubReportHtml").addEventListener("click", function () {
+        var fn = ROOT.Exporters.exportProjectSubmittalHtml(engine, ROOT.State.get(), getSelectedSubmittalKeys(), $("subShowDims").checked, true);
+        if ($("subExportStatus")) $("subExportStatus").textContent = "✅ تم فتح ملف الاعتماد للطباعة PDF وتحميل: " + fn;
+        setStatus("تم استخراج ملف اعتماد المشروع (Print/PDF): " + fn);
+      });
+    }
+    if ($("btnSubBundlePng")) {
+      $("btnSubBundlePng").addEventListener("click", function () {
+        var cnt = ROOT.Exporters.exportMultiAnglePngBundle(engine, ROOT.State.get(), getSelectedSubmittalKeys(), $("subShowDims").checked);
+        if ($("subExportStatus")) $("subExportStatus").textContent = "✅ تم تصدير " + cnt + " صور منفصلة بجميع الزوايا والأبعاد.";
+        setStatus("تم تصدير " + cnt + " صور منفصلة بزوايا اللوحة.");
+      });
+    }
+    if ($("btnSubCadBom")) {
+      $("btnSubCadBom").addEventListener("click", function () {
+        var st = ROOT.State.get();
+        var dxf = ROOT.Exporters.exportDxf(st);
+        setTimeout(function () { ROOT.Exporters.exportBomCsv(st); }, 250);
+        if ($("subExportStatus")) $("subExportStatus").textContent = "✅ تم تصدير ملف الأوتوكاد " + dxf + " وجدول الكميات BOM CSV.";
+      });
+    }
 
     // Catalog filters
     $("brandFilter").addEventListener("change", function () { uiState.activeBrand = this.value; renderCatalog(); });

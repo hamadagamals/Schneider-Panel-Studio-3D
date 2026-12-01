@@ -308,6 +308,194 @@
     ].join("\r\n");
   }
 
+  function escapeHtmlExp(s) {
+    return String(s || "").replace(/[&<>"']/g, function (m) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m];
+    });
+  }
+
+  function buildMultiViewSheetCanvas(engine, state, viewKeysOpt, showDims) {
+    var allSpecs = engine.getStandardViewSpecs ? engine.getStandardViewSpecs() : [];
+    var defaultKeys = ["realistic_closed", "realistic_open", "front", "side", "cad_2d", "sld"];
+    var keys = (Array.isArray(viewKeysOpt) && viewKeysOpt.length > 0) ? viewKeysOpt.slice(0, 6) : defaultKeys;
+    var chosen = [];
+    for (var i = 0; i < keys.length; i++) {
+      var found = allSpecs.filter(function (s) { return s.key === keys[i]; })[0];
+      if (found) chosen.push(found);
+    }
+    if (chosen.length === 0) chosen = allSpecs.slice(0, 6);
+
+    var snaps = engine.captureViewSnapshots(chosen, 780, 540, showDims !== false);
+    var cols = 3, rows = Math.ceil(snaps.length / 3);
+    var pad = 22, gap = 16, cellW = 780, cellH = 540;
+    var headerH = 66, footerH = 154;
+    var sheetW = pad * 2 + cols * cellW + (cols - 1) * gap;
+    var sheetH = pad * 2 + headerH + rows * cellH + Math.max(0, rows - 1) * gap + footerH;
+
+    var sheet = document.createElement("canvas");
+    sheet.width = sheetW;
+    sheet.height = sheetH;
+    var c = sheet.getContext("2d");
+
+    // Clean Engineering Title Sheet Background
+    c.fillStyle = "#0B1220";
+    c.fillRect(0, 0, sheetW, sheetH);
+    c.strokeStyle = "#3DCD58";
+    c.lineWidth = 4;
+    c.strokeRect(10, 10, sheetW - 20, sheetH - 20);
+
+    var enc = state.enclosure || {};
+    var pl = state.plate || {};
+    var stats = ROOT.State.computeThermalAndStats ? ROOT.State.computeThermalAndStats() : {};
+    var innerZ = ROOT.State.getInnerDoorZ ? ROOT.State.getInnerDoorZ(enc) : 0;
+
+    // Header Banner
+    c.fillStyle = "#111C33";
+    c.fillRect(pad, pad, sheetW - pad * 2, headerH - 10);
+    c.strokeStyle = "#28354F";
+    c.lineWidth = 1.5;
+    c.strokeRect(pad, pad, sheetW - pad * 2, headerH - 10);
+    c.fillStyle = "#3DCD58";
+    c.fillRect(pad, pad, 10, headerH - 10);
+
+    c.fillStyle = "#F8FAFC";
+    c.font = "bold 24px Segoe UI, sans-serif";
+    c.textAlign = "left";
+    c.textBaseline = "middle";
+    c.fillText("SHOP DRAWING PACKAGE — " + state.panelName + " (" + (enc.series || "") + ")", pad + 26, pad + 28);
+
+    c.fillStyle = "#38BDF8";
+    c.font = "bold 17px Consolas, monospace";
+    c.textAlign = "right";
+    c.fillText("OVERALL DIMENSIONS: W=" + enc.width_mm + " x H=" + enc.height_mm + " x D=" + enc.depth_mm + " mm  |  IEC 61439-1", sheetW - pad - 18, pad + 28);
+
+    // Draw 6-View Grid
+    var gridTop = pad + headerH;
+    for (var s = 0; s < snaps.length; s++) {
+      var colIdx = s % cols;
+      var rowIdx = Math.floor(s / cols);
+      var cx = pad + colIdx * (cellW + gap);
+      var cy = gridTop + rowIdx * (cellH + gap);
+      c.drawImage(snaps[s].canvas, cx, cy, cellW, cellH);
+      c.strokeStyle = "#334155";
+      c.lineWidth = 2;
+      c.strokeRect(cx, cy, cellW, cellH);
+    }
+
+    // Bottom Cartouche / Title Block
+    var tbY = gridTop + rows * cellH + Math.max(0, rows - 1) * gap + 14;
+    var tbH = footerH - 22;
+    var tbW = sheetW - pad * 2;
+    c.fillStyle = "#111C33";
+    c.fillRect(pad, tbY, tbW, tbH);
+    c.strokeStyle = "#3DCD58";
+    c.lineWidth = 2;
+    c.strokeRect(pad, tbY, tbW, tbH);
+
+    var cutouts = ROOT.State.getInnerDoorCutouts ? ROOT.State.getInnerDoorCutouts().filter(function (k) { return k.kind === "meter_cutout"; }).length : 0;
+    var blocks = [
+      { title: "PANEL & ENCLOSURE", lines: ["Panel: " + state.panelName, "Enclosure: " + (enc.part_number || "") + " (" + (enc.ip_rating || "IP55") + ")", "External (W×H×D): " + enc.width_mm + " × " + enc.height_mm + " × " + enc.depth_mm + " mm"] },
+      { title: "MOUNTING & CLEARANCE", lines: ["Mounting Plate: " + pl.width_mm + " × " + pl.height_mm + " mm", "Inner Door Plane: Z = " + innerZ + " mm (" + cutouts + " × 92×92 Cutouts)", "Outer Door Clearance: " + (stats.doorClearanceMm || 0) + " mm  |  Spare: " + (stats.spareSpacePct || 0) + "%"] },
+      { title: "ELECTRICAL & THERMAL (IEC 60890)", lines: ["Devices: " + state.components.length + "  |  Busbars: " + state.busbars.length + "  |  Cables/Wires: " + state.wires.length, "Ambient: " + ((state.environment && state.environment.ambient_c) || 35) + "°C  |  Est. Top Hotspot: " + (stats.topTempC || 0) + "°C", "Total Heat Loss: " + (stats.totalWatts || stats.totalHeatWatts || 0) + " W  |  Date: " + new Date().toISOString().slice(0, 10)] }
+    ];
+    var colW = tbW / blocks.length;
+    for (var bi = 0; bi < blocks.length; bi++) {
+      var bx = pad + bi * colW;
+      if (bi > 0) {
+        c.strokeStyle = "#28354F";
+        c.lineWidth = 1.5;
+        c.beginPath(); c.moveTo(bx, tbY); c.lineTo(bx, tbY + tbH); c.stroke();
+      }
+      c.fillStyle = "#3DCD58";
+      c.font = "bold 14px Consolas, monospace";
+      c.textAlign = "left";
+      c.fillText(blocks[bi].title, bx + 18, tbY + 26);
+      c.fillStyle = "#E2E8F0";
+      c.font = "15px Segoe UI, sans-serif";
+      for (var li = 0; li < blocks[bi].lines.length; li++) {
+        c.fillText(blocks[bi].lines[li], bx + 18, tbY + 58 + li * 26);
+      }
+    }
+
+    return sheet;
+  }
+
+  function buildProjectSubmittalHtml(state, snapsOpt) {
+    var enc = state.enclosure || {};
+    var pl = state.plate || {};
+    var stats = ROOT.State.computeThermalAndStats ? ROOT.State.computeThermalAndStats() : {};
+    var innerZ = ROOT.State.getInnerDoorZ ? ROOT.State.getInnerDoorZ(enc) : 0;
+    var snaps = Array.isArray(snapsOpt) ? snapsOpt : [];
+
+    // Aggregate BOM
+    var counts = {};
+    for (var i = 0; i < state.components.length; i++) {
+      var comp = state.components[i];
+      var sp = ROOT.State.getCompSpec ? (ROOT.State.getCompSpec(comp) || {}) : {};
+      if (!counts[comp.part_number]) counts[comp.part_number] = { spec: sp, qty: 0, tags: [] };
+      counts[comp.part_number].qty++;
+      counts[comp.part_number].tags.push(comp.tag);
+    }
+    var bomRowsHtml = "";
+    var idx = 1;
+    for (var pn in counts) {
+      if (!counts.hasOwnProperty(pn)) continue;
+      var it = counts[pn], s = it.spec;
+      bomRowsHtml += "<tr><td>" + (idx++) + "</td><td><b>" + escapeHtmlExp(pn) + "</b></td><td>" +
+        escapeHtmlExp(s.series || pn) + "</td><td>" + it.qty + "</td><td>" + (s.rated_amps || 0) + "A</td><td>" +
+        (s.width_mm || 0) + "×" + (s.height_mm || 0) + "×" + (s.depth_mm || 0) + " mm</td><td>" +
+        escapeHtmlExp(it.tags.join(", ")) + "</td></tr>";
+    }
+
+    var wireRowsHtml = "";
+    for (var w = 0; w < state.wires.length; w++) {
+      var wr = state.wires[w];
+      var c1 = ROOT.State.findCompByUid ? ROOT.State.findCompByUid(wr.from_uid) : null;
+      var c2 = ROOT.State.findCompByUid ? ROOT.State.findCompByUid(wr.to_uid) : null;
+      wireRowsHtml += "<tr><td>" + (w + 1) + "</td><td><b>" + escapeHtmlExp(wr.code) + "</b></td><td>" +
+        escapeHtmlExp(wr.phase) + "</td><td>" + escapeHtmlExp((c1 ? c1.tag : "") + ":" + wr.from_term) +
+        " &rarr; " + escapeHtmlExp((c2 ? c2.tag : "") + ":" + wr.to_term) + "</td><td>" + wr.size_mm2 +
+        " mm²</td><td>" + (wr.length_mm / 1000).toFixed(2) + " m</td></tr>";
+    }
+
+    var viewsHtml = "";
+    for (var v = 0; v < snaps.length; v++) {
+      viewsHtml += '<div class="view-card"><div class="view-title">' + escapeHtmlExp(snaps[v].label || snaps[v].shortLabel) +
+        '</div><img src="' + snaps[v].dataUrl + '" alt="' + escapeHtmlExp(snaps[v].key) + '"/></div>';
+    }
+
+    return '<!DOCTYPE html>\n<html lang="ar" dir="rtl">\n<head>\n<meta charset="UTF-8"/>\n' +
+      '<title>Submittal Package — ' + escapeHtmlExp(state.panelName) + '</title>\n<style>\n' +
+      'body{font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:#f1f5f9;color:#0f172a;margin:0;padding:24px;}\n' +
+      '.toolbar{display:flex;justify-content:space-between;align-items:center;background:#0f172a;color:#fff;padding:12px 18px;border-radius:8px;margin-bottom:18px;border-bottom:3px solid #3dcd58;}\n' +
+      '.btn-print{background:#16a34a;color:#fff;border:none;border-radius:6px;padding:8px 16px;font-weight:700;cursor:pointer;font-size:14px;}\n' +
+      '.sheet{background:#fff;padding:22px;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,0.08);margin-bottom:20px;border:1px solid #cbd5e1;}\n' +
+      'h1,h2{margin:0 0 12px 0;color:#0f172a;} h2{font-size:16px;border-right:4px solid #3dcd58;padding-right:10px;margin-top:18px;}\n' +
+      '.meta-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px;}\n' +
+      '.meta-box{background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:8px 10px;font-size:12px;}\n' +
+      '.meta-box b{display:block;font-size:14px;color:#0369a1;margin-top:2px;}\n' +
+      '.views-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;}\n' +
+      '.view-card{border:1px solid #94a3b8;border-radius:6px;overflow:hidden;background:#0b1220;page-break-inside:avoid;}\n' +
+      '.view-title{background:#111c33;color:#f8fafc;font-size:12px;font-weight:700;padding:6px 10px;border-bottom:2px solid #3dcd58;}\n' +
+      '.view-card img{width:100%;display:block;}\n' +
+      'table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px;}\n' +
+      'th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:right;} th{background:#e2e8f0;font-weight:700;}\n' +
+      '@media print{.toolbar{display:none;} body{background:#fff;padding:0;} .sheet{box-shadow:none;border:none;page-break-after:always;}}\n' +
+      '</style>\n</head>\n<body>\n' +
+      '<div class="toolbar"><div><b>📑 ملف اعتماد المشروع والمقاسات — ' + escapeHtmlExp(state.panelName) + '</b></div>' +
+      '<button class="btn-print" onclick="window.print()">🖨️ طباعة / حفظ PDF جاهز للمشروع</button></div>\n' +
+      '<div class="sheet"><h1>' + escapeHtmlExp(state.panelName) + ' — Shop Drawing & Technical Submittal (IEC 61439-1)</h1>\n' +
+      '<div class="meta-grid">' +
+      '<div class="meta-box">الدولاب والمقاس الخارجي<b>' + escapeHtmlExp(enc.width_mm + " × " + enc.height_mm + " × " + enc.depth_mm + " mm") + '</b></div>' +
+      '<div class="meta-box">البليتة والتقفيلة الداخلية<b>' + pl.width_mm + '×' + pl.height_mm + ' mm | Door Z=' + innerZ + ' mm</b></div>' +
+      '<div class="meta-box">الأجهزة / البارات / الكابلات<b>' + state.components.length + ' / ' + state.busbars.length + ' / ' + state.wires.length + '</b></div>' +
+      '<div class="meta-box">الحرارة القصوى وخلوص الباب<b>' + (stats.topTempC || 0) + '°C | Clr: ' + (stats.doorClearanceMm || 0) + ' mm</b></div>' +
+      '</div>\n<h2>1) صور اللوحة من زوايا متعددة مع الأبعاد</h2><div class="views-grid">' + viewsHtml + '</div></div>\n' +
+      '<div class="sheet"><h2>2) جدول الكميات BOM Equipment Schedule</h2><table><thead><tr><th>#</th><th>الموديل</th><th>الوصف</th><th>الكمية</th><th>التيار</th><th>الأبعاد</th><th>الرموز Tags</th></tr></thead><tbody>' + bomRowsHtml + '</tbody></table>\n' +
+      '<h2>3) جدول الكابلات والأسلاك Wire & Cable Schedule</h2><table><thead><tr><th>#</th><th>الترميز</th><th>الفازة</th><th>المسار</th><th>المقطع</th><th>الطول</th></tr></thead><tbody>' + wireRowsHtml + '</tbody></table></div>\n' +
+      '</body>\n</html>';
+  }
+
   ROOT.Exporters = {
     buildDxfString: buildDxfString,
     buildAiEngPanelJson: buildAiEngPanelJson,
@@ -316,6 +504,8 @@
     buildWireCutListCsv: buildWireCutListCsv,
     buildCncDrillingCsv: buildCncDrillingCsv,
     buildCsvImportTemplate: buildCsvImportTemplate,
+    buildMultiViewSheetCanvas: buildMultiViewSheetCanvas,
+    buildProjectSubmittalHtml: buildProjectSubmittalHtml,
     exportDxf: function (state) { return triggerDownload(state.panelName + ".dxf", "application/dxf", buildDxfString(state)); },
     exportAiEngPanelJson: function (state) { return triggerDownload(state.panelName + "_aiengpanel.json", "application/json", buildAiEngPanelJson(state)); },
     exportUnifiedCatalogJson: function () { return triggerDownload("switchgear_3d_catalog.json", "application/json", buildUnifiedCatalogJson()); },
@@ -323,6 +513,54 @@
     exportWireCutListCsv: function (state) { return triggerDownload(state.panelName + "_WireCutList.csv", "text/csv;charset=utf-8", buildWireCutListCsv(state)); },
     exportCncDrillingCsv: function (state) { return triggerDownload(state.panelName + "_CNC_Drilling.csv", "text/csv;charset=utf-8", buildCncDrillingCsv(state)); },
     exportCsvTemplate: function () { return triggerDownload("schneider_catalog_template.csv", "text/csv;charset=utf-8", buildCsvImportTemplate()); },
+    exportMultiViewSheetPng: function (engine, state, viewKeysOpt, showDims) {
+      var sheet = buildMultiViewSheetCanvas(engine, state, viewKeysOpt, showDims);
+      var dataUrl = sheet.toDataURL("image/png");
+      var a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = state.panelName + "_ShopDrawing_6Views.png";
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { document.body.removeChild(a); }, 300);
+      return a.download;
+    },
+    exportMultiAnglePngBundle: function (engine, state, viewKeysOpt, showDims) {
+      var allSpecs = engine.getStandardViewSpecs ? engine.getStandardViewSpecs() : [];
+      var keys = (Array.isArray(viewKeysOpt) && viewKeysOpt.length > 0) ? viewKeysOpt : ["front", "iso_right", "iso_left", "realistic_closed", "side", "cad_2d"];
+      var chosen = [];
+      for (var i = 0; i < keys.length; i++) {
+        var found = allSpecs.filter(function (s) { return s.key === keys[i]; })[0];
+        if (found) chosen.push(found);
+      }
+      var snaps = engine.captureViewSnapshots(chosen, 1280, 900, showDims !== false);
+      snaps.forEach(function (sn, idx) {
+        setTimeout(function () {
+          var a = document.createElement("a");
+          a.href = sn.dataUrl;
+          a.download = state.panelName + "_" + (idx + 1) + "_" + sn.key + ".png";
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(function () { document.body.removeChild(a); }, 300);
+        }, idx * 260);
+      });
+      return snaps.length;
+    },
+    exportProjectSubmittalHtml: function (engine, state, viewKeysOpt, showDims, openPrintTab) {
+      var allSpecs = engine.getStandardViewSpecs ? engine.getStandardViewSpecs() : [];
+      var keys = (Array.isArray(viewKeysOpt) && viewKeysOpt.length > 0) ? viewKeysOpt : ["realistic_closed", "realistic_open", "front", "side", "cad_2d", "sld"];
+      var chosen = [];
+      for (var i = 0; i < keys.length; i++) {
+        var found = allSpecs.filter(function (s) { return s.key === keys[i]; })[0];
+        if (found) chosen.push(found);
+      }
+      var snaps = engine.captureViewSnapshots(chosen, 1100, 760, showDims !== false);
+      var html = buildProjectSubmittalHtml(state, snaps);
+      if (openPrintTab) {
+        var w = global.open("", "_blank");
+        if (w) { w.document.open(); w.document.write(html); w.document.close(); }
+      }
+      return triggerDownload(state.panelName + "_Submittal_Package.html", "text/html;charset=utf-8", html);
+    },
     exportPng: function (canvas, state) {
       var dataUrl = canvas.toDataURL("image/png");
       var a = document.createElement("a");

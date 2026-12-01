@@ -42,17 +42,21 @@
         <button class="btn btn-sm" id="btnRedo" title="إعادة Redo">↷ إعادة</button>
         <button class="btn btn-sm btn-schneider" id="btnAutoOrg" title="تنظيم تلقائي ومنع التصادمات">⚡ تنظيم تلقائي</button>
 
-        <select id="exportSelect" title="تصدير فوري للأوتوكاد وإكسل">
+        <select id="exportSelect" title="تصدير فوري للأوتوكاد وإكسل والصور">
           <option value="">📤 تصدير (DXF / JSON / CSV)...</option>
-          <option value="dxf">AutoCAD (.DXF) — 8 Layers</option>
+          <option value="submittal_sheet">🖼️ لوحة هندسية 6 زوايا + الأبعاد (.PNG)</option>
+          <option value="submittal_html">📑 ملف اعتماد المشروع كامل PDF/Print (.HTML)</option>
+          <option value="multi_angles">📸 حزمة صور متعددة الزوايا (.PNG)</option>
+          <option value="dxf">AutoCAD (.DXF) — 9 Layers</option>
           <option value="cnc">جدول تخريم CNC Drilling (.CSV)</option>
           <option value="aieng">AIENGPANEL (.JSON) للأوتوكاد</option>
           <option value="catalog">switchgear_3d_catalog.json</option>
           <option value="bom">جدول الحصر BOM (Excel CSV)</option>
           <option value="wires">جدول الأسلاك والترميز Cut List (CSV)</option>
-          <option value="png">صورة اللوحة 3D (.PNG)</option>
+          <option value="png">صورة اللقطة الحالية 3D (.PNG)</option>
         </select>
 
+        <button class="btn btn-sm btn-schneider" id="btnOpenSubmittal" title="استخراج صور متعددة الزوايا ولوحة أبعاد وتقرير اعتماد للمشروع">📑 استخراج للمشروع</button>
         <button class="btn btn-sm" id="btnLang">EN</button>
       </div>
     </header>
@@ -465,6 +469,40 @@
       <div id="qwSizeInfo" style="font-size:10.5px; color:var(--accent-blue); margin:3px 0 6px 0;">سعة 32A | جلاند M20 | Bootlace 4mm²</div>
       <div class="field-row"><span>الترميز (اختياري):</span><input type="text" id="qwCode" placeholder="يُملأ تلقائياً لو فارغ" /></div>
       <button class="btn btn-schneider" id="btnRunQuickWire" style="width:100%; justify-content:center; margin-top:8px;">✓ تمرير السلك وتوليد الترميز</button>
+    </div>
+  </div>
+
+  <!-- MODAL: PROJECT SUBMITTAL & MULTI-ANGLE EXPORT -->
+  <div class="modal-backdrop" id="submittalModal">
+    <div class="modal-card" style="width:min(760px,95vw); max-height:90vh; overflow-y:auto;">
+      <div class="modal-header">
+        <strong style="color:var(--schneider); font-size:14px;">📑 استخراج اللوحة لملفات المشروع — زوايا متعددة + أبعاد + PDF/PNG</strong>
+        <button class="btn btn-sm" id="btnCloseSubmittal">✕</button>
+      </div>
+
+      <div class="form-box">
+        <h4>1) اختيار الزوايا والمساقط المطلوبة في الصور والتقرير</h4>
+        <label style="display:inline-flex; align-items:center; gap:6px; color:#4ADE80; font-weight:600; margin-bottom:8px;">
+          <input type="checkbox" id="subShowDims" checked /> رسم خطوط الأبعاد الهندسية (W × H × D mm) تلقائياً على كل صورة
+        </label>
+        <div id="subAngleChecks" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:6px; font-size:12px;"></div>
+      </div>
+
+      <div class="form-box">
+        <h4>2) معاينة لوحة المساقط الهندسية المجمعة (6 زوايا + جدول البيانات)</h4>
+        <div style="background:#070b14; border:1px solid var(--border); border-radius:6px; padding:6px; text-align:center;">
+          <img id="subSheetPreviewImg" alt="Shop Drawing Preview" style="max-width:100%; max-height:280px; border-radius:4px; display:none; margin:0 auto;" />
+          <div id="subSheetPreviewMsg" style="color:var(--muted); font-size:11.5px; padding:14px;">جاري تجهيز المعاينة...</div>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-top:8px;">
+        <button class="btn btn-schneider" id="btnSubSheet6" style="justify-content:center;">🖼️ تحميل لوحة 6 زوايا + أبعاد (.PNG)</button>
+        <button class="btn btn-schneider" id="btnSubReportHtml" style="justify-content:center; background:#0369a1; border-color:#38bdf8;">📑 تقرير اعتماد المشروع جاهز PDF (.HTML)</button>
+        <button class="btn" id="btnSubBundlePng" style="justify-content:center;">📸 تحميل كل زاوية في صورة منفصلة (.PNG)</button>
+        <button class="btn" id="btnSubCadBom" style="justify-content:center;">📐 تصدير أوتوكاد (.DXF) + جدول الحصر (.CSV)</button>
+      </div>
+      <div id="subExportStatus" style="font-size:11.5px; color:var(--accent-blue); margin-top:8px;"></div>
     </div>
   </div>
 </body>

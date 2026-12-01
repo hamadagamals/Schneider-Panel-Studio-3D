@@ -2,6 +2,18 @@
 
 All notable changes to **Schneider 3D Switchgear Panel Studio** are documented in this file.
 
+## [2.11.0] — 2026-12-01 (Multi-Angle Project Submittal Pack, 6-View Engineering Sheet & Dimensions Export)
+### Added
+- **Multi-Angle Snapshot & Dimension Overlay Engine (`js/engine3d.js`):**
+  - Added `getStandardViewSpecs()` (9 views: `front`, `iso_right`, `iso_left`, `realistic_closed`, `realistic_open`, `side`, `top`, `cad_2d`, `sld`), `_drawExportOverlay()` with W/H/D millimeter dimension arrows, and non-destructive `captureViewSnapshots()`.
+- **Engineering Title-Block Sheet & Print-to-PDF Submittal Package (`js/exporters.js`, `index.html`, `js/app.js`):**
+  - Added **`📑 استخراج للمشروع`** modal (`#submittalModal`) with live preview + angle selector + dimension overlay toggle (`#subShowDims`).
+  - **`exportMultiViewSheetPng`**: generates a high-res `2400×1380 px` 6-view shop drawing sheet with architectural dimensions and an IEC 61439-1 / IEC 60890 Title Block.
+  - **`exportProjectSubmittalHtml`**: builds a standalone printable PDF/HTML submittal package containing multi-angle views, enclosure & clearance metrics, Equipment BOM, and Wire/Cable Cut List.
+  - **`exportMultiAnglePngBundle`**: downloads individual high-res PNG captures with dimension lines for every selected camera angle.
+- **Offline Copilot Integration & Tests (`js/ai_copilot.js`, `tests/smoke_test.js`):**
+  - Added AI copilot export guidance + auto-open modal trigger and verified multi-angle submittal HTML & 6-view sheet canvas rendering.
+
 ## [2.10.0] — 2026-12-01 (Realistic Per-Side Steel Enclosure Panels, Hinged Doors Open/Close & IEC Sized Power Cables)
 ### Added
 - **Per-Side Realistic Solid/Transparent Enclosure Checkboxes (`js/panel_state.js`, `js/engine3d.js`, `index.html`, `js/app.js`):**

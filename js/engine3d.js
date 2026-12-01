@@ -2651,5 +2651,196 @@
     ctx.restore();
   };
 
+  Engine.prototype.getStandardViewSpecs = function () {
+    return [
+      { key: "front", label: "الواجهة الأمامية (Front Elevation)", shortLabel: "FRONT ELEVATION", viewMode: "3d", yawDeg: 0, pitchDeg: 0, zoom: 0.80, panX: 0, panY: -18 },
+      { key: "iso_right", label: "منظور 3D أيزومترك يمين (Iso 3D Right)", shortLabel: "ISO 3D (FRONT-RIGHT)", viewMode: "3d", yawDeg: -28, pitchDeg: 16, zoom: 0.80, panX: 0, panY: -18 },
+      { key: "iso_left", label: "منظور 3D أيزومترك يسار (Iso 3D Left)", shortLabel: "ISO 3D (FRONT-LEFT)", viewMode: "3d", yawDeg: 28, pitchDeg: 16, zoom: 0.80, panX: 0, panY: -18 },
+      { key: "realistic_closed", label: "الشكل الخارجي الواقعي مغلق (RAL-7035 Closed)", shortLabel: "EXTERNAL CABINET (CLOSED)", viewMode: "3d", yawDeg: -26, pitchDeg: 14, zoom: 0.80, panX: 0, panY: -18, facesOverride: { left_solid: true, right_solid: true, top_solid: true, bottom_solid: true, back_solid: true, outer_door_solid: true, inner_door_solid: true, outer_door_open: false, inner_door_open: false } },
+      { key: "realistic_open", label: "أبواب مفتوحة مع التقفيلة (Doors Open)", shortLabel: "DOORS OPEN (INTERNAL ACCESS)", viewMode: "3d", yawDeg: -26, pitchDeg: 14, zoom: 0.78, panX: 46, panY: -18, facesOverride: { left_solid: true, right_solid: false, top_solid: true, bottom_solid: true, back_solid: true, outer_door_solid: true, inner_door_solid: true, outer_door_open: true, inner_door_open: true } },
+      { key: "side", label: "قطاع جانبي للأعماق (Side Section Depth)", shortLabel: "SIDE SECTION (Z-DEPTH)", viewMode: "3d", yawDeg: -88, pitchDeg: 4, zoom: 0.80, panX: 0, panY: -18, facesOverride: { left_solid: false, right_solid: false, top_solid: false, bottom_solid: true, back_solid: true, outer_door_solid: false, inner_door_solid: false, outer_door_open: false, inner_door_open: false } },
+      { key: "top", label: "مسقط علوي (Top Plan View)", shortLabel: "TOP PLAN (W x D)", viewMode: "3d", yawDeg: 0, pitchDeg: 84, zoom: 0.80, panX: 0, panY: -14, facesOverride: { top_solid: false } },
+      { key: "cad_2d", label: "المسقط الهندسي الداخلي (2D CAD 1:1)", shortLabel: "2D INTERNAL LAYOUT", viewMode: "2d", zoom: 0.88, panX: 0, panY: -12 },
+      { key: "sld", label: "المخطط الكهربائي الأحادي (SLD)", shortLabel: "SINGLE LINE DIAGRAM (SLD)", viewMode: "sld", zoom: 0.94, panX: 0, panY: -10 }
+    ];
+  };
+
+  Engine.prototype._drawDimSegment = function (c, x1, y1, x2, y2, nx, ny, label) {
+    var ox1 = x1 + nx * 24, oy1 = y1 + ny * 24;
+    var ox2 = x2 + nx * 24, oy2 = y2 + ny * 24;
+    if (Math.hypot(ox2 - ox1, oy2 - oy1) < 28) return;
+    c.save();
+    c.strokeStyle = "rgba(56, 189, 248, 0.72)";
+    c.lineWidth = 1.0;
+    c.setLineDash([3, 3]);
+    c.beginPath();
+    c.moveTo(x1, y1); c.lineTo(ox1 + nx * 5, oy1 + ny * 5);
+    c.moveTo(x2, y2); c.lineTo(ox2 + nx * 5, oy2 + ny * 5);
+    c.stroke();
+
+    c.setLineDash([]);
+    c.strokeStyle = "#3DCD58";
+    c.lineWidth = 1.7;
+    c.beginPath(); c.moveTo(ox1, oy1); c.lineTo(ox2, oy2); c.stroke();
+
+    var ang = Math.atan2(oy2 - oy1, ox2 - ox1);
+    var drawArrow = function (ax, ay, dir) {
+      c.beginPath();
+      c.moveTo(ax, ay);
+      c.lineTo(ax + Math.cos(ang + dir * 2.75) * 8, ay + Math.sin(ang + dir * 2.75) * 8);
+      c.lineTo(ax + Math.cos(ang - dir * 2.75) * 8, ay + Math.sin(ang - dir * 2.75) * 8);
+      c.closePath();
+      c.fillStyle = "#3DCD58";
+      c.fill();
+    };
+    drawArrow(ox1, oy1, -1);
+    drawArrow(ox2, oy2, 1);
+
+    var mx = (ox1 + ox2) / 2, my = (oy1 + oy2) / 2;
+    c.font = "bold 12px Consolas,monospace";
+    var tw = c.measureText(label).width + 12;
+    c.fillStyle = "#0F172A";
+    c.strokeStyle = "#3DCD58";
+    c.lineWidth = 1.2;
+    c.fillRect(mx - tw / 2, my - 10, tw, 20);
+    c.strokeRect(mx - tw / 2, my - 10, tw, 20);
+    c.fillStyle = "#4ADE80";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(label, mx, my);
+    c.restore();
+  };
+
+  Engine.prototype._drawExportOverlay = function (outCanvas, state, spec, showDimensions) {
+    var c = outCanvas.getContext("2d");
+    var w = outCanvas.width, h = outCanvas.height;
+    var enc = state.enclosure, pl = state.plate;
+
+    if (showDimensions && spec.viewMode !== "sld" && spec.viewMode !== "2d") {
+      var x0 = -pl.offset_x_mm, y0 = -pl.offset_y_mm;
+      var x1 = x0 + enc.width_mm, y1 = y0 + enc.height_mm;
+      var zF = enc.depth_mm - 45, zB = -45;
+      var isSideView = Math.abs(Math.abs(this.cam.yawDeg) - 90) <= 18;
+      var wBL = this._plateToWorld3D(state, x0, y0, zF);
+      var wBR = this._plateToWorld3D(state, x1, y0, zF);
+      var wTR = this._plateToWorld3D(state, x1, y1, zF);
+      var wBRB = this._plateToWorld3D(state, x1, y0, zB);
+      var pBL = this._projectWorld(state, wBL.x, wBL.y, wBL.z);
+      var pBR = this._projectWorld(state, wBR.x, wBR.y, wBR.z);
+      var pTR = this._projectWorld(state, wTR.x, wTR.y, wTR.z);
+      var pBRB = this._projectWorld(state, wBRB.x, wBRB.y, wBRB.z);
+      if (isSideView) {
+        this._drawDimSegment(c, pBRB.sx, pBRB.sy, pBR.sx, pBR.sy, 0, 1, "D = " + enc.depth_mm + " mm");
+        this._drawDimSegment(c, pBR.sx, pBR.sy, pTR.sx, pTR.sy, 1, 0, "H = " + enc.height_mm + " mm");
+      } else {
+        if (Math.hypot(pBR.sx - pBL.sx, pBR.sy - pBL.sy) >= 40) {
+          this._drawDimSegment(c, pBL.sx, pBL.sy, pBR.sx, pBR.sy, 0, 1, "W = " + enc.width_mm + " mm");
+        }
+        if (Math.hypot(pTR.sx - pBR.sx, pTR.sy - pBR.sy) >= 40) {
+          this._drawDimSegment(c, pBR.sx, pBR.sy, pTR.sx, pTR.sy, 1, 0, "H = " + enc.height_mm + " mm");
+        }
+        if (Math.hypot(pBRB.sx - pBR.sx, pBRB.sy - pBR.sy) >= 28) {
+          this._drawDimSegment(c, pBR.sx, pBR.sy, pBRB.sx, pBRB.sy, 0.4, 0.9, "D = " + enc.depth_mm + " mm");
+        }
+      }
+    }
+
+    // Crisp Corner View Tag
+    c.save();
+    var tagTitle = (spec.shortLabel || spec.key || "VIEW") + "  |  " + state.panelName + " (" + enc.width_mm + "x" + enc.height_mm + "x" + enc.depth_mm + " mm)";
+    c.font = "bold 12px Consolas,monospace";
+    var bw = Math.min(w - 20, c.measureText(tagTitle).width + 20);
+    c.fillStyle = "rgba(15, 23, 42, 0.90)";
+    c.strokeStyle = "#3DCD58";
+    c.lineWidth = 1.4;
+    c.fillRect(10, h - 34, bw, 24);
+    c.strokeRect(10, h - 34, bw, 24);
+    c.fillStyle = "#F8FAFC";
+    c.textAlign = "left";
+    c.textBaseline = "middle";
+    c.fillText(tagTitle, 20, h - 22);
+    c.restore();
+  };
+
+  Engine.prototype.captureViewSnapshots = function (specs, widthPx, heightPx, showDimensions) {
+    var st = ROOT.State.get();
+    var wPx = widthPx || 1200;
+    var hPx = heightPx || 860;
+    var savedViewMode = this.viewMode;
+    var savedCam = { yawDeg: this.cam.yawDeg, pitchDeg: this.cam.pitchDeg, zoom: this.cam.zoom, panX: this.cam.panX, panY: this.cam.panY };
+    var savedCam2d = { zoom: this.cam2d.zoom, panX: this.cam2d.panX, panY: this.cam2d.panY };
+    var savedCanvasW = this.canvas.width, savedCanvasH = this.canvas.height;
+    var savedCssW = this.cssW, savedCssH = this.cssH, savedDpr = this.dpr;
+    var savedSel = st.selection;
+    var savedFaces = JSON.parse(JSON.stringify(this._getEncFaces(st)));
+    var savedLayers = JSON.parse(JSON.stringify(st.layers));
+    var results = [];
+
+    try {
+      st.selection = null;
+      this.canvas.width = wPx;
+      this.canvas.height = hPx;
+      this.cssW = wPx;
+      this.cssH = hPx;
+      this.dpr = 1;
+
+      var list = Array.isArray(specs) && specs.length > 0 ? specs : this.getStandardViewSpecs().slice(0, 6);
+      for (var i = 0; i < list.length; i++) {
+        var sp = list[i];
+        st.enclosureFaces = JSON.parse(JSON.stringify(savedFaces));
+        st.layers = JSON.parse(JSON.stringify(savedLayers));
+        if (sp.facesOverride) {
+          for (var fk in sp.facesOverride) {
+            if (sp.facesOverride.hasOwnProperty(fk)) st.enclosureFaces[fk] = sp.facesOverride[fk];
+          }
+          if (sp.facesOverride.outer_door_open || sp.facesOverride.outer_door_solid) st.layers.door = true;
+          if (sp.facesOverride.inner_door_open || sp.facesOverride.inner_door_solid) st.layers.inner_door = true;
+        }
+        this.viewMode = sp.viewMode || "3d";
+        if (this.viewMode === "3d") {
+          this.cam.yawDeg = typeof sp.yawDeg === "number" ? sp.yawDeg : -26;
+          this.cam.pitchDeg = typeof sp.pitchDeg === "number" ? sp.pitchDeg : 16;
+          this.cam.zoom = typeof sp.zoom === "number" ? sp.zoom : 0.88;
+          this.cam.panX = typeof sp.panX === "number" ? sp.panX : 0;
+          this.cam.panY = typeof sp.panY === "number" ? sp.panY : 0;
+        } else {
+          this.cam2d.zoom = typeof sp.zoom === "number" ? sp.zoom : 0.9;
+          this.cam2d.panX = typeof sp.panX === "number" ? sp.panX : 0;
+          this.cam2d.panY = typeof sp.panY === "number" ? sp.panY : 0;
+        }
+
+        this.render();
+        this._drawExportOverlay(this.canvas, st, sp, showDimensions !== false);
+        var copyCanvas = document.createElement("canvas");
+        copyCanvas.width = wPx;
+        copyCanvas.height = hPx;
+        copyCanvas.getContext("2d").drawImage(this.canvas, 0, 0);
+        results.push({
+          key: sp.key,
+          label: sp.label,
+          shortLabel: sp.shortLabel || sp.key,
+          canvas: copyCanvas,
+          dataUrl: this.canvas.toDataURL("image/png"),
+          width: wPx,
+          height: hPx
+        });
+      }
+    } finally {
+      st.selection = savedSel;
+      st.enclosureFaces = savedFaces;
+      st.layers = savedLayers;
+      this.viewMode = savedViewMode;
+      this.cam = savedCam;
+      this.cam2d = savedCam2d;
+      this.canvas.width = savedCanvasW;
+      this.canvas.height = savedCanvasH;
+      this.cssW = savedCssW;
+      this.cssH = savedCssH;
+      this.dpr = savedDpr;
+      this.render();
+    }
+    return results;
+  };
+
   ROOT.ViewportEngine = Engine;
 })(window);

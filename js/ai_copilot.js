@@ -800,6 +800,23 @@
       }
     }
 
+    // 5d. Project Submittal & Multi-Angle Export Help / Modal Trigger
+    if (/استخراج|تصدير|زوايا|زاوية|صور|ملف.*مشروع|submittal|export/i.test(low) && !/dxf|csv|json/i.test(low)) {
+      if (typeof ROOT.openSubmittalModal === "function") {
+        setTimeout(function () { try { ROOT.openSubmittalModal(); } catch (e) { } }, 50);
+      }
+      return {
+        text:
+          "📑 طرق استخراج اللوحة لإضافتها إلى ملفات المشروع (تم فتح نافذة الاستخراج المتقدم لك الآن):\n" +
+          "1️⃣ لوحة هندسية مجمعة 6 زوايا + الأبعاد (.PNG): صورة واحدة عالية الدقة (2460×1380) تضم اللوحة مغلقة + أبواب مفتوحة + الواجهة الأمامية + قطاع الأعماق الجانبي + المسقط الداخلي 2D + المخطط الكهربائي SLD مع جدول البيانات والأبعاد الكاملة W×H×D mm.\n" +
+          "2️⃣ ملف اعتماد المشروع الكامل PDF/Print (.HTML): تقرير شامل جاهز للطباعة أو الحفظ PDF يضم جميع الصور متعددة الزوايا + جدول الكميات BOM + جدول الكابلات + حسابات الحرارة IEC 60890.\n" +
+          "3️⃣ حزمة صور منفصلة (.PNG Bundle): تحميل كل زاوية محددة في صورة مستقلة بخطوط الأبعاد W×H×D mm.\n" +
+          "4️⃣ ملف أوتوكاد (.DXF) بـ 9 طبقات تشمل التقفيلة الداخلية وفتحات العدادات 92×92 mm.",
+        appliedCount: 0,
+        mode: "local"
+      };
+    }
+
     // 6. Enclosure dimension change (WxHxD)
     var encMatch = low.match(/(\d{3,4})\s*[x×*]\s*(\d{3,4})(?:\s*[x×*]\s*(\d{3,4}))?/);
     if ((/دولاب|خزانة|لوحة|enclosure|cabinet/i.test(low)) && encMatch) {
