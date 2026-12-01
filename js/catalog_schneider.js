@@ -907,6 +907,78 @@
       breaking_curve: "Class 0.5S Accuracy + RS485/Eth",
       mounting_note: "92x92mm Door Cutout or Plate Kit"
     },
+    {
+      part_number: "METSEPM2120",
+      manufacturer: "Schneider Electric",
+      series: "EasyLogic PM2120 Power & Energy Meter (LED, RS485, Cl.1)",
+      category: "meter",
+      poles: 3,
+      rated_amps: 5,
+      icu_ka: 0,
+      width_mm: 96,
+      height_mm: 96,
+      depth_mm: 76.09,
+      weight_kg: 0.3,
+      din_rail: false,
+      heat_loss_watts: 3.3,
+      arc_clearance_top_mm: 20,
+      min_cable_bend_mm: 60,
+      line_terminal_offset_mm: [48.0, 88.0, 26.0],
+      load_terminal_offset_mm: [48.0, 8.0, 26.0],
+      rated_voltage_v: "35..480V AC L-L (Aux 44..277V AC/DC)",
+      breaking_curve: "Class 1 IEC 62053-21 | 15th Harmonic | RS485 Modbus RTU",
+      mounting_note: "Clip-on Framework (Emb 61.64mm) | Bot 6 CT + Top 4 V | IP54",
+      visual_style: "pm2120_led",
+      catalog_source: "METSEPM2120"
+    },
+    {
+      part_number: "METSECT5CC010",
+      manufacturer: "Schneider Electric",
+      series: "PowerLogic CT 100/5A Tropicalised DIN (Ø21mm)",
+      category: "meter",
+      poles: 1,
+      rated_amps: 100,
+      icu_ka: 6,
+      width_mm: 44,
+      height_mm: 65,
+      depth_mm: 37,
+      weight_kg: 0.19,
+      din_rail: true,
+      heat_loss_watts: 2.0,
+      arc_clearance_top_mm: 15,
+      min_cable_bend_mm: 40,
+      line_terminal_offset_mm: [22.0, 58.0, 22.0],
+      load_terminal_offset_mm: [22.0, 32.5, 18.5],
+      rated_voltage_v: "< 720V AC 50/60Hz (Ui 3kV / Uimp 3kV)",
+      breaking_curve: "100/5A | Cl 0.5 @ 2VA, Cl 1 @ 2.5VA, Cl 3 @ 3.5VA | Ith 6kA",
+      mounting_note: "DIN Rail Clip-on + Screw Plate | Cable Ø21mm | IP20 | IEC 61869-2",
+      visual_style: "ct_din",
+      catalog_source: "METSECT5CC010"
+    },
+    {
+      part_number: "METSECT5CC020",
+      manufacturer: "Schneider Electric",
+      series: "PowerLogic CT 200/5A Tropicalised DIN (Ø21mm)",
+      category: "meter",
+      poles: 1,
+      rated_amps: 200,
+      icu_ka: 12,
+      width_mm: 44,
+      height_mm: 65,
+      depth_mm: 37,
+      weight_kg: 0.175,
+      din_rail: true,
+      heat_loss_watts: 4.0,
+      arc_clearance_top_mm: 15,
+      min_cable_bend_mm: 40,
+      line_terminal_offset_mm: [22.0, 58.0, 22.0],
+      load_terminal_offset_mm: [22.0, 32.5, 18.5],
+      rated_voltage_v: "< 720V AC 50/60Hz (Ui 3kV / Uimp 3kV)",
+      breaking_curve: "200/5A | Cl 0.5 @ 4VA, Cl 1 @ 5.5VA, Cl 3 @ 6VA | Ith 12kA",
+      mounting_note: "DIN Rail Clip-on + Screw Plate | Cable Ø21mm | IP20 | IEC 61869-2",
+      visual_style: "ct_din",
+      catalog_source: "METSECT5CC020"
+    },
 
     // --- Schneider Linergy Terminals ---
     {
@@ -1726,10 +1798,32 @@
         body += '<line x1="27" y1="' + (71 + v * 3) + '" x2="69" y2="' + (71 + v * 3) + '" stroke="#475569" stroke-width="1.5"/>';
       }
     } else if (cat === "meter") {
-      body += '<rect x="14" y="12" width="68" height="72" rx="4" fill="#1E293B" stroke="#64748B" stroke-width="2"/>';
-      body += '<rect x="21" y="22" width="54" height="34" rx="2" fill="#0EA5E9" stroke="#38BDF8"/>';
-      body += '<text x="48" y="42" text-anchor="middle" font-size="10" font-family="monospace" font-weight="bold" fill="#082F49">400 V</text>';
-      body += '<rect x="21" y="64" width="54" height="6" fill="' + accent + '"/>';
+      var mVs = comp.visual_style || "";
+      if (mVs === "ct_din") {
+        // PowerLogic CT Tropicalised DIN mount: white/grey body, translucent top terminal cover, central Ø21 cable bore
+        body += '<rect x="24" y="10" width="48" height="76" rx="4" fill="#E2E8F0" stroke="#64748B" stroke-width="2"/>';
+        body += '<rect x="26" y="12" width="44" height="16" rx="2" fill="#CBD5E1" stroke="#94A3B8" stroke-width="1"/>';
+        body += '<circle cx="37" cy="20" r="3" fill="#475569"/><circle cx="59" cy="20" r="3" fill="#475569"/>';
+        body += '<circle cx="48" cy="49" r="14" fill="#0F172A" stroke="#94A3B8" stroke-width="3"/>';
+        body += '<circle cx="48" cy="49" r="10" fill="#1E293B"/>';
+        body += '<rect x="28" y="69" width="40" height="4" fill="' + accent + '"/>';
+        body += '<text x="48" y="82" text-anchor="middle" font-size="8" font-family="sans-serif" font-weight="bold" fill="#0F172A">CT ' + comp.rated_amps + '/5A</text>';
+      } else if (mVs === "pm2120_led") {
+        // EasyLogic PM2120: dark charcoal 96x96 bezel, 3 rows of Red 7-segment LEDs, bottom green Schneider bar + 3 keys
+        body += '<rect x="12" y="10" width="72" height="76" rx="4" fill="#1F2937" stroke="#64748B" stroke-width="2"/>';
+        body += '<text x="48" y="20" text-anchor="middle" font-size="6.5" font-family="sans-serif" font-weight="bold" fill="#CBD5E1">EasyLogic PM2120</text>';
+        body += '<rect x="19" y="24" width="58" height="40" rx="2" fill="#090D16" stroke="#475569"/>';
+        body += '<text x="54" y="36" text-anchor="middle" font-size="9.5" font-family="monospace" font-weight="bold" fill="#EF4444">400</text>';
+        body += '<text x="54" y="48" text-anchor="middle" font-size="9.5" font-family="monospace" font-weight="bold" fill="#EF4444">100</text>';
+        body += '<text x="54" y="60" text-anchor="middle" font-size="9.5" font-family="monospace" font-weight="bold" fill="#EF4444">50.0</text>';
+        body += '<rect x="22" y="68" width="52" height="4" fill="' + accent + '"/>';
+        body += '<circle cx="34" cy="79" r="2.2" fill="#94A3B8"/><circle cx="48" cy="79" r="2.2" fill="#94A3B8"/><circle cx="62" cy="79" r="2.2" fill="#94A3B8"/>';
+      } else {
+        body += '<rect x="14" y="12" width="68" height="72" rx="4" fill="#1E293B" stroke="#64748B" stroke-width="2"/>';
+        body += '<rect x="21" y="22" width="54" height="34" rx="2" fill="#0EA5E9" stroke="#38BDF8"/>';
+        body += '<text x="48" y="42" text-anchor="middle" font-size="10" font-family="monospace" font-weight="bold" fill="#082F49">400 V</text>';
+        body += '<rect x="21" y="64" width="54" height="6" fill="' + accent + '"/>';
+      }
     } else if (cat === "relay_plc") {
       body += '<rect x="16" y="12" width="64" height="72" rx="4" fill="#334155" stroke="#64748B" stroke-width="2"/>';
       body += '<rect x="16" y="17" width="64" height="5" fill="' + accent + '"/>';

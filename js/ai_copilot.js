@@ -154,6 +154,8 @@
     var wantContactor = /CONTACTOR|كونتاكتور|LC1D/i.test(q);
     var wantMcb = /\bMCB\b|فرعي|ACTI9|IC60/i.test(q);
     var wantVfd = /\bVFD\b|إنفرتر|انفرتر|ATV/i.test(q);
+    var wantCt = /\bCT\b|METSECT|محول\s*تيار/i.test(q);
+    var wantMeter = /METER|PM2120|PM5350|METSEPM|عداد|قياس/i.test(q);
     var ampMatch = q.match(/(?:CVS|NSXM|NSX)?\s*(6|10|16|20|25|32|40|50|63|80|100|125|160|200|250|320|400|500|570|630|800|1600)\s*(?:[BFNH])?\s*A?\b/);
     var wantAmps = ampMatch ? parseInt(ampMatch[1], 10) : 0;
 
@@ -183,6 +185,10 @@
       if (wantContactor && sp.category === "contactor") score += 50;
       if (wantMcb && sp.category === "mcb") score += 45;
       if (wantVfd && sp.category === "vfd") score += 50;
+      if (wantCt && sp.visual_style === "ct_din") score += 60;
+      if (wantMeter && sp.category === "meter") score += 50;
+      if (/PM2120/i.test(q) && hay.indexOf("PM2120") >= 0) score += 65;
+      if (/PM5350/i.test(q) && hay.indexOf("PM5350") >= 0) score += 65;
       if (wantAmps > 0) {
         if (sp.rated_amps === wantAmps) score += 45;
         else score -= Math.min(20, Math.abs(sp.rated_amps - wantAmps) / 10);
@@ -856,8 +862,8 @@
       return { text: "🟧 تمت إضافة بارة نحاس قياسية DIN 43671: " + addedBb.tag + " (" + addedBb.spec_label + " — " + addedBb.ampacity_a + "A).", appliedCount: 1, mode: "local" };
     }
 
-    // 9. Add Component (EasyPact CVS / Acti9 / TeSys / Part Number)
-    if (/أضف|اضف|ضف|ضع|ركب|حط|هات|عايز|add|place|insert|LV\d{6}|CVS|NSX|VIGI|MICROLOGIC|LC1D|ATV|A9F/i.test(txt)) {
+    // 9. Add Component (EasyPact CVS / Acti9 / TeSys / Metering / Part Number)
+    if (/أضف|اضف|ضف|ضع|ركب|حط|هات|عايز|add|place|insert|LV\d{6}|CVS|NSX|VIGI|MICROLOGIC|LC1D|ATV|A9F|METSEC|METSEPM|PM2120|PM5350/i.test(txt)) {
       var matchedSpec = findBestComponentMatch(txt);
       if (matchedSpec) {
         var addedC = ROOT.State.addComponent(matchedSpec.part_number);

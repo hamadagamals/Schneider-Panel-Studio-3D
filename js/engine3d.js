@@ -953,10 +953,10 @@
       fuse: "#CBD5E1",
       vfd: "#1E293B",
       relay_plc: "#334155",
-      meter: "#1F2937",
+      meter: vs === "ct_din" ? "#E2E8F0" : "#1F2937",
       terminal: (spec.part_number || "").indexOf("PE") >= 0 ? "#22C55E" : "#94A3B8"
     };
-    return { body: bodyMap[spec.category] || "#475569", accent: accent, isCvs: isCvs, isNsxm: isNsxm, isNsx: isNsx };
+    return { body: bodyMap[spec.category] || "#475569", accent: accent, isCvs: isCvs, isNsxm: isNsxm, isNsx: isNsx, isCt: vs === "ct_din", isPm2120: vs === "pm2120_led" };
   };
 
   Engine.prototype._drawComponentFaceplate = function (ctx, state, comp, spec, isSelected, isColliding, dimFactor) {
@@ -1152,8 +1152,32 @@
       if (boxW >= 32) txtAt(0.5, 0.30, "50.0 Hz", "#EF4444", Math.max(7, Math.min(11, Math.round(boxW * 0.14))));
       for (var hv = 0; hv < 4; hv++) quad(0.18, 0.62 + hv * 0.05, 0.82, 0.64 + hv * 0.05, "#475569", null);
     } else if (spec.category === "meter") {
-      quad(0.14, 0.18, 0.86, 0.62, "#0EA5E9", "#7DD3FC");
-      if (boxW >= 32) txtAt(0.5, 0.39, "400 V", "#082F49", Math.max(8, Math.min(12, Math.round(boxW * 0.15))));
+      if (colors.isCt) {
+        quad(0.06, 0.03, 0.94, 0.22, "#CBD5E1", "#64748B");
+        if (boxW >= 22) {
+          dot(0.28, 0.125, 0.05, "#475569", "#0F172A");
+          dot(0.72, 0.125, 0.05, "#475569", "#0F172A");
+        }
+        dot(0.50, 0.50, 0.24, "#0F172A", "#94A3B8");
+        dot(0.50, 0.50, 0.16, "#1E293B", null);
+        if (boxW >= 28) txtAt(0.50, 0.77, "CT " + spec.rated_amps + "/5", "#0F172A", Math.max(6, Math.min(9, Math.round(boxW * 0.16))));
+      } else if (colors.isPm2120) {
+        quad(0.10, 0.17, 0.90, 0.66, "#090D16", "#475569");
+        if (boxW >= 32) {
+          txtAt(0.56, 0.27, "400", "#EF4444", Math.max(7, Math.min(11, Math.round(boxW * 0.14))));
+          txtAt(0.56, 0.42, "100", "#EF4444", Math.max(7, Math.min(11, Math.round(boxW * 0.14))));
+          txtAt(0.56, 0.56, "50.0", "#EF4444", Math.max(7, Math.min(11, Math.round(boxW * 0.14))));
+        }
+        quad(0.16, 0.70, 0.84, 0.74, "#3DCD58", null);
+        if (boxW >= 28) {
+          dot(0.30, 0.80, 0.035, "#94A3B8", null);
+          dot(0.50, 0.80, 0.035, "#94A3B8", null);
+          dot(0.70, 0.80, 0.035, "#94A3B8", null);
+        }
+      } else {
+        quad(0.14, 0.18, 0.86, 0.62, "#0EA5E9", "#7DD3FC");
+        if (boxW >= 32) txtAt(0.5, 0.39, "400 V", "#082F49", Math.max(8, Math.min(12, Math.round(boxW * 0.15))));
+      }
     } else if (spec.category === "fuse") {
       quad(0.16, 0.24, 0.84, 0.74, "#475569", "#94A3B8");
       quad(0.24, 0.42, 0.76, 0.56, "#F59E0B", null);
@@ -1179,7 +1203,7 @@
 
     if (boxW >= 18) {
       var cen = mapPt(0.5, 0.88);
-      ctx.fillStyle = (spec.category === "mcb" || spec.category === "rccb" || spec.category === "fuse" || colors.isCvs) ? "#0F172A" : "#F8FAFC";
+      ctx.fillStyle = (spec.category === "mcb" || spec.category === "rccb" || spec.category === "fuse" || colors.isCvs || colors.isCt) ? "#0F172A" : "#F8FAFC";
       ctx.font = "bold " + Math.max(8, Math.min(11, Math.round(boxW * 0.20))) + "px sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -1744,6 +1768,23 @@
             }
             ctx.fillStyle = "#0F172A";
             ctx.fillRect(cp.sx + cw * 0.18, cp.sy + ch * 0.42, cw * 0.64, ch * 0.16);
+          } else if (colors.isCt) {
+            ctx.fillStyle = "#CBD5E1";
+            ctx.fillRect(cp.sx + cw * 0.08, cp.sy + ch * 0.03, cw * 0.84, ch * 0.16);
+            ctx.beginPath();
+            ctx.arc(cp.sx + cw * 0.5, cp.sy + ch * 0.5, Math.max(3, Math.min(cw, ch) * 0.24), 0, Math.PI * 2);
+            ctx.fillStyle = "#0F172A";
+            ctx.fill();
+            ctx.strokeStyle = "#94A3B8";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          } else if (colors.isPm2120) {
+            ctx.fillStyle = "#090D16";
+            ctx.fillRect(cp.sx + cw * 0.12, cp.sy + ch * 0.18, cw * 0.76, ch * 0.48);
+            ctx.fillStyle = "#EF4444";
+            for (var mr = 0; mr < 3; mr++) {
+              ctx.fillRect(cp.sx + cw * 0.38, cp.sy + ch * (0.24 + mr * 0.13), cw * 0.40, Math.max(2, ch * 0.06));
+            }
           }
         }
         ctx.strokeStyle = isCol ? "#EF4444" : (isSel ? "#38BDF8" : "#0F172A");
@@ -1751,7 +1792,7 @@
         ctx.strokeRect(cp.sx, cp.sy, cw, ch);
 
         if (cw >= 14) {
-          ctx.fillStyle = (spec.category === "mcb" || spec.category === "rccb" || spec.category === "fuse" || colors.isCvs) ? "#0F172A" : "#F8FAFC";
+          ctx.fillStyle = (spec.category === "mcb" || spec.category === "rccb" || spec.category === "fuse" || colors.isCvs || colors.isCt) ? "#0F172A" : "#F8FAFC";
           ctx.font = "bold " + Math.max(8, Math.min(11, Math.round(cw * 0.23))) + "px sans-serif";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";

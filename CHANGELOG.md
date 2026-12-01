@@ -2,7 +2,17 @@
 
 All notable changes to **Schneider 3D Switchgear Panel Studio** are documented in this file.
 
-## [2.7.0] — 2026-11-30 (Direct Mouse Drag & Instant Terminal Reconnection for Wires)
+## [2.8.0] — 2026-12-01 (Official PowerLogic CT METSECT5CC010/020 & EasyLogic PM2120 Datasheets)
+### Added
+- **3 New Official Schneider Electric Metering & CT Datasheets (`js/catalog_schneider.js` — Total Catalog: 127 SKUs):**
+  - **`METSECT5CC010`** — PowerLogic Current Transformer Tropicalised DIN `100/5 A` (`44×65×37 mm`, `Ø21 mm` cable aperture, `0.19 kg`, `Cl 0.5 @ 2VA`, `Ith 6 kA`, `< 720V AC`, `DIN Rail Clip-on + Mounting Plate`, `IP20`, `IEC 61869-2`).
+  - **`METSECT5CC020`** — PowerLogic Current Transformer Tropicalised DIN `200/5 A` (`44×65×37 mm`, `Ø21 mm` cable aperture, `0.175 kg`, `Cl 0.5 @ 4VA`, `Ith 12 kA`, `< 720V AC`, `DIN Rail Clip-on + Mounting Plate`, `IP20`, `IEC 61869-2`).
+  - **`METSEPM2120`** — EasyLogic PM2120 Power & Energy Meter (`96×96×76.09 mm`, Embedded `61.64 mm`, `0.3 kg`, `3.3 W` max AC, `35..480V AC`, `Class 1 IEC 62053-21`, 15th Harmonic, Red 7-segment LED 3×4, `RS485 Modbus RTU`, `IP54` front).
+- **Authentic Exterior Visuals in Catalog SVG, 3D & 2D Views (`js/catalog_schneider.js`, `js/engine3d.js`, `js/app.js`, `js/ai_copilot.js`):**
+  - Rendered translucent top terminal block + central `Ø21 mm` bore + rating on `ct_din` CTs, and dark `96×96` faceplate with 3 red 7-segment LED rows & tactile buttons on `pm2120_led`.
+  - Fixed Datasheet Modal source display (`comp.catalog_source`) and added Arabic/English AI Copilot matching for CTs & `PM2120`.
+
+## [2.7.0] — 2026-12-01 (Direct Mouse Drag & Instant Terminal Reconnection for Wires)
 ### Added
 - **Direct Mouse Endpoint Dragging (`js/panel_state.js`, `js/engine3d.js`):**
   - Added `reconnectWireEndpoint(uid, endSide, newCompUid, newTermLabel)` on `PanelStudio.State`.

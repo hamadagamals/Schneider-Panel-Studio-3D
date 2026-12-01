@@ -53,11 +53,31 @@ for (const rel of [
 
 const PS = sandbox.PanelStudio;
 const all = PS.Catalog.getAllComponents();
-assert.strictEqual(all.length, 124, "Expected 124 catalog components");
+assert.strictEqual(all.length, 127, "Expected 127 catalog components");
 const cvs2024 = all.filter((c) => c.catalog_source === "LVED210011EN-2024");
 assert.strictEqual(cvs2024.length, 29, "Expected 29 EasyPact CVS 2024 SKUs");
 const nsx2019 = all.filter((c) => c.catalog_source === "LVPED217032EN");
 assert.strictEqual(nsx2019.length, 53, "Expected 53 ComPact NSX & NSXm LVPED217032EN SKUs");
+
+// Verify exact official dimensions & SVGs for METSECT5CC010, METSECT5CC020, METSEPM2120 datasheets
+const ct100 = PS.Catalog.findComponent("METSECT5CC010");
+assert.ok(ct100, "METSECT5CC010 exists");
+assert.strictEqual(`${ct100.width_mm}x${ct100.height_mm}x${ct100.depth_mm}`, "44x65x37", "METSECT5CC010 dims");
+assert.strictEqual(ct100.rated_amps, 100, "METSECT5CC010 rated_amps=100");
+assert.strictEqual(ct100.din_rail, true, "METSECT5CC010 supports DIN rail");
+assert.ok(PS.Catalog.generateComponentSvgDataUri(ct100).includes("100%2F5A"), "METSECT5CC010 SVG");
+
+const ct200 = PS.Catalog.findComponent("METSECT5CC020");
+assert.ok(ct200, "METSECT5CC020 exists");
+assert.strictEqual(`${ct200.width_mm}x${ct200.height_mm}x${ct200.depth_mm}`, "44x65x37", "METSECT5CC020 dims");
+assert.strictEqual(ct200.rated_amps, 200, "METSECT5CC020 rated_amps=200");
+assert.ok(PS.Catalog.generateComponentSvgDataUri(ct200).includes("200%2F5A"), "METSECT5CC020 SVG");
+
+const pm2120 = PS.Catalog.findComponent("METSEPM2120");
+assert.ok(pm2120, "METSEPM2120 exists");
+assert.strictEqual(`${pm2120.width_mm}x${pm2120.height_mm}x${pm2120.depth_mm}`, "96x96x76.09", "METSEPM2120 dims");
+assert.strictEqual(pm2120.weight_kg, 0.3, "METSEPM2120 weight=0.3kg");
+assert.ok(PS.Catalog.generateComponentSvgDataUri(pm2120).includes("PM2120"), "METSEPM2120 SVG");
 
 // Verify exact official dimensions & SVGs from LVPED217032EN
 const xm160 = PS.Catalog.findComponent("LV426309");
@@ -94,7 +114,7 @@ assert.ok(PS.Exporters.buildBomCsv(st).length > 100, "BOM CSV check");
 assert.ok(PS.Exporters.buildWireCutListCsv(st).length > 100, "WireCutList CSV check");
 assert.ok(PS.Exporters.buildCncDrillingCsv(st).length > 100, "CNC CSV check");
 assert.strictEqual(JSON.parse(PS.Exporters.buildAiEngPanelJson(st)).components.length, 32, "AIENGPANEL JSON count");
-assert.strictEqual(JSON.parse(PS.Exporters.buildUnifiedCatalogJson()).components.length, 124, "Unified catalog count");
+assert.strictEqual(JSON.parse(PS.Exporters.buildUnifiedCatalogJson()).components.length, 127, "Unified catalog count");
 
 // AI Copilot NSXm matching test
 const addXm = PS.AICopilot.executeLocalCommand("أضف قاطع NSXm160F");
@@ -274,5 +294,13 @@ assert.strictEqual(rw.from_uid, wC1.uid, "from_uid updated to wC1");
 assert.strictEqual(rw.from_term, "LOAD-P2", "from_term updated to LOAD-P2");
 const rcSelf = PS.State.reconnectWireEndpoint(rw.uid, "from", wC2.uid, "LOAD");
 assert.strictEqual(rcSelf, false, "reconnectWireEndpoint rejects same component on both ends");
+
+// AI Copilot matching tests for newly added datasheets
+const addCt200 = PS.AICopilot.executeLocalCommand("أضف محول تيار METSECT5CC020");
+assert.strictEqual(addCt200.appliedCount, 1, "AI add METSECT5CC020 applies");
+assert.ok(addCt200.text.includes("METSECT5CC020"), "AI matched METSECT5CC020");
+const addPm2120 = PS.AICopilot.executeLocalCommand("أضف عداد PM2120");
+assert.strictEqual(addPm2120.appliedCount, 1, "AI add PM2120 applies");
+assert.ok(addPm2120.text.includes("METSEPM2120"), "AI matched METSEPM2120");
 
 console.log("SMOKE_SUITE=PASSED");

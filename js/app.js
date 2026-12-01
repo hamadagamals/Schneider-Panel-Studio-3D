@@ -204,7 +204,7 @@
       : (comp.width_mm + " × " + comp.height_mm + " × " + comp.depth_mm + " mm");
 
     var specs = [
-      ["الفئة Category", comp.category.toUpperCase() + (comp.catalog_source ? " — 2024 Catalog" : "")],
+      ["الفئة Category", comp.category.toUpperCase() + (comp.catalog_source ? " — " + comp.catalog_source : "")],
       ["الأقطاب Poles", comp.poles + "P" + (comp.pole_pitch_mm ? " (Pitch " + comp.pole_pitch_mm + "mm)" : "")],
       ["التيار المقنن In", comp.rated_amps + " A"],
       ["قدرة القطع Icu", (comp.icu_ka || "—") + " kA"],
