@@ -46,6 +46,17 @@
       cnc_holes: false,
       safety_zones: false
     },
+    enclosureFaces: {
+      left_solid: false,
+      right_solid: false,
+      top_solid: false,
+      bottom_solid: true,
+      back_solid: true,
+      outer_door_solid: false,
+      inner_door_solid: false,
+      outer_door_open: false,
+      inner_door_open: false
+    },
     environment: {
       ambient_c: 35,
       mounting_type: "free_standing", // free_standing | wall_mounted | bayed_end | bayed_mid
@@ -82,6 +93,7 @@
       busbars: state.busbars,
       wires: state.wires,
       layers: state.layers,
+      enclosureFaces: state.enclosureFaces,
       environment: state.environment
     });
   }
@@ -104,6 +116,17 @@
     state.busbars = snap.busbars;
     state.wires = snap.wires;
     state.layers = snap.layers;
+    state.enclosureFaces = snap.enclosureFaces || {
+      left_solid: false,
+      right_solid: false,
+      top_solid: false,
+      bottom_solid: true,
+      back_solid: true,
+      outer_door_solid: false,
+      inner_door_solid: false,
+      outer_door_open: false,
+      inner_door_open: false
+    };
     state.environment = snap.environment || { ambient_c: 35, mounting_type: "free_standing", max_internal_c: 55 };
     state.selection = null;
     state.traceResult = null;
@@ -1347,12 +1370,51 @@
     emitChange("recode_wires");
   }
 
+  var IEC_CABLE_TABLE = [
+    { size: 0.75, ampacity: 10, dia: 2.8, gland: "M16", lug: "Bootlace 0.75mm²" },
+    { size: 1.0, ampacity: 13, dia: 3.0, gland: "M16", lug: "Bootlace 1.0mm²" },
+    { size: 1.5, ampacity: 17, dia: 3.3, gland: "M16", lug: "Bootlace 1.5mm²" },
+    { size: 2.5, ampacity: 24, dia: 3.9, gland: "M20", lug: "Bootlace 2.5mm²" },
+    { size: 4, ampacity: 32, dia: 4.6, gland: "M20", lug: "Bootlace 4mm²" },
+    { size: 6, ampacity: 41, dia: 5.2, gland: "M20", lug: "Ring / Ferrule 6mm²" },
+    { size: 10, ampacity: 57, dia: 6.5, gland: "M25", lug: "Tube Lug 10mm²" },
+    { size: 16, ampacity: 76, dia: 7.6, gland: "M25", lug: "Tube Lug 16mm²" },
+    { size: 25, ampacity: 101, dia: 9.6, gland: "M32", lug: "Tube Lug 25mm²" },
+    { size: 35, ampacity: 125, dia: 11.2, gland: "M32", lug: "Tube Lug 35mm²" },
+    { size: 50, ampacity: 151, dia: 13.0, gland: "M40", lug: "Compression Lug 50mm²" },
+    { size: 70, ampacity: 192, dia: 15.0, gland: "M40", lug: "Compression Lug 70mm²" },
+    { size: 95, ampacity: 232, dia: 17.5, gland: "M50", lug: "Compression Lug 95mm²" },
+    { size: 120, ampacity: 269, dia: 19.6, gland: "M50", lug: "Compression Lug 120mm²" },
+    { size: 150, ampacity: 309, dia: 21.8, gland: "M50", lug: "Compression Lug 150mm²" },
+    { size: 185, ampacity: 353, dia: 24.4, gland: "M63", lug: "Compression Lug 185mm²" },
+    { size: 240, ampacity: 415, dia: 27.6, gland: "M63", lug: "Compression Lug 240mm²" },
+    { size: 300, ampacity: 477, dia: 30.8, gland: "M63", lug: "Heavy Lug 300mm²" }
+  ];
+
+  function getCableSizeInfo(sizeMm2) {
+    var sz = Math.max(0.5, parseFloat(sizeMm2) || 4);
+    var best = IEC_CABLE_TABLE[0];
+    var bestDiff = Math.abs(best.size - sz);
+    for (var i = 1; i < IEC_CABLE_TABLE.length; i++) {
+      var d = Math.abs(IEC_CABLE_TABLE[i].size - sz);
+      if (d < bestDiff) { best = IEC_CABLE_TABLE[i]; bestDiff = d; }
+    }
+    return {
+      size_mm2: sz,
+      ampacity_a: best.size === sz ? best.ampacity : Math.round(sz * 3.1 + 18),
+      outer_dia_mm: best.size === sz ? best.dia : Math.round((Math.sqrt(sz / Math.PI) * 2.9 + 1.8) * 10) / 10,
+      gland: best.gland,
+      lug: best.lug
+    };
+  }
+
   function updateWireProperties(uid, patch) {
     var w = findWireByUid(uid);
     if (!w || !patch || typeof patch !== "object") return false;
     pushUndoSnapshot();
     if (typeof patch.code === "string" && patch.code.trim()) w.code = patch.code.trim();
-    if (typeof patch.size_mm2 !== "undefined") w.size_mm2 = Math.max(0.5, parseFloat(patch.size_mm2) || 2.5);
+    if (typeof patch.size_mm2 !== "undefined") w.size_mm2 = Math.max(0.5, Math.min(500, parseFloat(patch.size_mm2) || 2.5));
+    if (typeof patch.cable_type === "string" && patch.cable_type.trim()) w.cable_type = patch.cable_type.trim();
     if (typeof patch.phase === "string") {
       w.phase = patch.phase.toUpperCase();
       w.color_hex = PHASE_COLORS[w.phase] || "#F97316";
@@ -2286,6 +2348,51 @@
         state.layers[layerKey] = !!visible;
         emitChange("layer_toggle");
       }
-    }
+    },
+    setEnclosureFace: function (faceKey, val) {
+      if (!state.enclosureFaces) state.enclosureFaces = {};
+      if (state.enclosureFaces.hasOwnProperty(faceKey)) {
+        pushUndoSnapshot();
+        state.enclosureFaces[faceKey] = !!val;
+        if (val && (faceKey === "outer_door_open" || faceKey === "outer_door_solid")) state.layers.door = true;
+        if (val && (faceKey === "inner_door_open" || faceKey === "inner_door_solid")) state.layers.inner_door = true;
+        if (val && (faceKey === "left_solid" || faceKey === "right_solid" || faceKey === "top_solid" || faceKey === "bottom_solid" || faceKey === "back_solid")) {
+          state.layers.enclosure = true;
+        }
+        emitChange("enclosure_face");
+        return true;
+      }
+      return false;
+    },
+    setEnclosureAppearancePreset: function (mode) {
+      pushUndoSnapshot();
+      var m = String(mode || "realistic").toLowerCase();
+      if (m === "realistic" || m === "solid") {
+        state.layers.enclosure = true;
+        state.layers.door = true;
+        state.layers.inner_door = true;
+        state.enclosureFaces.left_solid = true;
+        state.enclosureFaces.right_solid = true;
+        state.enclosureFaces.top_solid = true;
+        state.enclosureFaces.bottom_solid = true;
+        state.enclosureFaces.back_solid = true;
+        state.enclosureFaces.outer_door_solid = true;
+        state.enclosureFaces.inner_door_solid = true;
+      } else if (m === "xray" || m === "transparent") {
+        state.layers.enclosure = true;
+        state.enclosureFaces.left_solid = false;
+        state.enclosureFaces.right_solid = false;
+        state.enclosureFaces.top_solid = false;
+        state.enclosureFaces.bottom_solid = true;
+        state.enclosureFaces.back_solid = true;
+        state.enclosureFaces.outer_door_solid = false;
+        state.enclosureFaces.inner_door_solid = false;
+        state.enclosureFaces.outer_door_open = false;
+        state.enclosureFaces.inner_door_open = false;
+      }
+      emitChange("enclosure_preset");
+      return true;
+    },
+    getCableSizeInfo: getCableSizeInfo
   };
 })(window);

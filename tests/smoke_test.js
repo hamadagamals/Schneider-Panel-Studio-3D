@@ -353,4 +353,48 @@ for (const pk29 of ["easypact_cvs_630a", "compact_nsx_630a", "smdb_250a", "mcc_4
   assert.ok(stats29.doorClearanceMm >= 25, "Preset " + pk29 + " outer door clearance >= 25mm (got " + stats29.doorClearanceMm + ")");
 }
 
+// Realistic Per-Side Enclosure Checkboxes, Openable Outer & Inner Doors, and IEC Cable Sizing (v2.10.0)
+PS.State.loadPreset("easypact_cvs_630a");
+assert.strictEqual(PS.State.setEnclosureFace("left_solid", true), true, "setEnclosureFace left_solid=true");
+assert.strictEqual(PS.State.get().enclosureFaces.left_solid, true, "left_solid persisted");
+assert.strictEqual(PS.State.setEnclosureFace("right_solid", true), true, "setEnclosureFace right_solid=true");
+assert.strictEqual(PS.State.setEnclosureFace("outer_door_open", true), true, "open outer door");
+assert.strictEqual(PS.State.get().enclosureFaces.outer_door_open, true, "outer_door_open persisted");
+assert.strictEqual(PS.State.setEnclosureFace("inner_door_open", true), true, "open inner door");
+assert.strictEqual(PS.State.get().enclosureFaces.inner_door_open, true, "inner_door_open persisted");
+
+PS.State.setEnclosureAppearancePreset("realistic");
+assert.strictEqual(PS.State.get().enclosureFaces.outer_door_solid, true, "realistic preset sets outer_door_solid=true");
+assert.strictEqual(PS.State.get().enclosureFaces.inner_door_solid, true, "realistic preset sets inner_door_solid=true");
+assert.strictEqual(PS.State.get().enclosureFaces.top_solid, true, "realistic preset sets top_solid=true");
+
+PS.State.setEnclosureAppearancePreset("xray");
+assert.strictEqual(PS.State.get().enclosureFaces.left_solid, false, "xray preset sets left_solid=false");
+assert.strictEqual(PS.State.get().enclosureFaces.inner_door_open, false, "xray preset closes inner door");
+
+// Cable sizing table & heavy cable routing (up to 300mm2)
+const info95 = PS.State.getCableSizeInfo(95);
+assert.strictEqual(info95.gland, "M50", "95mm2 recommends M50 gland");
+assert.ok(info95.ampacity_a >= 200, "95mm2 ampacity >= 200A");
+const info240 = PS.State.getCableSizeInfo(240);
+assert.strictEqual(info240.gland, "M63", "240mm2 recommends M63 gland");
+
+const cA = PS.State.get().components[0], cB = PS.State.get().components[1];
+const heavyWire = PS.State.routeWire(cA.uid, "LOAD-P1", cB.uid, "LINE-P1", "L1", 120, "MAIN-120");
+assert.ok(heavyWire && heavyWire.size_mm2 === 120, "routeWire supports 120mm2 cable");
+PS.State.updateWireProperties(heavyWire.uid, { size_mm2: 185 });
+assert.strictEqual(heavyWire.size_mm2, 185, "updateWireProperties updates cable to 185mm2");
+
+// AI Copilot Door Open/Close + Per-side Realistic + Heavy Cable commands
+const aiOpenId = PS.AICopilot.executeLocalCommand("افتح الباب الداخلي");
+assert.strictEqual(aiOpenId.appliedCount, 1, "AI opens inner door");
+assert.strictEqual(PS.State.get().enclosureFaces.inner_door_open, true, "inner_door_open=true via AI");
+const aiCloseOd = PS.AICopilot.executeLocalCommand("اقفل الباب الخارجي");
+assert.strictEqual(aiCloseOd.appliedCount, 1, "AI closes outer door");
+assert.strictEqual(PS.State.get().enclosureFaces.outer_door_open, false, "outer_door_open=false via AI");
+const aiLeftSolid = PS.AICopilot.executeLocalCommand("أضف الجنب الأيسر صلب");
+assert.strictEqual(PS.State.get().enclosureFaces.left_solid, true, "AI sets left_solid=true");
+const aiCable = PS.AICopilot.executeLocalCommand("أضف كابل 95 مم بين " + cA.tag + " و " + cB.tag);
+assert.ok(aiCable.appliedCount >= 1 && aiCable.text.includes("95"), "AI routes 95mm2 cable");
+
 console.log("SMOKE_SUITE=PASSED");

@@ -2,6 +2,19 @@
 
 All notable changes to **Schneider 3D Switchgear Panel Studio** are documented in this file.
 
+## [2.10.0] — 2026-12-01 (Realistic Per-Side Steel Enclosure Panels, Hinged Doors Open/Close & IEC Sized Power Cables)
+### Added
+- **Per-Side Realistic Solid/Transparent Enclosure Checkboxes (`js/panel_state.js`, `js/engine3d.js`, `index.html`, `js/app.js`):**
+  - Added `state.enclosureFaces` (`left_solid`, `right_solid`, `top_solid`, `bottom_solid`, `back_solid`, `outer_door_solid`, `inner_door_solid`, `outer_door_open`, `inner_door_open`) with full undo/redo support, `setEnclosureFace()`, and `setEnclosureAppearancePreset("realistic" | "xray")`.
+  - Added 9 compact UI checkboxes under `#enclosureFacesStrip` (`جنب أيسر`, `جنب أيمن`, `سقف`, `قاع`, `ظهر`, `باب خارجي صاج`, `تقفيلة صاج`, `🔓 فتح الباب الخارجي`, `🔓 فتح الباب الداخلي`) plus **`🏭 واقعي صلب`** & **`🧊 شفاف`** presets.
+  - Upgraded 3D enclosure rendering (`_buildBoxFaces3DGrid` with camera-facing occlusion depth ordering) to authentic solid RAL-7035 steel panels with Schneider green trim and swing-handle lock when checked, or translucent X-ray when unchecked.
+- **Openable Hinged Outer Door (`108°`) & Inner Hinged Door (`98°`):**
+  - Opening the Inner Hinged Door smoothly rotates the door panel, hinges, latches, CNC cutouts, and all `"inner_door"` meters + attached wire endpoints around the left hinge axis in true 3D.
+- **Add & Scale Cables by Exact Cross-Section (`1.0 .. 300 mm²` IEC + Custom `mm²`):**
+  - Added `getCableSizeInfo(sizeMm2)` (ampacity, OD mm, recommended gland `M16..M63`, lug type) across `0.75..300 mm²` IEC cables in sidebar tools, Quick Wire modal, and Wire Inspector, plus proportional 3D/2D cable diameter + outer black jacket + silver lugs for `>= 25 mm²` power cables.
+- **Offline AI Copilot Rules (`js/ai_copilot.js`, `tests/smoke_test.js`):**
+  - Added local Arabic/English commands for opening/closing Outer & Inner doors, toggling per-side solid steel vs transparent walls, and routing sized cables by `mm²`.
+
 ## [2.9.0] — 2026-12-01 (Inner Hinged Door / Deadfront Panel & Flush Meter Cutouts)
 ### Added
 - **Inner Hinged Door / Deadfront Plane (`js/panel_state.js`):**

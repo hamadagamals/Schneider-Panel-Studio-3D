@@ -127,6 +127,22 @@
           <label><input type="checkbox" data-layer="safety_zones" /> خلوص الأمان (Arc Zones)</label>
         </div>
 
+        <div class="layer-strip" id="enclosureFacesStrip" style="border-top:none; background:#0b1322;">
+          <strong style="color:var(--accent-blue);">هيكل الدولاب والأبواب:</strong>
+          <label title="إظهار الجنب الأيسر معدن صلب حقيقي أو شفاف"><input type="checkbox" data-enc-face="left_solid" /> جنب أيسر</label>
+          <label title="إظهار الجنب الأيمن معدن صلب حقيقي أو شفاف"><input type="checkbox" data-enc-face="right_solid" /> جنب أيمن</label>
+          <label title="إظهار السقف معدن صلب حقيقي أو شفاف"><input type="checkbox" data-enc-face="top_solid" /> سقف</label>
+          <label title="إظهار القاع والبلينث صلب أو شفاف"><input type="checkbox" data-enc-face="bottom_solid" checked /> قاع</label>
+          <label title="إظهار الظهر الخلفي صلب أو شفاف"><input type="checkbox" data-enc-face="back_solid" checked /> ظهر</label>
+          <label title="جعل الباب الخارجي صاج RAL-7035 معتم أو زجاج شفاف"><input type="checkbox" data-enc-face="outer_door_solid" /> باب خارجي صاج</label>
+          <label title="جعل التقفيلة الداخلية صاج معتم أو شبه شفاف"><input type="checkbox" data-enc-face="inner_door_solid" /> تقفيلة صاج</label>
+          <span style="color:var(--border);">|</span>
+          <label style="color:#4ADE80; font-weight:600;"><input type="checkbox" data-enc-face="outer_door_open" /> 🔓 فتح الباب الخارجي</label>
+          <label style="color:#38BDF8; font-weight:600;"><input type="checkbox" data-enc-face="inner_door_open" /> 🔓 فتح الباب الداخلي</label>
+          <button class="btn btn-sm btn-schneider" id="btnEncRealistic" type="button" title="تحويل كل جوانب اللوحة لمعدن حقيقي صلب">🏭 واقعي صلب</button>
+          <button class="btn btn-sm" id="btnEncXray" type="button" title="تحويل الجوانب والأبواب إلى الوضع الهندسي الشفاف">🧊 شفاف</button>
+        </div>
+
         <div class="canvas-wrap">
           <canvas id="panelCanvas"></canvas>
           <div class="trace-banner" id="traceBanner"></div>
@@ -214,18 +230,32 @@
               </select>
             </div>
             <div class="field-row">
-              <span>مقطع السلك (mm²):</span>
-              <select id="wireSizeSelect">
-                <option value="1.5">1.5 mm²</option>
-                <option value="2.5">2.5 mm²</option>
-                <option value="4" selected>4.0 mm²</option>
-                <option value="6">6.0 mm²</option>
-                <option value="10">10 mm²</option>
-                <option value="16">16 mm²</option>
-                <option value="25">25 mm²</option>
-              </select>
+              <span>مقطع الكابل (mm²):</span>
+              <div style="display:flex; gap:4px; width:56%;">
+                <select id="wireSizeSelect" style="flex:1;">
+                  <option value="1.0">1.0 mm² (Control)</option>
+                  <option value="1.5">1.5 mm² (Control)</option>
+                  <option value="2.5">2.5 mm² (Meter / Ctrl)</option>
+                  <option value="4" selected>4.0 mm² (Power 32A)</option>
+                  <option value="6">6.0 mm² (Power 41A)</option>
+                  <option value="10">10 mm² (Power 57A)</option>
+                  <option value="16">16 mm² (Power 76A)</option>
+                  <option value="25">25 mm² (Feeder 101A)</option>
+                  <option value="35">35 mm² (Feeder 125A)</option>
+                  <option value="50">50 mm² (Feeder 151A)</option>
+                  <option value="70">70 mm² (Feeder 192A)</option>
+                  <option value="95">95 mm² (Feeder 232A)</option>
+                  <option value="120">120 mm² (Main 269A)</option>
+                  <option value="150">150 mm² (Main 309A)</option>
+                  <option value="185">185 mm² (Main 353A)</option>
+                  <option value="240">240 mm² (Main 415A)</option>
+                  <option value="300">300 mm² (Heavy 477A)</option>
+                </select>
+                <input type="number" id="wireSizeCustom" value="4" min="0.5" max="500" step="0.5" style="width:52px;" title="مقاس مخصص بالـ mm²" />
+              </div>
             </div>
-            <button class="btn btn-sm btn-schneider" id="btnOpenQuickWire" style="width:100%; justify-content:center;">⚡ ربط سريع بين جهازين + ترميز</button>
+            <div id="wireSizeSpecInfo" style="font-size:10.5px; color:var(--accent-blue); margin:4px 0 7px 0;">سعة تقديرية: 32A | القطر: 4.6mm | جلاند: M20</div>
+            <button class="btn btn-sm btn-schneider" id="btnOpenQuickWire" style="width:100%; justify-content:center;">⚡ إضافة كابل / سلك حسب المقاس + ترميز</button>
           </div>
         </div>
 
@@ -408,7 +438,31 @@
           <option value="L3">L3 (Blue)</option><option value="N">N</option><option value="PE">PE</option><option value="CTRL">Control</option>
         </select>
       </div>
-      <div class="field-row"><span>المقطع (mm²):</span><input type="number" id="qwSize" value="4" step="0.5" min="0.5" /></div>
+      <div class="field-row">
+        <span>مقاس الكابل (mm²):</span>
+        <div style="display:flex; gap:5px; width:58%;">
+          <select id="qwSizePreset" style="flex:1;">
+            <option value="1.5">1.5 mm²</option>
+            <option value="2.5">2.5 mm²</option>
+            <option value="4" selected>4 mm²</option>
+            <option value="6">6 mm²</option>
+            <option value="10">10 mm²</option>
+            <option value="16">16 mm²</option>
+            <option value="25">25 mm²</option>
+            <option value="35">35 mm²</option>
+            <option value="50">50 mm²</option>
+            <option value="70">70 mm²</option>
+            <option value="95">95 mm²</option>
+            <option value="120">120 mm²</option>
+            <option value="150">150 mm²</option>
+            <option value="185">185 mm²</option>
+            <option value="240">240 mm²</option>
+            <option value="300">300 mm²</option>
+          </select>
+          <input type="number" id="qwSize" value="4" step="0.5" min="0.5" max="500" style="width:58px;" />
+        </div>
+      </div>
+      <div id="qwSizeInfo" style="font-size:10.5px; color:var(--accent-blue); margin:3px 0 6px 0;">سعة 32A | جلاند M20 | Bootlace 4mm²</div>
       <div class="field-row"><span>الترميز (اختياري):</span><input type="text" id="qwCode" placeholder="يُملأ تلقائياً لو فارغ" /></div>
       <button class="btn btn-schneider" id="btnRunQuickWire" style="width:100%; justify-content:center; margin-top:8px;">✓ تمرير السلك وتوليد الترميز</button>
     </div>

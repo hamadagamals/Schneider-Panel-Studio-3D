@@ -394,14 +394,18 @@
         compOptsHtml += '<option value="' + escapeHtml(cmpI.uid) + '">' + escapeHtml(cmpI.tag + " (" + cmpI.part_number + ")") + '</option>';
       }
       var bendsCnt = Math.max(0, (w.route_pts ? w.route_pts.length : 2) - 2);
+      var cInfoW = ROOT.State.getCableSizeInfo ? ROOT.State.getCableSizeInfo(w.size_mm2) : { ampacity_a: 32, outer_dia_mm: 4.6, gland: "M20", lug: "" };
       body.innerHTML =
         '<div class="form-box"><h4>🔌 السلك والترميز: [' + escapeHtml(w.code) + ']</h4>' +
-        '<div style="font-size:11px; color:var(--accent-blue); margin-bottom:7px;">' + escapeHtml((c1 ? c1.tag : "?") + ":" + w.from_term + " → " + (c2 ? c2.tag : "?") + ":" + w.to_term) + ' | الطول: <b>' + w.length_mm + ' mm</b> | نقاط الانحناء: <b>' + bendsCnt + '</b></div>' +
+        '<div style="font-size:11px; color:var(--accent-blue); margin-bottom:4px;">' + escapeHtml((c1 ? c1.tag : "?") + ":" + w.from_term + " → " + (c2 ? c2.tag : "?") + ":" + w.to_term) + ' | الطول: <b>' + w.length_mm + ' mm</b> | الانحناءات: <b>' + bendsCnt + '</b></div>' +
+        '<div id="insWSpecBadge" style="font-size:10.5px; color:var(--muted); margin-bottom:7px;">' + w.size_mm2 + 'mm² | سعة ~' + cInfoW.ampacity_a + 'A | قطر ~' + cInfoW.outer_dia_mm + 'mm | جلاند ' + cInfoW.gland + '</div>' +
         '<div class="field-row"><span>الترميز Ferrule:</span><input type="text" id="insWCode" value="' + escapeHtml(w.code) + '"/></div>' +
         '<div class="field-row"><span>الفازة:</span><select id="insWPhase">' +
         '<option value="L1">L1</option><option value="L2">L2</option><option value="L3">L3</option><option value="N">N</option><option value="PE">PE</option><option value="CTRL">CTRL</option>' +
         '</select></div>' +
-        '<div class="field-row"><span>المقطع (mm²):</span><input type="number" step="0.5" id="insWSize" value="' + w.size_mm2 + '"/></div>' +
+        '<div class="field-row"><span>مقاس الكابل (mm²):</span><div style="display:flex;gap:4px;width:56%;"><select id="insWSizePreset" style="flex:1;">' +
+        '<option value="1.5">1.5</option><option value="2.5">2.5</option><option value="4">4</option><option value="6">6</option><option value="10">10</option><option value="16">16</option><option value="25">25</option><option value="35">35</option><option value="50">50</option><option value="70">70</option><option value="95">95</option><option value="120">120</option><option value="150">150</option><option value="185">185</option><option value="240">240</option><option value="300">300</option>' +
+        '</select><input type="number" step="0.5" min="0.5" max="500" id="insWSize" style="width:54px;" value="' + w.size_mm2 + '"/></div></div>' +
         '<div class="field-row"><span>من جهاز:</span><select id="insWFrom">' + compOptsHtml + '</select></div>' +
         '<div class="field-row"><span>نقطة البداية:</span><select id="insWFromTerm"></select></div>' +
         '<div class="field-row"><span>إلى جهاز:</span><select id="insWTo">' + compOptsHtml + '</select></div>' +
@@ -421,11 +425,24 @@
         '</div>' +
         '<div style="font-size:10.5px; color:var(--muted); margin-top:6px;">اسحب الدائرة الخضراء (البداية) أو الزرقاء (النهاية) وأفلتها على أي طرف قاطع لتغيير التوصيل، أو اسحب المربعات الصفراء لتغيير المسار.</div></div>';
       $("insWPhase").value = w.phase;
+      if ($("insWSizePreset")) $("insWSizePreset").value = String(w.size_mm2);
       $("insWFrom").value = w.from_uid;
       $("insWTo").value = w.to_uid;
       $("insWRouteMode").value = w.route_mode === "direct" ? "direct" : "duct";
       fillTerminalSelect($("insWFromTerm"), c1, w.from_term);
       fillTerminalSelect($("insWToTerm"), c2, w.to_term);
+      if ($("insWSizePreset")) {
+        $("insWSizePreset").onchange = function () {
+          $("insWSize").value = this.value;
+          ROOT.State.updateWireProperties(w.uid, { size_mm2: parseFloat(this.value) });
+        };
+      }
+      $("insWSize").onchange = function () {
+        var nv = parseFloat(this.value);
+        if (!isNaN(nv) && nv >= 0.5) {
+          ROOT.State.updateWireProperties(w.uid, { size_mm2: nv });
+        }
+      };
       $("insWFrom").onchange = function () {
         if (this.value === $("insWTo").value) {
           this.value = w.from_uid;
@@ -751,6 +768,12 @@
       var k = chk.getAttribute("data-layer");
       if (state.layers.hasOwnProperty(k)) chk.checked = !!state.layers[k];
     });
+    if (state.enclosureFaces) {
+      document.querySelectorAll("[data-enc-face]").forEach(function (chk) {
+        var fk = chk.getAttribute("data-enc-face");
+        if (state.enclosureFaces.hasOwnProperty(fk)) chk.checked = !!state.enclosureFaces[fk];
+      });
+    }
 
     renderInspector(state);
     renderWireTable(state);
@@ -873,12 +896,32 @@
       });
     });
 
-    // 8 Layer checkboxes
+    // 9 Layer checkboxes
     document.querySelectorAll("[data-layer]").forEach(function (chk) {
       chk.addEventListener("change", function () {
         ROOT.State.setLayerVisible(chk.getAttribute("data-layer"), chk.checked);
       });
     });
+
+    // Enclosure Per-Side Solid/Transparent & Door Open/Close Checkboxes
+    document.querySelectorAll("[data-enc-face]").forEach(function (chk) {
+      chk.addEventListener("change", function () {
+        var fk = chk.getAttribute("data-enc-face");
+        ROOT.State.setEnclosureFace(fk, chk.checked);
+      });
+    });
+    if ($("btnEncRealistic")) {
+      $("btnEncRealistic").addEventListener("click", function () {
+        ROOT.State.setEnclosureAppearancePreset("realistic");
+        setStatus("تم تحويل جميع جوانب اللوحة والأبواب إلى معدن RAL-7035 حقيقي صلب.");
+      });
+    }
+    if ($("btnEncXray")) {
+      $("btnEncXray").addEventListener("click", function () {
+        ROOT.State.setEnclosureAppearancePreset("xray");
+        setStatus("تم تفعيل الوضع الهندسي الشفاف لجميع جوانب اللوحة وأبوابها.");
+      });
+    }
 
     // Right pane tabs
     document.querySelectorAll(".tab-btn").forEach(function (tb) {
@@ -926,9 +969,37 @@
     $("brandFilter").addEventListener("change", function () { uiState.activeBrand = this.value; renderCatalog(); });
     $("catalogSearch").addEventListener("input", function () { uiState.searchText = this.value; renderCatalog(); });
 
-    // Wire tool settings
+    // Wire tool settings & IEC cable sizing
+    function syncWireSizeBadge(sz) {
+      engine.wireSizeMm2 = Math.max(0.5, parseFloat(sz) || 4);
+      if ($("wireSizeCustom")) $("wireSizeCustom").value = engine.wireSizeMm2;
+      if ($("wireSizeSelect") && $("wireSizeSelect").querySelector('option[value="' + engine.wireSizeMm2 + '"]')) {
+        $("wireSizeSelect").value = String(engine.wireSizeMm2);
+      }
+      if ($("wireSizeSpecInfo") && ROOT.State.getCableSizeInfo) {
+        var ci = ROOT.State.getCableSizeInfo(engine.wireSizeMm2);
+        $("wireSizeSpecInfo").textContent = "سعة تقديرية: " + ci.ampacity_a + "A | القطر: " + ci.outer_dia_mm + "mm | جلاند: " + ci.gland;
+      }
+    }
     $("wirePhaseSelect").addEventListener("change", function () { engine.wirePhase = this.value; });
-    $("wireSizeSelect").addEventListener("change", function () { engine.wireSizeMm2 = parseFloat(this.value) || 4; });
+    $("wireSizeSelect").addEventListener("change", function () { syncWireSizeBadge(this.value); });
+    if ($("wireSizeCustom")) {
+      $("wireSizeCustom").addEventListener("input", function () { syncWireSizeBadge(this.value); });
+    }
+    if ($("qwSizePreset") && $("qwSize")) {
+      var syncQwBadge = function (sz) {
+        var val = Math.max(0.5, parseFloat(sz) || 4);
+        if ($("qwSizeInfo") && ROOT.State.getCableSizeInfo) {
+          var qi = ROOT.State.getCableSizeInfo(val);
+          $("qwSizeInfo").textContent = "سعة " + qi.ampacity_a + "A | القطر " + qi.outer_dia_mm + "mm | جلاند " + qi.gland + " | " + qi.lug;
+        }
+      };
+      $("qwSizePreset").addEventListener("change", function () {
+        $("qwSize").value = this.value;
+        syncQwBadge(this.value);
+      });
+      $("qwSize").addEventListener("input", function () { syncQwBadge(this.value); });
+    }
 
     // Quick add busbar
     $("btnQuickAddBusbar").addEventListener("click", function () {

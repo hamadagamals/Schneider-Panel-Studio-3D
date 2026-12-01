@@ -684,9 +684,59 @@
       };
     }
 
-    // 5b. Inner Hinged Door / Deadfront Panel & Meter Cutouts (v2.9.0)
+    // 5b. Inner & Outer Door Open/Close + Deadfront + Realistic Enclosure Checkboxes (v2.9.0 - v2.10.0)
+    if (/واقعي|معدن صلب|جوانب|الجنب/i.test(low) || (/حقيقي|صلب|شفاف/i.test(low) && /لوح[ةه]|دولاب|جنب|باب|تقفيل/i.test(low))) {
+      if (/شفاف|xray|x-ray/i.test(low)) {
+        ROOT.State.setEnclosureAppearancePreset("xray");
+        return { text: "🧊 تم تفعيل الوضع الهندسي الشفاف لجميع جوانب الدولاب والأبواب.", appliedCount: 1, mode: "local" };
+      }
+      if (/جنب|جوانب|يسار|أيسر|يمين|أيمن|سقف|قاع|ظهر/i.test(low)) {
+        var makeSolid = !/ازل|إزالة|شيل|الغاء|إلغاء|اخف|شفاف/i.test(low);
+        var changed = [];
+        if (/أيسر|ايسر|شمال|left/i.test(low)) { ROOT.State.setEnclosureFace("left_solid", makeSolid); changed.push("الجنب الأيسر"); }
+        if (/أيمن|ايمن|يمين|right/i.test(low)) { ROOT.State.setEnclosureFace("right_solid", makeSolid); changed.push("الجنب الأيمن"); }
+        if (/سقف|أعلى|اعلى|top/i.test(low)) { ROOT.State.setEnclosureFace("top_solid", makeSolid); changed.push("السقف"); }
+        if (/قاع|أسفل|اسفل|bottom/i.test(low)) { ROOT.State.setEnclosureFace("bottom_solid", makeSolid); changed.push("القاع"); }
+        if (/ظهر|خلفي|خلف|back/i.test(low)) { ROOT.State.setEnclosureFace("back_solid", makeSolid); changed.push("الظهر"); }
+        if (changed.length > 0) {
+          return { text: (makeSolid ? "🏭 تم تحويل " : "🧊 تم جعل ") + changed.join(" و") + (makeSolid ? " إلى معدن RAL-7035 صلب حقيقي." : " شفافاً."), appliedCount: changed.length, mode: "local" };
+        }
+      }
+      ROOT.State.setEnclosureAppearancePreset("realistic");
+      return { text: "🏭 تم تحويل جميع جوانب اللوحة والأبواب إلى معدن RAL-7035 حقيقي صلب.", appliedCount: 1, mode: "local" };
+    }
+
+    if (/باب خارجي|الباب الخارجي|outer.?door/i.test(low) && /افتح|فتح|open|اقفل|اغلق|غلق|close|صاج|معتم|شفاف/i.test(low)) {
+      if (/افتح|فتح|open/i.test(low)) {
+        ROOT.State.setEnclosureFace("outer_door_open", true);
+        return { text: "🔓 تم فتح الباب الخارجي (زاوية 108° على المفصلات اليسرى).", appliedCount: 1, mode: "local" };
+      }
+      if (/اقفل|اغلق|غلق|close/i.test(low)) {
+        ROOT.State.setEnclosureFace("outer_door_open", false);
+        return { text: "🔒 تم إغلاق الباب الخارجي.", appliedCount: 1, mode: "local" };
+      }
+      if (/صاج|معتم|صلب|solid/i.test(low)) {
+        ROOT.State.setEnclosureFace("outer_door_solid", true);
+        return { text: "🏭 تم تحويل الباب الخارجي إلى صاج RAL-7035 معتم بمقبض قفل.", appliedCount: 1, mode: "local" };
+      }
+      ROOT.State.setEnclosureFace("outer_door_solid", false);
+      return { text: "🧊 تم تحويل الباب الخارجي إلى زجاج شفاف.", appliedCount: 1, mode: "local" };
+    }
+
     if (/باب داخلي|الباب الداخلي|تقفيل[ةه]|التقفيل[ةه]|inner.?door|dead.?front/i.test(low) && !/أضف|اضف|add/i.test(low)) {
       var idSt = ROOT.State.get();
+      if (/افتح|فتح|open/i.test(low)) {
+        ROOT.State.setEnclosureFace("inner_door_open", true);
+        return { text: "🔓 تم فتح الباب الداخلي (التقفيلة 98°) مع عدادات القياس المثبتة عليه لكشف القواطع الداخلية.", appliedCount: 1, mode: "local" };
+      }
+      if (/اقفل|اغلق|غلق|close/i.test(low)) {
+        ROOT.State.setEnclosureFace("inner_door_open", false);
+        return { text: "🔒 تم إغلاق الباب الداخلي (التقفيلة) أمام القواطع.", appliedCount: 1, mode: "local" };
+      }
+      if (/صاج|معتم|صلب|solid/i.test(low)) {
+        ROOT.State.setEnclosureFace("inner_door_solid", true);
+        return { text: "🏭 تم تحويل التقفيلة الداخلية إلى صاج معتم RAL-7035.", appliedCount: 1, mode: "local" };
+      }
       if (/اخفاء|إخفاء|اخفِ|hide|off/i.test(low)) {
         ROOT.State.setLayerVisible("inner_door", false);
         return { text: "🚪 تم إخفاء طبقة الباب الداخلي (التقفيلة) مؤقتاً لرؤية القواطع والبارات الداخلية بوضوح.", appliedCount: 1, mode: "local" };
@@ -717,6 +767,37 @@
         appliedCount: 1,
         mode: "local"
       };
+    }
+
+    // 5c. Quick Add Power/Control Cable by Cross-Section (mm2)
+    if ((/كابل|سلك|cable|wire/i.test(low)) && (/أضف|اضف|وصل|اربط|connect|add/i.test(low))) {
+      var cwSt = ROOT.State.get();
+      var szM = txt.match(/(\d+(?:\.\d+)?)\s*(?:mm2|mm²|مم2|مم²|مم|mm)/i);
+      var cSize = szM ? parseFloat(szM[1]) : 16;
+      var tagPair = txt.match(/\b([A-Z][A-Z0-9_-]{1,12})\b/g) || [];
+      var matchedComps = [];
+      for (var tp = 0; tp < tagPair.length; tp++) {
+        var foundC = cwSt.components.filter(function (x) { return x.tag.toUpperCase() === tagPair[tp].toUpperCase(); })[0];
+        if (foundC && matchedComps.indexOf(foundC) < 0) matchedComps.push(foundC);
+      }
+      if (matchedComps.length >= 2) {
+        var c1 = matchedComps[0], c2 = matchedComps[1];
+        var is3pC = /3\s*فاز|ثلاثي|3p/i.test(low) || (cSize >= 10 && !/فازة واحدة|1p/i.test(low));
+        if (is3pC) {
+          var b3 = ROOT.State.routeThreePhaseBundle(c1.uid, c2.uid, cSize);
+          var ci3 = ROOT.State.getCableSizeInfo ? ROOT.State.getCableSizeInfo(cSize) : null;
+          return {
+            text: "⚡ تم تمرير كابل 3 فاز بمقاس " + cSize + " mm² بين " + c1.tag + " و " + c2.tag + " (" + b3.length + " أطراف" + (ci3 ? "، جلاند " + ci3.gland + "، سعة " + ci3.ampacity_a + "A" : "") + ").",
+            appliedCount: b3.length,
+            mode: "local"
+          };
+        }
+        var sp1 = ROOT.State.getCompSpec(c1), sp2 = ROOT.State.getCompSpec(c2);
+        var wAdded = ROOT.State.routeWire(c1.uid, (sp1 && sp1.poles >= 2) ? "LOAD-P1" : "LOAD", c2.uid, (sp2 && sp2.poles >= 2) ? "LINE-P1" : "LINE", "L1", cSize);
+        if (wAdded) {
+          return { text: "🔌 تم توصيل سلك " + wAdded.code + " بمقاس " + cSize + " mm² بين " + c1.tag + " و " + c2.tag + ".", appliedCount: 1, mode: "local" };
+        }
+      }
     }
 
     // 6. Enclosure dimension change (WxHxD)

@@ -877,16 +877,67 @@
     return "rgb(" + r + "," + g + "," + b + ")";
   };
 
-  Engine.prototype._buildBoxFaces3D = function (state, px, py, pz, w, h, d, baseColor, strokeColor, alpha, tagObj) {
+  Engine.prototype._getEncFaces = function (state) {
+    return state.enclosureFaces || {
+      left_solid: false, right_solid: false, top_solid: false, bottom_solid: true, back_solid: true,
+      outer_door_solid: false, inner_door_solid: false, outer_door_open: false, inner_door_open: false
+    };
+  };
+
+  Engine.prototype._getInnerDoorHinge = function (state) {
+    var ef = this._getEncFaces(state);
+    var enc = state.enclosure, pl = state.plate;
+    return {
+      hingeX: -pl.offset_x_mm + 14,
+      hingeZ: ROOT.State.getInnerDoorZ(enc) + 1.5,
+      angleDeg: ef.inner_door_open ? 98 : 0
+    };
+  };
+
+  Engine.prototype._getOuterDoorHinge = function (state) {
+    var ef = this._getEncFaces(state);
+    var enc = state.enclosure, pl = state.plate;
+    return {
+      hingeX: -pl.offset_x_mm + 4,
+      hingeZ: enc.depth_mm - 48,
+      angleDeg: ef.outer_door_open ? 108 : 0
+    };
+  };
+
+  Engine.prototype._transformPointByHinge = function (px, py, pz, hingeObj) {
+    if (!hingeObj || !hingeObj.angleDeg) return { x: px, y: py, z: pz };
+    var rad = hingeObj.angleDeg * Math.PI / 180;
+    var c = Math.cos(rad), s = Math.sin(rad);
+    var dx = px - hingeObj.hingeX;
+    var dz = pz - hingeObj.hingeZ;
+    return {
+      x: hingeObj.hingeX + dx * c - dz * s,
+      y: py,
+      z: hingeObj.hingeZ + dx * s + dz * c
+    };
+  };
+
+  Engine.prototype._getCableStrokePx = function (sizeMm2, isEmphasized) {
+    var sz = Math.max(0.5, parseFloat(sizeMm2) || 4);
+    var base = sz <= 2.5 ? 1.9 : Math.min(12.0, 1.45 + Math.sqrt(sz) * 0.62);
+    return isEmphasized ? Math.max(base + 1.3, 3.4) : base;
+  };
+
+  Engine.prototype._buildBoxFaces3D = function (state, px, py, pz, w, h, d, baseColor, strokeColor, alpha, tagObj, hingeObj) {
+    var tp = function (ax, ay, az) {
+      return this._transformPointByHinge(ax, ay, az, hingeObj);
+    }.bind(this);
+    var q0 = tp(px, py, pz), q1 = tp(px + w, py, pz), q2 = tp(px + w, py + h, pz), q3 = tp(px, py + h, pz);
+    var q4 = tp(px, py, pz + d), q5 = tp(px + w, py, pz + d), q6 = tp(px + w, py + h, pz + d), q7 = tp(px, py + h, pz + d);
     var p = [
-      this._plateToWorld3D(state, px, py, pz),
-      this._plateToWorld3D(state, px + w, py, pz),
-      this._plateToWorld3D(state, px + w, py + h, pz),
-      this._plateToWorld3D(state, px, py + h, pz),
-      this._plateToWorld3D(state, px, py, pz + d),
-      this._plateToWorld3D(state, px + w, py, pz + d),
-      this._plateToWorld3D(state, px + w, py + h, pz + d),
-      this._plateToWorld3D(state, px, py + h, pz + d)
+      this._plateToWorld3D(state, q0.x, q0.y, q0.z),
+      this._plateToWorld3D(state, q1.x, q1.y, q1.z),
+      this._plateToWorld3D(state, q2.x, q2.y, q2.z),
+      this._plateToWorld3D(state, q3.x, q3.y, q3.z),
+      this._plateToWorld3D(state, q4.x, q4.y, q4.z),
+      this._plateToWorld3D(state, q5.x, q5.y, q5.z),
+      this._plateToWorld3D(state, q6.x, q6.y, q6.z),
+      this._plateToWorld3D(state, q7.x, q7.y, q7.z)
     ];
     var sp = [];
     var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -926,11 +977,35 @@
         pts: pts,
         z: zAvg + (tagObj && tagObj.zBias ? tagObj.zBias : 0),
         fill: this._shadeHex(baseColor, fd.shade),
-        stroke: strokeColor || "#0F172A",
+        stroke: tagObj && tagObj.noSeamStroke ? this._shadeHex(baseColor, fd.shade) : (strokeColor || "#0F172A"),
         alpha: alpha,
         frontDetail: fd.name === "front" ? tagObj : null,
         compBounds: tagObj ? { px: px, py: py, pz: pz, w: w, h: h, d: d } : null
       });
+    }
+    return out;
+  };
+
+  Engine.prototype._buildBoxFaces3DGrid = function (state, px, py, pz, w, h, d, baseColor, strokeColor, alpha, rows, hingeObj, depthCols, tagObj) {
+    var rCount = Math.max(1, rows || 1);
+    var dCount = Math.max(1, depthCols || 1);
+    if (rCount === 1 && dCount === 1) {
+      return this._buildBoxFaces3D(state, px, py, pz, w, h, d, baseColor, strokeColor, alpha, tagObj || null, hingeObj);
+    }
+    var out = [];
+    var stepH = h / rCount;
+    var stepD = d / dCount;
+    for (var ri = 0; ri < rCount; ri++) {
+      var segTag = (alpha >= 0.99 || (tagObj && (tagObj.noSeamStroke || tagObj.zBias))) ? {
+        noSeamStroke: alpha >= 0.99,
+        zBias: (tagObj && typeof tagObj.zBias === "number") ? tagObj.zBias : 0
+      } : null;
+      for (var di = 0; di < dCount; di++) {
+        out = out.concat(this._buildBoxFaces3D(
+          state, px, py + ri * stepH, pz + di * stepD, w, stepH, stepD,
+          baseColor, strokeColor, alpha, segTag, hingeObj
+        ));
+      }
     }
     return out;
   };
@@ -962,10 +1037,15 @@
   Engine.prototype._drawComponentFaceplate = function (ctx, state, comp, spec, isSelected, isColliding, dimFactor) {
     // Draws Schneider stripe, toggle/dial, LCD, and label on the front face in 3D
     var effZ = ROOT.State.getEffectiveCompZ(comp, spec);
-    var pTL = this._plateToWorld3D(state, comp.x_mm, comp.y_mm + spec.height_mm, effZ + spec.depth_mm + 0.5);
-    var pTR = this._plateToWorld3D(state, comp.x_mm + spec.width_mm, comp.y_mm + spec.height_mm, effZ + spec.depth_mm + 0.5);
-    var pBL = this._plateToWorld3D(state, comp.x_mm, comp.y_mm, effZ + spec.depth_mm + 0.5);
-    var pBR = this._plateToWorld3D(state, comp.x_mm + spec.width_mm, comp.y_mm, effZ + spec.depth_mm + 0.5);
+    var idHinge = (comp.mount_plane || "plate") === "inner_door" ? this._getInnerDoorHinge(state) : null;
+    var t0 = this._transformPointByHinge(comp.x_mm, comp.y_mm + spec.height_mm, effZ + spec.depth_mm + 0.5, idHinge);
+    var t1 = this._transformPointByHinge(comp.x_mm + spec.width_mm, comp.y_mm + spec.height_mm, effZ + spec.depth_mm + 0.5, idHinge);
+    var t2 = this._transformPointByHinge(comp.x_mm, comp.y_mm, effZ + spec.depth_mm + 0.5, idHinge);
+    var t3 = this._transformPointByHinge(comp.x_mm + spec.width_mm, comp.y_mm, effZ + spec.depth_mm + 0.5, idHinge);
+    var pTL = this._plateToWorld3D(state, t0.x, t0.y, t0.z);
+    var pTR = this._plateToWorld3D(state, t1.x, t1.y, t1.z);
+    var pBL = this._plateToWorld3D(state, t2.x, t2.y, t2.z);
+    var pBR = this._plateToWorld3D(state, t3.x, t3.y, t3.z);
 
     var sTL = this._projectWorld(state, pTL.x, pTL.y, pTL.z);
     var sTR = this._projectWorld(state, pTR.x, pTR.y, pTR.z);
@@ -1234,17 +1314,49 @@
     var pl = state.plate;
     var trace = state.traceResult;
 
-    // 0. Enclosure Box (housing back + sides + top + bottom frame)
+    var ef = this._getEncFaces(state);
+    var innerHinge = this._getInnerDoorHinge(state);
+    var outerHinge = this._getOuterDoorHinge(state);
+
+    // 0. Enclosure Box (per-side selectable Solid RAL-7035 Steel vs X-Ray Transparent)
     if (state.layers.enclosure) {
       var ew = enc.width_mm, eh = enc.height_mm, ed = enc.depth_mm;
       // Back wall
-      prims = prims.concat(this._buildBoxFaces3D(state, -pl.offset_x_mm, -pl.offset_y_mm, -45, ew, eh, 12, "#334155", "#475569", 1, null));
-      // Left & Right steel walls
-      prims = prims.concat(this._buildBoxFaces3D(state, -pl.offset_x_mm, -pl.offset_y_mm, -33, 10, eh, ed - 20, "#475569", "#64748B", 0.55, null));
-      prims = prims.concat(this._buildBoxFaces3D(state, ew - pl.offset_x_mm - 10, -pl.offset_y_mm, -33, 10, eh, ed - 20, "#475569", "#64748B", 0.55, null));
-      // Top & Bottom enclosure walls
-      prims = prims.concat(this._buildBoxFaces3D(state, -pl.offset_x_mm, eh - pl.offset_y_mm - 10, -33, ew, 10, ed - 20, "#64748B", "#94A3B8", 0.65, null));
-      prims = prims.concat(this._buildBoxFaces3D(state, -pl.offset_x_mm, -pl.offset_y_mm, -33, ew, 10, ed - 20, "#475569", "#64748B", 0.65, null));
+      prims = prims.concat(this._buildBoxFaces3DGrid(
+        state, -pl.offset_x_mm, -pl.offset_y_mm, -45, ew, eh, 12,
+        ef.back_solid ? "#94A3B8" : "#334155", "#475569",
+        ef.back_solid ? 1 : 0.14, 5, null, 1,
+        (ef.back_solid && Math.abs(this.cam.yawDeg) > 95) ? { zBias: 180 } : null
+      ));
+      // Left steel wall
+      prims = prims.concat(this._buildBoxFaces3DGrid(
+        state, -pl.offset_x_mm, -pl.offset_y_mm, -33, 12, eh, ed - 20,
+        ef.left_solid ? "#C2CBD6" : "#475569", ef.left_solid ? "#475569" : "#64748B",
+        ef.left_solid ? 1 : 0.12, ef.left_solid ? 5 : 1, null, ef.left_solid ? 4 : 1,
+        (ef.left_solid && this.cam.yawDeg > 4) ? { zBias: 160 } : null
+      ));
+      // Right steel wall
+      prims = prims.concat(this._buildBoxFaces3DGrid(
+        state, ew - pl.offset_x_mm - 12, -pl.offset_y_mm, -33, 12, eh, ed - 20,
+        ef.right_solid ? "#C2CBD6" : "#475569", ef.right_solid ? "#475569" : "#64748B",
+        ef.right_solid ? 1 : 0.12, ef.right_solid ? 5 : 1, null, ef.right_solid ? 4 : 1,
+        (ef.right_solid && this.cam.yawDeg < -4) ? { zBias: 160 } : null
+      ));
+      // Top roof panel
+      prims = prims.concat(this._buildBoxFaces3DGrid(
+        state, -pl.offset_x_mm, eh - pl.offset_y_mm - 12, -33, ew, 12, ed - 20,
+        ef.top_solid ? "#CBD5E1" : "#64748B",
+        ef.top_solid ? "#475569" : "#94A3B8",
+        ef.top_solid ? 1 : 0.12, 1, null, ef.top_solid ? 4 : 1,
+        (ef.top_solid && this.cam.pitchDeg > 4) ? { zBias: 140 } : null
+      ));
+      // Bottom floor + dark plinth base
+      prims = prims.concat(this._buildBoxFaces3D(
+        state, -pl.offset_x_mm, -pl.offset_y_mm, -33, ew, ef.bottom_solid ? 24 : 10, ed - 20,
+        ef.bottom_solid ? "#1E293B" : "#475569",
+        ef.bottom_solid ? "#475569" : "#64748B",
+        ef.bottom_solid ? 1 : 0.16, null
+      ));
     }
 
     // 1. Galvanized Steel Mounting Plate
@@ -1297,11 +1409,13 @@
         var dim = trace ? (trace.compUids[comp.uid] ? 1.0 : 0.25) : 1.0;
         var colors = this._getComponentVisualColors(spec);
         var effZ = ROOT.State.getEffectiveCompZ(comp, spec);
+        var compHinge = (comp.mount_plane || "plate") === "inner_door" ? innerHinge : null;
         var faces = this._buildBoxFaces3D(
           state, comp.x_mm, comp.y_mm, effZ,
           spec.width_mm, spec.height_mm, spec.depth_mm,
           colors.body, isCol ? "#EF4444" : (isSel ? "#38BDF8" : "#0F172A"), dim,
-          { hitType: "component", uid: comp.uid, comp: comp, spec: spec, isSel: isSel, isCol: isCol, dim: dim }
+          { hitType: "component", uid: comp.uid, comp: comp, spec: spec, isSel: isSel, isCol: isCol, dim: dim },
+          compHinge
         );
         prims = prims.concat(faces);
         visibleComps.push({ comp: comp, spec: spec, isSel: isSel, isCol: isCol, dim: dim });
@@ -1341,20 +1455,28 @@
       }
     }
 
-    // 6c. Inner Hinged Door / Deadfront Escutcheon (التقفيلة الداخلية)
+    // 6c. Inner Hinged Door / Deadfront Escutcheon (التقفيلة الداخلية - قابلة للفتح والإعتام)
     if (state.layers.inner_door !== false) {
       var innerZ = ROOT.State.getInnerDoorZ(enc);
-      prims = prims.concat(this._buildBoxFaces3D(
+      prims = prims.concat(this._buildBoxFaces3DGrid(
         state, -pl.offset_x_mm + 14, -pl.offset_y_mm + 14, innerZ,
         enc.width_mm - 28, enc.height_mm - 28, 3,
-        "#CBD5E1", "#64748B", 0.24, null
+        "#CBD5E1", ef.inner_door_solid ? "#475569" : "#64748B",
+        ef.inner_door_solid ? 0.995 : 0.24, ef.inner_door_solid ? 6 : 1, innerHinge
       ));
     }
 
-    // 7. Front Door Frame & Glass (z = ed - 60)
+    // 7. Outer Front Door Frame & Glass / Solid Steel RAL-7035 (قابل للفتح والإعتام)
     if (state.layers.door) {
-      var doorZ = enc.depth_mm - 60;
-      prims = prims.concat(this._buildBoxFaces3D(state, -pl.offset_x_mm + 6, -pl.offset_y_mm + 6, doorZ, enc.width_mm - 12, enc.height_mm - 12, 10, "#94A3B8", "#38BDF8", 0.14, null));
+      var doorZ = enc.depth_mm - 56;
+      prims = prims.concat(this._buildBoxFaces3DGrid(
+        state, -pl.offset_x_mm + 4, -pl.offset_y_mm + 4, doorZ,
+        enc.width_mm - 8, enc.height_mm - 8, 12,
+        ef.outer_door_solid ? "#C8D1DC" : "#94A3B8",
+        ef.outer_door_solid ? "#334155" : "#38BDF8",
+        ef.outer_door_solid ? 0.995 : 0.14, ef.outer_door_solid ? 6 : 1, outerHinge, 1,
+        (ef.outer_door_solid && !ef.outer_door_open && Math.abs(this.cam.yawDeg) < 82) ? { zBias: 220 } : null
+      ));
     }
 
     // Painter's sort back-to-front
@@ -1376,14 +1498,21 @@
       ctx.restore();
     }
 
+    var frontViewBlocked = Math.abs(this.cam.yawDeg) < 76 && this.cam.pitchDeg < 65;
+    var blockedByOuterDoor = frontViewBlocked && state.layers.door && ef.outer_door_solid && !ef.outer_door_open;
+    var blockedByInnerDoor = !blockedByOuterDoor && frontViewBlocked && (state.layers.inner_door !== false) && ef.inner_door_solid && !ef.inner_door_open;
+
     // Component Front Faceplates
-    for (var vc = 0; vc < visibleComps.length; vc++) {
-      var item = visibleComps[vc];
-      this._drawComponentFaceplate(ctx, state, item.comp, item.spec, item.isSel, item.isCol, item.dim);
+    if (!blockedByOuterDoor) {
+      for (var vc = 0; vc < visibleComps.length; vc++) {
+        var item = visibleComps[vc];
+        if (blockedByInnerDoor && (item.comp.mount_plane || "plate") !== "inner_door") continue;
+        this._drawComponentFaceplate(ctx, state, item.comp, item.spec, item.isSel, item.isCol, item.dim);
+      }
     }
 
     // 5b. 3D Copper Busbar Vertex Grips (draggable in 3D just like 2D!)
-    if (state.layers.busbars && (this.toolMode === "select" || (state.selection && state.selection.type === "busbar"))) {
+    if (!blockedByOuterDoor && !blockedByInnerDoor && state.layers.busbars && (this.toolMode === "select" || (state.selection && state.selection.type === "busbar"))) {
       for (var bg = 0; bg < state.busbars.length; bg++) {
         var bbg = state.busbars[bg];
         var isSelBg = state.selection && state.selection.type === "busbar" && state.selection.uid === bbg.uid;
@@ -1407,30 +1536,59 @@
     }
 
     // 6. Routed 3D Wires + Ferrule Coding Tags (drawn cleanly in front/along ducts)
-    if (state.layers.wires) {
+    if (state.layers.wires && !blockedByOuterDoor && !blockedByInnerDoor) {
       for (var wi = 0; wi < state.wires.length; wi++) {
         var wr = state.wires[wi];
         if (!wr.route_pts || wr.route_pts.length < 2) continue;
         var isSelW = state.selection && state.selection.type === "wire" && state.selection.uid === wr.uid;
         var isTracedW = trace ? !!trace.wireUids[wr.uid] : true;
+        var fromC = ROOT.State.findCompByUid(wr.from_uid);
+        var toC = ROOT.State.findCompByUid(wr.to_uid);
         var sPts = [];
         for (var pi = 0; pi < wr.route_pts.length; pi++) {
           var rp = wr.route_pts[pi];
-          var w3 = this._plateToWorld3D(state, rp.x, rp.y, rp.z);
+          var rpX = rp.x, rpY = rp.y, rpZ = rp.z;
+          if (ef.inner_door_open) {
+            if (pi === 0 && fromC && (fromC.mount_plane || "plate") === "inner_door") {
+              var tr0 = this._transformPointByHinge(rpX, rpY, rpZ, innerHinge);
+              rpX = tr0.x; rpY = tr0.y; rpZ = tr0.z;
+            } else if (pi === wr.route_pts.length - 1 && toC && (toC.mount_plane || "plate") === "inner_door") {
+              var tr1 = this._transformPointByHinge(rpX, rpY, rpZ, innerHinge);
+              rpX = tr1.x; rpY = tr1.y; rpZ = tr1.z;
+            }
+          }
+          var w3 = this._plateToWorld3D(state, rpX, rpY, rpZ);
           sPts.push(this._projectWorld(state, w3.x, w3.y, w3.z));
         }
         this.wireHitPaths.push({ uid: wr.uid, pts: sPts });
 
         ctx.save();
-        ctx.globalAlpha = trace ? (isTracedW ? 1.0 : 0.16) : 0.92;
-        ctx.strokeStyle = isSelW ? "#FFFFFF" : (wr.color_hex || "#F97316");
-        ctx.lineWidth = isSelW || (trace && isTracedW) ? 3.4 : 2.1;
+        ctx.globalAlpha = trace ? (isTracedW ? 1.0 : 0.16) : 0.94;
+        var cableW = this._getCableStrokePx(wr.size_mm2, isSelW || (trace && isTracedW));
         ctx.lineJoin = "round";
         ctx.lineCap = "round";
+        if ((parseFloat(wr.size_mm2) || 4) >= 25) {
+          ctx.strokeStyle = "#0F172A";
+          ctx.lineWidth = cableW + 2.6;
+          ctx.beginPath();
+          ctx.moveTo(sPts[0].sx, sPts[0].sy);
+          for (var pj = 1; pj < sPts.length; pj++) ctx.lineTo(sPts[pj].sx, sPts[pj].sy);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = isSelW ? "#FFFFFF" : (wr.color_hex || "#F97316");
+        ctx.lineWidth = cableW;
         ctx.beginPath();
         ctx.moveTo(sPts[0].sx, sPts[0].sy);
         for (var pk = 1; pk < sPts.length; pk++) ctx.lineTo(sPts[pk].sx, sPts[pk].sy);
         ctx.stroke();
+        if ((parseFloat(wr.size_mm2) || 4) >= 25 && sPts.length >= 2) {
+          var lugR = Math.max(3, cableW * 0.65);
+          ctx.fillStyle = "#CBD5E1";
+          ctx.strokeStyle = "#0F172A";
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.arc(sPts[0].sx, sPts[0].sy, lugR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.arc(sPts[sPts.length - 1].sx, sPts[sPts.length - 1].sy, lugR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
 
         if (isSelW && sPts.length >= 2) {
           var ep0 = sPts[0], ep1 = sPts[sPts.length - 1];
@@ -1463,8 +1621,9 @@
         if ((isSelW || (trace && isTracedW) || state.wires.length <= 28) && sPts.length >= 2) {
           var fx = (sPts[0].sx + sPts[1].sx) / 2;
           var fy = (sPts[0].sy + sPts[1].sy) / 2;
+          var bdgLbl = (parseFloat(wr.size_mm2) || 4) >= 10 ? (wr.code + " (" + wr.size_mm2 + "mm²)") : wr.code;
           ctx.font = "bold 9px monospace";
-          var tw = ctx.measureText(wr.code).width + 6;
+          var tw = ctx.measureText(bdgLbl).width + 6;
           ctx.fillStyle = "#FACC15";
           ctx.fillRect(fx - tw / 2, fy - 6.5, tw, 13);
           ctx.strokeStyle = "#854D0E";
@@ -1473,23 +1632,25 @@
           ctx.fillStyle = "#0F172A";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(wr.code, fx, fy);
+          ctx.fillText(bdgLbl, fx, fy);
         }
         ctx.restore();
       }
     }
 
     // 6b. 3D Clickable Component Terminals when Wire / Wire3P / Reconnect tool is active
-    if (this._shouldShowTerminals() && state.layers.components) {
+    if (!blockedByOuterDoor && !blockedByInnerDoor && this._shouldShowTerminals() && state.layers.components) {
       for (var tc3 = 0; tc3 < state.components.length; tc3++) {
         var cmp3 = state.components[tc3];
         var sp3 = ROOT.State.getCompSpec(cmp3);
         if (!sp3) continue;
+        var cmp3Hinge = (cmp3.mount_plane || "plate") === "inner_door" ? innerHinge : null;
         var terms3 = this._getCompTerminals(sp3);
         for (var tt3 = 0; tt3 < terms3.length; tt3++) {
           var tLbl3 = terms3[tt3];
           var tc3D = ROOT.State.getTerminalCoords3D(cmp3, tLbl3);
-          var wPt3 = this._plateToWorld3D(state, tc3D.x, tc3D.y, tc3D.z + 6);
+          var tc3Rot = this._transformPointByHinge(tc3D.x, tc3D.y, tc3D.z + 6, cmp3Hinge);
+          var wPt3 = this._plateToWorld3D(state, tc3Rot.x, tc3Rot.y, tc3Rot.z);
           var sPt3 = this._projectWorld(state, wPt3.x, wPt3.y, wPt3.z);
           this.terminalHits.push({ compUid: cmp3.uid, termLabel: tLbl3, compTag: cmp3.tag, sx: sPt3.sx, sy: sPt3.sy });
           var isSrc3 = this.wireSource && this.wireSource.compUid === cmp3.uid && this.wireSource.termLabel === tLbl3;
@@ -1508,7 +1669,7 @@
     }
 
     // Exact CNC Drilling Crosshairs Layer (2xØ6, 4xØ6, 2xØ3.65 M4 from datasheet)
-    if (state.layers.cnc_holes) {
+    if (!blockedByOuterDoor && !blockedByInnerDoor && state.layers.cnc_holes) {
       ctx.save();
       ctx.strokeStyle = "#22D3EE";
       ctx.lineWidth = 1.2;
@@ -1530,7 +1691,7 @@
     }
 
     // Safety / Arc Clearance Zones (D1/D2 top & bottom from Schneider B-6)
-    if (state.layers.safety_zones) {
+    if (!blockedByOuterDoor && !blockedByInnerDoor && state.layers.safety_zones) {
       var safety = ROOT.State.detectSafetyClearanceViolations();
       ctx.save();
       for (var cs = 0; cs < state.components.length; cs++) {
@@ -1570,20 +1731,25 @@
     }
 
     // Inner Hinged Door / Deadfront Cutouts, Hinges & Quarter-Turn Latches in 3D
-    if (state.layers.inner_door !== false) {
+    if (!blockedByOuterDoor && state.layers.inner_door !== false) {
       var innerZ3 = ROOT.State.getInnerDoorZ(enc) + 3.2;
       var ix0 = -pl.offset_x_mm + 14;
       var iy0 = -pl.offset_y_mm + 14;
       var iw = enc.width_mm - 28;
       var ih = enc.height_mm - 28;
+      var projInner = function (px, py, pz) {
+        var t = this._transformPointByHinge(px, py, pz, innerHinge);
+        var w = this._plateToWorld3D(state, t.x, t.y, t.z);
+        return this._projectWorld(state, w.x, w.y, w.z);
+      }.bind(this);
       var idQ = [
-        this._projectWorld(state, this._plateToWorld3D(state, ix0, iy0, innerZ3).x, this._plateToWorld3D(state, ix0, iy0, innerZ3).y, this._plateToWorld3D(state, ix0, iy0, innerZ3).z),
-        this._projectWorld(state, this._plateToWorld3D(state, ix0 + iw, iy0, innerZ3).x, this._plateToWorld3D(state, ix0 + iw, iy0, innerZ3).y, this._plateToWorld3D(state, ix0 + iw, iy0, innerZ3).z),
-        this._projectWorld(state, this._plateToWorld3D(state, ix0 + iw, iy0 + ih, innerZ3).x, this._plateToWorld3D(state, ix0 + iw, iy0 + ih, innerZ3).y, this._plateToWorld3D(state, ix0 + iw, iy0 + ih, innerZ3).z),
-        this._projectWorld(state, this._plateToWorld3D(state, ix0, iy0 + ih, innerZ3).x, this._plateToWorld3D(state, ix0, iy0 + ih, innerZ3).y, this._plateToWorld3D(state, ix0, iy0 + ih, innerZ3).z)
+        projInner(ix0, iy0, innerZ3),
+        projInner(ix0 + iw, iy0, innerZ3),
+        projInner(ix0 + iw, iy0 + ih, innerZ3),
+        projInner(ix0, iy0 + ih, innerZ3)
       ];
       ctx.save();
-      ctx.strokeStyle = "rgba(226, 232, 240, 0.72)";
+      ctx.strokeStyle = ef.inner_door_solid ? "rgba(71, 85, 105, 0.9)" : "rgba(226, 232, 240, 0.72)";
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(idQ[0].sx, idQ[0].sy); ctx.lineTo(idQ[1].sx, idQ[1].sy); ctx.lineTo(idQ[2].sx, idQ[2].sy); ctx.lineTo(idQ[3].sx, idQ[3].sy);
@@ -1593,8 +1759,7 @@
       // 3 Left steel hinges & 2 Right quarter-turn latches
       var hingeFracs = [0.18, 0.5, 0.82];
       for (var hf = 0; hf < hingeFracs.length; hf++) {
-        var hPt = this._plateToWorld3D(state, ix0 - 4, iy0 + ih * hingeFracs[hf], innerZ3);
-        var hS = this._projectWorld(state, hPt.x, hPt.y, hPt.z);
+        var hS = projInner(ix0 - 4, iy0 + ih * hingeFracs[hf], innerZ3);
         ctx.fillStyle = "#CBD5E1";
         ctx.strokeStyle = "#0F172A";
         ctx.lineWidth = 1;
@@ -1603,8 +1768,7 @@
       }
       var latchFracs = [0.32, 0.68];
       for (var lf = 0; lf < latchFracs.length; lf++) {
-        var lPt = this._plateToWorld3D(state, ix0 + iw - 12, iy0 + ih * latchFracs[lf], innerZ3);
-        var lS = this._projectWorld(state, lPt.x, lPt.y, lPt.z);
+        var lS = projInner(ix0 + iw - 12, iy0 + ih * latchFracs[lf], innerZ3);
         ctx.fillStyle = "#0F172A";
         ctx.strokeStyle = "#38BDF8";
         ctx.lineWidth = 1.1;
@@ -1613,45 +1777,91 @@
       }
 
       // Header tag on Inner Door top frame
-      var hdrPt = this._plateToWorld3D(state, ix0 + iw * 0.5, iy0 + ih - 18, innerZ3);
-      var hdrS = this._projectWorld(state, hdrPt.x, hdrPt.y, hdrPt.z);
-      ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
-      ctx.fillRect(hdrS.sx - 85, hdrS.sy - 8, 170, 15);
+      var hdrS = projInner(ix0 + iw * 0.5, iy0 + ih - 18, innerZ3);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+      ctx.fillRect(hdrS.sx - 92, hdrS.sy - 8, 184, 15);
       ctx.fillStyle = "#38BDF8";
       ctx.font = "bold 9px Consolas,monospace";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("INNER DOOR Z=" + Math.round(innerZ3 - 3) + "mm", hdrS.sx, hdrS.sy);
+      ctx.fillText("INNER DOOR Z=" + Math.round(innerZ3 - 3) + "mm" + (ef.inner_door_open ? " [OPEN]" : ""), hdrS.sx, hdrS.sy);
 
       // CNC Meter Cutouts & Deadfront Breaker Toggle Windows
       var idCutouts = ROOT.State.getInnerDoorCutouts();
       for (var ic = 0; ic < idCutouts.length; ic++) {
         var ct = idCutouts[ic];
-        var c0 = this._plateToWorld3D(state, ct.x_mm, ct.y_mm, innerZ3);
-        var c1 = this._plateToWorld3D(state, ct.x_mm + ct.w_mm, ct.y_mm, innerZ3);
-        var c2 = this._plateToWorld3D(state, ct.x_mm + ct.w_mm, ct.y_mm + ct.h_mm, innerZ3);
-        var c3 = this._plateToWorld3D(state, ct.x_mm, ct.y_mm + ct.h_mm, innerZ3);
-        var s0 = this._projectWorld(state, c0.x, c0.y, c0.z);
-        var s1 = this._projectWorld(state, c1.x, c1.y, c1.z);
-        var s2 = this._projectWorld(state, c2.x, c2.y, c2.z);
-        var s3 = this._projectWorld(state, c3.x, c3.y, c3.z);
+        var s0 = projInner(ct.x_mm, ct.y_mm, innerZ3);
+        var s1 = projInner(ct.x_mm + ct.w_mm, ct.y_mm, innerZ3);
+        var s2 = projInner(ct.x_mm + ct.w_mm, ct.y_mm + ct.h_mm, innerZ3);
+        var s3 = projInner(ct.x_mm, ct.y_mm + ct.h_mm, innerZ3);
         ctx.beginPath();
         ctx.moveTo(s0.sx, s0.sy); ctx.lineTo(s1.sx, s1.sy); ctx.lineTo(s2.sx, s2.sy); ctx.lineTo(s3.sx, s3.sy);
         ctx.closePath();
         if (ct.kind === "meter_cutout") {
           ctx.setLineDash([]);
-          ctx.strokeStyle = "#38BDF8";
+          ctx.strokeStyle = ef.inner_door_solid ? "#0EA5E9" : "#38BDF8";
           ctx.lineWidth = 2.0;
           ctx.stroke();
-          ctx.fillStyle = "#38BDF8";
+          ctx.fillStyle = ef.inner_door_solid ? "#0284C7" : "#38BDF8";
           ctx.font = "bold 8px Consolas,monospace";
           ctx.fillText("Cutout " + ct.w_mm + "×" + ct.h_mm, (s0.sx + s1.sx) / 2, s3.sy - 8);
         } else {
           ctx.setLineDash([4, 3]);
-          ctx.strokeStyle = "rgba(203, 213, 225, 0.55)";
+          ctx.strokeStyle = ef.inner_door_solid ? "rgba(71, 85, 105, 0.72)" : "rgba(203, 213, 225, 0.55)";
           ctx.lineWidth = 1.0;
           ctx.stroke();
         }
+      }
+      ctx.restore();
+    }
+
+    // Outer Door Realistic Details (Schneider Stripe, Swing-Handle Lock & Gasket)
+    if (state.layers.door) {
+      var odZ = enc.depth_mm - 43.5;
+      var ox0 = -pl.offset_x_mm + 4;
+      var oy0 = -pl.offset_y_mm + 4;
+      var ow = enc.width_mm - 8;
+      var oh = enc.height_mm - 8;
+      var projOuter = function (px, py, pz) {
+        var t = this._transformPointByHinge(px, py, pz, outerHinge);
+        var w = this._plateToWorld3D(state, t.x, t.y, t.z);
+        return this._projectWorld(state, w.x, w.y, w.z);
+      }.bind(this);
+      var odQ = [
+        projOuter(ox0, oy0, odZ),
+        projOuter(ox0 + ow, oy0, odZ),
+        projOuter(ox0 + ow, oy0 + oh, odZ),
+        projOuter(ox0, oy0 + oh, odZ)
+      ];
+      ctx.save();
+      ctx.strokeStyle = ef.outer_door_solid ? "#1E293B" : "rgba(56, 189, 248, 0.65)";
+      ctx.lineWidth = ef.outer_door_solid ? 2.2 : 1.2;
+      ctx.beginPath();
+      ctx.moveTo(odQ[0].sx, odQ[0].sy); ctx.lineTo(odQ[1].sx, odQ[1].sy); ctx.lineTo(odQ[2].sx, odQ[2].sy); ctx.lineTo(odQ[3].sx, odQ[3].sy);
+      ctx.closePath();
+      ctx.stroke();
+
+      // Right Swing Handle Lock & Top Schneider Brand Band when solid or open
+      var hndTop = projOuter(ox0 + ow - 34, oy0 + oh * 0.54, odZ + 2);
+      var hndBot = projOuter(ox0 + ow - 34, oy0 + oh * 0.44, odZ + 2);
+      ctx.strokeStyle = "#0F172A";
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(hndTop.sx, hndTop.sy); ctx.lineTo(hndBot.sx, hndBot.sy); ctx.stroke();
+      ctx.strokeStyle = "#3DCD58";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(hndTop.sx, hndTop.sy); ctx.lineTo(hndBot.sx, hndBot.sy); ctx.stroke();
+
+      if (ef.outer_door_solid) {
+        var schL = projOuter(ox0 + 28, oy0 + oh - 36, odZ + 1);
+        var schR = projOuter(ox0 + Math.min(260, ow - 28), oy0 + oh - 36, odZ + 1);
+        ctx.strokeStyle = "#3DCD58";
+        ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.moveTo(schL.sx, schL.sy); ctx.lineTo(schR.sx, schR.sy); ctx.stroke();
+        var lblP = projOuter(ox0 + ow * 0.5, oy0 + oh - 75, odZ + 1);
+        ctx.fillStyle = "#1E293B";
+        ctx.font = "bold 11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(state.panelName + (ef.outer_door_open ? " [OPEN]" : ""), lblP.sx, lblP.sy);
       }
       ctx.restore();
     }
@@ -2053,9 +2263,20 @@
         this.wireHitPaths.push({ uid: wr.uid, pts: wPts });
 
         ctx.save();
-        ctx.globalAlpha = trace ? (isTrW ? 1.0 : 0.16) : 0.92;
+        ctx.globalAlpha = trace ? (isTrW ? 1.0 : 0.16) : 0.94;
+        var cableW2 = this._getCableStrokePx(wr.size_mm2, isSelW || (trace && isTrW));
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        if ((parseFloat(wr.size_mm2) || 4) >= 25) {
+          ctx.strokeStyle = "#0F172A";
+          ctx.lineWidth = cableW2 + 2.4;
+          ctx.beginPath();
+          ctx.moveTo(wPts[0].sx, wPts[0].sy);
+          for (var pj2 = 1; pj2 < wPts.length; pj2++) ctx.lineTo(wPts[pj2].sx, wPts[pj2].sy);
+          ctx.stroke();
+        }
         ctx.strokeStyle = isSelW ? "#FFFFFF" : (wr.color_hex || "#F97316");
-        ctx.lineWidth = isSelW || (trace && isTrW) ? 3.5 : 2.0;
+        ctx.lineWidth = cableW2;
         ctx.beginPath();
         ctx.moveTo(wPts[0].sx, wPts[0].sy);
         for (var pk = 1; pk < wPts.length; pk++) ctx.lineTo(wPts[pk].sx, wPts[pk].sy);
