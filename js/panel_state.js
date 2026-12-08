@@ -44,7 +44,8 @@
       inner_door: true,
       door: true,
       cnc_holes: false,
-      safety_zones: false
+      safety_zones: false,
+      real_meshes: false
     },
     enclosureFaces: {
       left_solid: false,

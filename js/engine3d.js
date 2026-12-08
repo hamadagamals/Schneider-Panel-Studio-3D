@@ -49,10 +49,24 @@
     this.terminalHits = [];
     this.hoverTerminal = null;
     this.reconnectWire = null; // { uid, endSide }
+    this._rafPending = false;
+    this._wheelUntil = 0;
+    this._wheelRestTimer = null;
 
     this._bindEvents();
     this.resize();
   }
+
+  Engine.prototype.requestRender = function () {
+    if (this._rafPending) return;
+    var self = this;
+    var raf = (typeof requestAnimationFrame === "function") ? requestAnimationFrame : function (fn) { return setTimeout(fn, 16); };
+    this._rafPending = true;
+    raf(function () {
+      self._rafPending = false;
+      self.render();
+    });
+  };
 
   Engine.prototype._shouldShowTerminals = function () {
     return this.toolMode === "wire" || this.toolMode === "wire3p" || !!this.reconnectWire || !!(this.drag && this.drag.type === "reconnect_wire_end");
@@ -151,7 +165,15 @@
     camObj.panX = px - (px - camObj.panX) * ratio;
     camObj.panY = py - (py - camObj.panY) * ratio;
     camObj.zoom = newZoom;
-    this.render();
+    var self = this;
+    this._wheelUntil = Date.now() + 180;
+    if (this._wheelRestTimer) clearTimeout(this._wheelRestTimer);
+    this._wheelRestTimer = setTimeout(function () {
+      self._wheelUntil = 0;
+      self._wheelRestTimer = null;
+      self.requestRender();
+    }, 190);
+    this.requestRender();
   };
 
   Engine.prototype.setCameraPreset = function (preset) {
@@ -717,7 +739,7 @@
           else ox = self.busbarDraft.x1;
           self.busbarDraft.x2 = ox;
           self.busbarDraft.y2 = oy;
-          self.render();
+          self.requestRender();
         } else if (self.ductDraft) {
           var dox = Math.max(10, Math.min(state.plate.width_mm - 10, Math.round(self.cursorPlateMm.x / 5) * 5));
           var doy = Math.max(10, Math.min(state.plate.height_mm - 10, Math.round(self.cursorPlateMm.y / 5) * 5));
@@ -725,7 +747,7 @@
           else dox = self.ductDraft.x1;
           self.ductDraft.x2 = dox;
           self.ductDraft.y2 = doy;
-          self.render();
+          self.requestRender();
         } else if (self.wireSource || self.reconnectWire || self.toolMode === "wire" || self.toolMode === "wire3p") {
           var nextHover = null, bestHD = self.reconnectWire ? 16 : 13;
           for (var hti = 0; hti < self.terminalHits.length; hti++) {
@@ -734,10 +756,10 @@
             if (hd <= bestHD) { bestHD = hd; nextHover = hth; }
           }
           self.hoverTerminal = nextHover;
-          self.render();
+          self.requestRender();
         } else if (self.hoverTerminal) {
           self.hoverTerminal = null;
-          self.render();
+          self.requestRender();
         }
         return;
       }
@@ -747,7 +769,7 @@
         var dpitch = (pt.y - self.drag.startY) * 0.35;
         self.cam.yawDeg = ((self.drag.origYaw + dyaw + 540) % 360) - 180;
         self.cam.pitchDeg = Math.max(-85, Math.min(85, self.drag.origPitch + dpitch));
-        self.render();
+        self.requestRender();
       } else if (self.drag.type === "pan") {
         if (self.viewMode === "3d") {
           self.cam.panX = self.drag.origPanX + (pt.x - self.drag.startX);
@@ -756,13 +778,13 @@
           self.cam2d.panX = self.drag.origPanX + (pt.x - self.drag.startX);
           self.cam2d.panY = self.drag.origPanY + (pt.y - self.drag.startY);
         }
-        self.render();
+        self.requestRender();
       } else if (self.drag.type === "move_comp") {
         var mm = self._screenToPlateApprox(state, pt.x, pt.y);
         var res = ROOT.State.moveComponent(self.drag.uid, mm.x - self.drag.offsetX, mm.y - self.drag.offsetY, !self.drag.committedUndo);
         self.drag.committedUndo = true;
         self.snapGuides = (res && res.guides) ? res.guides : { railY: null, snapX: null };
-        self.render();
+        self.requestRender();
       } else if (self.drag.type === "move_busbar") {
         var mmMb = self._screenToPlateApprox(state, pt.x, pt.y);
         var dxMb = mmMb.x - self.drag.lastPlateX;
@@ -772,7 +794,7 @@
           self.drag.lastPlateX = mmMb.x;
           self.drag.lastPlateY = mmMb.y;
           self.drag.committedUndo = true;
-          self.render();
+          self.requestRender();
         }
       } else if (self.drag.type === "move_rail") {
         var mmMr = self._screenToPlateApprox(state, pt.x, pt.y);
@@ -783,7 +805,7 @@
           self.drag.lastPlateX += dxMr;
           self.drag.lastPlateY += dyMr;
           self.drag.committedUndo = true;
-          self.render();
+          self.requestRender();
         }
       } else if (self.drag.type === "move_duct") {
         var mmMd = self._screenToPlateApprox(state, pt.x, pt.y);
@@ -794,7 +816,7 @@
           self.drag.lastPlateX += dxMd;
           self.drag.lastPlateY += dyMd;
           self.drag.committedUndo = true;
-          self.render();
+          self.requestRender();
         }
       } else if (self.drag.type === "reconnect_wire_end") {
         var bestDrop = null, bestDropD = 16;
@@ -804,17 +826,17 @@
           if (dd <= bestDropD) { bestDropD = dd; bestDrop = dth; }
         }
         self.hoverTerminal = bestDrop;
-        self.render();
+        self.requestRender();
       } else if (self.drag.type === "wire_vertex") {
         var mmWv = self._screenToPlateApprox(state, pt.x, pt.y);
         ROOT.State.moveWireWaypoint(self.drag.uid, self.drag.index, mmWv.x, mmWv.y, !self.drag.committedUndo);
         self.drag.committedUndo = true;
-        self.render();
+        self.requestRender();
       } else if (self.drag.type === "busbar_vertex") {
         var mmV = self._screenToPlateApprox(state, pt.x, pt.y);
         ROOT.State.moveBusbarVertex(self.drag.uid, self.drag.index, mmV.x, mmV.y, !self.drag.committedUndo);
         self.drag.committedUndo = true;
-        self.render();
+        self.requestRender();
       }
     });
 
@@ -986,6 +1008,77 @@
     return out;
   };
 
+  Engine.prototype._buildMeshFaces3D = function (state, mesh, px, py, pz, w, h, d, baseColor, isSel, isCol, alpha, tagObj, hingeObj) {
+    var verts = mesh.v;
+    var faces = mesh.f;
+    var vCount = Math.floor(verts.length / 3);
+    var sp = new Array(vCount);
+    var wp = new Array(vCount);
+    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+
+    for (var i = 0; i < vCount; i++) {
+      var lx = px + verts[i * 3] * w;
+      var ly = py + verts[i * 3 + 1] * h;
+      var lz = pz + verts[i * 3 + 2] * d;
+      if (hingeObj) {
+        var hp = this._transformPointByHinge(lx, ly, lz, hingeObj);
+        lx = hp.x; ly = hp.y; lz = hp.z;
+      }
+      var wpt = this._plateToWorld3D(state, lx, ly, lz);
+      wp[i] = wpt;
+      var pr = this._projectWorld(state, wpt.x, wpt.y, wpt.z);
+      sp[i] = pr;
+      if (pr.sx < minX) minX = pr.sx;
+      if (pr.sx > maxX) maxX = pr.sx;
+      if (pr.sy < minY) minY = pr.sy;
+      if (pr.sy > maxY) maxY = pr.sy;
+    }
+
+    if (tagObj && tagObj.hitType && vCount > 0) {
+      var midPr = sp[Math.floor(vCount / 2)] || sp[0];
+      this.hitBoxes.push({ type: tagObj.hitType, uid: tagObj.uid, x1: minX, y1: minY, x2: maxX, y2: maxY, z: midPr.z });
+    }
+
+    var bodyHex = isCol ? "#FCA5A5" : (isSel ? "#BAE6FD" : baseColor);
+    var toggleHex = isCol ? "#EF4444" : (isSel ? "#0284C7" : "#1E293B");
+    var isFastDrag = !!(this.drag && (this.drag.type === "orbit" || this.drag.type === "pan" || this.drag.type === "move_comp" || this.drag.type === "move_rail" || this.drag.type === "move_duct"));
+    var minAreaCross = isFastDrag ? 2.5 : 0.45;
+    var out = [];
+    for (var t = 0; t < faces.length; t += 3) {
+      var i0 = faces[t], i1 = faces[t + 1], i2 = faces[t + 2];
+      var s0 = sp[i0], s1 = sp[i1], s2 = sp[i2];
+      if (!s0 || !s1 || !s2) continue;
+      var cross = (s1.sx - s0.sx) * (s2.sy - s0.sy) - (s1.sy - s0.sy) * (s2.sx - s0.sx);
+      if (Math.abs(cross) < minAreaCross) continue;
+
+      var w0 = wp[i0], w1 = wp[i1], w2 = wp[i2];
+      var e1x = w1.x - w0.x, e1y = w1.y - w0.y, e1z = w1.z - w0.z;
+      var e2x = w2.x - w0.x, e2y = w2.y - w0.y, e2z = w2.z - w0.z;
+      var nx = e1y * e2z - e1z * e2y;
+      var ny = e1z * e2x - e1x * e2z;
+      var nz = e1x * e2y - e1y * e2x;
+      if (cross > 0) { nx = -nx; ny = -ny; nz = -nz; }
+      var nLen = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      nx /= nLen; ny /= nLen; nz /= nLen;
+
+      var dotL = nx * 0.30 + ny * 0.56 + nz * 0.77;
+      var shade = Math.max(0.45, Math.min(1.15, 0.54 + Math.max(0, dotL) * 0.62));
+      var zNormAvg = (verts[i0 * 3 + 2] + verts[i1 * 3 + 2] + verts[i2 * 3 + 2]) / 3;
+      var triBase = zNormAvg > 0.84 ? toggleHex : bodyHex;
+      var colHex = this._shadeHex(triBase, shade);
+
+      out.push({
+        type: "poly",
+        pts: [s0, s1, s2],
+        z: (s0.z + s1.z + s2.z) / 3,
+        fill: colHex,
+        noStroke: true,
+        alpha: alpha
+      });
+    }
+    return out;
+  };
+
   Engine.prototype._buildBoxFaces3DGrid = function (state, px, py, pz, w, h, d, baseColor, strokeColor, alpha, rows, hingeObj, depthCols, tagObj) {
     var rCount = Math.max(1, rows || 1);
     var dCount = Math.max(1, depthCols || 1);
@@ -1006,6 +1099,77 @@
           baseColor, strokeColor, alpha, segTag, hingeObj
         ));
       }
+    }
+    return out;
+  };
+
+  Engine.prototype._buildMeshFaces3D = function (state, mesh, px, py, pz, w, h, d, baseColor, isSel, isCol, alpha, tagObj, hingeObj) {
+    var verts = mesh.v;
+    var faces = mesh.f;
+    var vCount = Math.floor(verts.length / 3);
+    var sp = new Array(vCount);
+    var wp = new Array(vCount);
+    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+
+    for (var i = 0; i < vCount; i++) {
+      var lx = px + verts[i * 3] * w;
+      var ly = py + verts[i * 3 + 1] * h;
+      var lz = pz + verts[i * 3 + 2] * d;
+      if (hingeObj) {
+        var hp = this._transformPointByHinge(lx, ly, lz, hingeObj);
+        lx = hp.x; ly = hp.y; lz = hp.z;
+      }
+      var wpt = this._plateToWorld3D(state, lx, ly, lz);
+      wp[i] = wpt;
+      var pr = this._projectWorld(state, wpt.x, wpt.y, wpt.z);
+      sp[i] = pr;
+      if (pr.sx < minX) minX = pr.sx;
+      if (pr.sx > maxX) maxX = pr.sx;
+      if (pr.sy < minY) minY = pr.sy;
+      if (pr.sy > maxY) maxY = pr.sy;
+    }
+
+    if (tagObj && tagObj.hitType && vCount > 0) {
+      var midPr = sp[Math.floor(vCount / 2)] || sp[0];
+      this.hitBoxes.push({ type: tagObj.hitType, uid: tagObj.uid, x1: minX, y1: minY, x2: maxX, y2: maxY, z: midPr.z });
+    }
+
+    var bodyHex = isCol ? "#FCA5A5" : (isSel ? "#BAE6FD" : baseColor);
+    var toggleHex = isCol ? "#EF4444" : (isSel ? "#0284C7" : "#1E293B");
+    var isFastDrag = !!(this.drag && (this.drag.type === "orbit" || this.drag.type === "pan" || this.drag.type === "move_comp" || this.drag.type === "move_rail" || this.drag.type === "move_duct"));
+    var minAreaCross = isFastDrag ? 2.5 : 0.45;
+    var out = [];
+    for (var t = 0; t < faces.length; t += 3) {
+      var i0 = faces[t], i1 = faces[t + 1], i2 = faces[t + 2];
+      var s0 = sp[i0], s1 = sp[i1], s2 = sp[i2];
+      if (!s0 || !s1 || !s2) continue;
+      var cross = (s1.sx - s0.sx) * (s2.sy - s0.sy) - (s1.sy - s0.sy) * (s2.sx - s0.sx);
+      if (Math.abs(cross) < minAreaCross) continue;
+
+      var w0 = wp[i0], w1 = wp[i1], w2 = wp[i2];
+      var e1x = w1.x - w0.x, e1y = w1.y - w0.y, e1z = w1.z - w0.z;
+      var e2x = w2.x - w0.x, e2y = w2.y - w0.y, e2z = w2.z - w0.z;
+      var nx = e1y * e2z - e1z * e2y;
+      var ny = e1z * e2x - e1x * e2z;
+      var nz = e1x * e2y - e1y * e2x;
+      if (cross > 0) { nx = -nx; ny = -ny; nz = -nz; }
+      var nLen = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      nx /= nLen; ny /= nLen; nz /= nLen;
+
+      var dotL = nx * 0.30 + ny * 0.56 + nz * 0.77;
+      var shade = Math.max(0.45, Math.min(1.15, 0.54 + Math.max(0, dotL) * 0.62));
+      var zNormAvg = (verts[i0 * 3 + 2] + verts[i1 * 3 + 2] + verts[i2 * 3 + 2]) / 3;
+      var triBase = zNormAvg > 0.84 ? toggleHex : bodyHex;
+      var colHex = this._shadeHex(triBase, shade);
+
+      out.push({
+        type: "poly",
+        pts: [s0, s1, s2],
+        z: (s0.z + s1.z + s2.z) / 3,
+        fill: colHex,
+        noStroke: true,
+        alpha: alpha
+      });
     }
     return out;
   };
@@ -1034,14 +1198,15 @@
     return { body: bodyMap[spec.category] || "#475569", accent: accent, isCvs: isCvs, isNsxm: isNsxm, isNsx: isNsx, isCt: vs === "ct_din", isPm2120: vs === "pm2120_led" };
   };
 
-  Engine.prototype._drawComponentFaceplate = function (ctx, state, comp, spec, isSelected, isColliding, dimFactor) {
-    // Draws Schneider stripe, toggle/dial, LCD, and label on the front face in 3D
+  Engine.prototype._drawComponentFaceplate = function (ctx, state, comp, spec, isSelected, isColliding, dimFactor, hasRealMesh, isFastDrag) {
+    // Draws Schneider stripe, badge, model part number, toggle/dial, LCD, and label on the front face in 3D
     var effZ = ROOT.State.getEffectiveCompZ(comp, spec);
     var idHinge = (comp.mount_plane || "plate") === "inner_door" ? this._getInnerDoorHinge(state) : null;
-    var t0 = this._transformPointByHinge(comp.x_mm, comp.y_mm + spec.height_mm, effZ + spec.depth_mm + 0.5, idHinge);
-    var t1 = this._transformPointByHinge(comp.x_mm + spec.width_mm, comp.y_mm + spec.height_mm, effZ + spec.depth_mm + 0.5, idHinge);
-    var t2 = this._transformPointByHinge(comp.x_mm, comp.y_mm, effZ + spec.depth_mm + 0.5, idHinge);
-    var t3 = this._transformPointByHinge(comp.x_mm + spec.width_mm, comp.y_mm, effZ + spec.depth_mm + 0.5, idHinge);
+    var faceZ = hasRealMesh ? (effZ + Math.max(spec.depth_mm, spec.toggle_depth_mm || spec.depth_mm) + 1.0) : (effZ + spec.depth_mm + 0.5);
+    var t0 = this._transformPointByHinge(comp.x_mm, comp.y_mm + spec.height_mm, faceZ, idHinge);
+    var t1 = this._transformPointByHinge(comp.x_mm + spec.width_mm, comp.y_mm + spec.height_mm, faceZ, idHinge);
+    var t2 = this._transformPointByHinge(comp.x_mm, comp.y_mm, faceZ, idHinge);
+    var t3 = this._transformPointByHinge(comp.x_mm + spec.width_mm, comp.y_mm, faceZ, idHinge);
     var pTL = this._plateToWorld3D(state, t0.x, t0.y, t0.z);
     var pTR = this._plateToWorld3D(state, t1.x, t1.y, t1.z);
     var pBL = this._plateToWorld3D(state, t2.x, t2.y, t2.z);
@@ -1094,7 +1259,39 @@
       ctx.fillText(str, p.x, p.y);
     };
 
-    quad(0.02, 0.08, 0.98, 0.14, colors.accent, null); // Schneider green header bar
+    if (hasRealMesh || isFastDrag) {
+      if (isSelected || isColliding) {
+        quad(0, 0, 1, 1, null, isColliding ? "#EF4444" : "#38BDF8");
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+      }
+      if (isFastDrag && !hasRealMesh) {
+        quad(0.03, 0.08, 0.97, 0.14, colors.accent, null);
+      }
+      if (boxW >= 18) {
+        var cenM = mapPt(0.5, 0.88);
+        var fSz = Math.max(8, Math.min(11, Math.round(boxW * 0.20)));
+        ctx.font = "bold " + fSz + "px sans-serif";
+        var tw = ctx.measureText(comp.tag).width + 8;
+        ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+        ctx.fillRect(cenM.x - tw / 2, cenM.y - (fSz / 2 + 2), tw, fSz + 4);
+        ctx.fillStyle = "#F8FAFC";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(comp.tag, cenM.x, cenM.y);
+      }
+      ctx.restore();
+      return;
+    }
+
+    // Crisp outer perimeter border separating adjacent breakers cleanly
+    quad(0.0, 0.0, 1.0, 1.0, null, isColliding ? "#EF4444" : (isSelected ? "#38BDF8" : "#0F172A"));
+    // Schneider brand green header bar + compact brand badge
+    quad(0.02, 0.04, 0.98, 0.13, colors.accent, null);
+    if (boxW >= 24) {
+      var brandShort = (spec.manufacturer || "").toLowerCase().indexOf("schneider") >= 0 ? "Schneider" : (spec.manufacturer || "CAD").slice(0, 8);
+      txtAt(0.50, 0.085, boxW >= 54 ? brandShort : "SE", "#052E16", Math.max(6, Math.min(9, Math.round(boxW * 0.11))));
+    }
 
     if (spec.category === "mcb" || spec.category === "rccb") {
       var mPoles = Math.min(4, Math.max(1, spec.poles || 1));
@@ -1177,8 +1374,8 @@
           }
         }
         if (boxW >= 36) {
-          quad(0.14, 0.16, 0.86, 0.25, "#1E293B", "#475569");
-          txtAt(0.50, 0.205, "NSX " + spec.rated_amps + "A  " + spec.icu_ka + "kA", "#F8FAFC", Math.max(7, Math.min(10, Math.round(boxW * 0.10))));
+          quad(0.10, 0.15, 0.90, 0.25, "#1E293B", "#475569");
+          txtAt(0.50, 0.20, (spec.part_number || "NSX") + " · " + spec.rated_amps + "A", "#F8FAFC", Math.max(6, Math.min(9, Math.round(boxW * 0.095))));
         }
         // Central toggle window + green indicator + yellow trip dot
         quad(0.16, 0.28, 0.84, 0.56, "#1F242D", "#475569");
@@ -1223,7 +1420,10 @@
             quad(u02, -0.03, u02 + 0.09, 0.03, "#D97736", null);
             quad(u02, 0.97, u02 + 0.09, 1.03, "#D97736", null);
           }
-          if (boxW >= 36) txtAt(0.5, 0.20, "CVS " + spec.rated_amps + "A", "#0F172A", Math.max(7, Math.min(10, Math.round(boxW * 0.11))));
+          if (boxW >= 36) {
+            quad(0.10, 0.15, 0.90, 0.24, "#E2E8F0", "#64748B");
+            txtAt(0.50, 0.195, (spec.part_number || "CVS") + " · " + spec.rated_amps + "A", "#0F172A", Math.max(6, Math.min(9, Math.round(boxW * 0.095))));
+          }
         }
         quad(0.64, 0.62, 0.78, 0.70, "#EF4444", null);
       }
@@ -1282,19 +1482,69 @@
       ctx.stroke();
     }
 
-    if (boxW >= 18) {
-      var cen = mapPt(0.5, 0.88);
-      ctx.fillStyle = (spec.category === "mcb" || spec.category === "rccb" || spec.category === "fuse" || colors.isCvs || colors.isCt) ? "#0F172A" : "#F8FAFC";
-      ctx.font = "bold " + Math.max(8, Math.min(11, Math.round(boxW * 0.20))) + "px sans-serif";
+    if (boxW >= 16) {
+      var cen = mapPt(0.5, 0.865);
+      var tagFont = Math.max(7, Math.min(11, Math.round(boxW * 0.19)));
+      ctx.font = "bold " + tagFont + "px sans-serif";
+      var tagW = ctx.measureText(comp.tag).width + 8;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.86)";
+      ctx.fillRect(cen.x - tagW / 2, cen.y - (tagFont * 0.55 + 2), tagW, tagFont * 1.1 + 4);
+      ctx.strokeStyle = isColliding ? "#EF4444" : (isSelected ? "#38BDF8" : "#475569");
+      ctx.lineWidth = 0.8;
+      ctx.strokeRect(cen.x - tagW / 2, cen.y - (tagFont * 0.55 + 2), tagW, tagFont * 1.1 + 4);
+      ctx.fillStyle = "#F8FAFC";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(comp.tag, cen.x, cen.y);
-      if (boxW >= 72 && boxH >= 48) {
-        var dimP = mapPt(0.5, 0.96);
-        ctx.fillStyle = colors.isCvs ? "#334155" : "#94A3B8";
-        ctx.font = "bold 9px Consolas,monospace";
+
+      if (boxW >= 24 && boxH >= 38 && spec.category !== "mccb" && spec.category !== "acb") {
+        var modP = mapPt(0.5, 0.755);
+        var modStr = String(spec.part_number || "").slice(0, 11);
+        ctx.fillStyle = (spec.category === "mcb" || spec.category === "rccb" || spec.category === "fuse" || colors.isCt) ? "#1E293B" : "#CBD5E1";
+        ctx.font = "bold " + Math.max(6, Math.min(8, Math.round(boxW * 0.12))) + "px Consolas,monospace";
+        ctx.fillText(modStr, modP.x, modP.y);
+      }
+
+      if (boxW >= 62 && boxH >= 48) {
+        var dimP = mapPt(0.5, 0.955);
+        ctx.fillStyle = colors.isCvs ? "#1E293B" : "#CBD5E1";
+        ctx.font = "bold 8.5px Consolas,monospace";
         ctx.fillText(spec.width_mm + "×" + spec.height_mm + " mm", dimP.x, dimP.y);
       }
+    }
+    ctx.restore();
+  };
+
+  Engine.prototype._drawExtrudedToggle3D = function (ctx, state, comp, spec, dimFactor, hingeObj) {
+    // Draws a compact 3D extruded toggle lever protruding out from the breaker pocket without heavy STL meshes
+    var cat = spec.category;
+    if (cat !== "mcb" && cat !== "rccb" && cat !== "mccb" && cat !== "acb" && cat !== "contactor") return;
+    var effZ = ROOT.State.getEffectiveCompZ(comp, spec);
+    var protrude = Math.max(10, Math.min(58, (spec.toggle_depth_mm || (spec.depth_mm + 18)) - spec.depth_mm));
+    var tw = cat === "mcb" || cat === "rccb" ? spec.width_mm * 0.52 : spec.width_mm * 0.30;
+    var th = cat === "mcb" || cat === "rccb" ? spec.height_mm * 0.10 : spec.height_mm * 0.085;
+    var tx = comp.x_mm + (spec.width_mm - tw) * 0.5;
+    var ty = comp.y_mm + (cat === "contactor" ? spec.height_mm * 0.44 : spec.height_mm * 0.47);
+    var tz = effZ + spec.depth_mm;
+
+    var tPrims = this._buildBoxFaces3D(state, tx, ty, tz, tw, th, protrude, "#1E293B", "#475569", dimFactor, null, hingeObj);
+    // Cap lever tip with crisp black molded handle bar
+    var tipPrims = this._buildBoxFaces3D(state, tx - tw * 0.08, ty - th * 0.15, tz + protrude * 0.72, tw * 1.16, th * 1.3, protrude * 0.28, "#090D16", "#64748B", dimFactor, null, hingeObj);
+    var allT = tPrims.concat(tipPrims);
+    allT.sort(function (a, b) { return a.z - b.z; });
+    ctx.save();
+    ctx.globalAlpha = dimFactor;
+    for (var i = 0; i < allT.length; i++) {
+      var pr = allT[i];
+      ctx.beginPath();
+      ctx.moveTo(pr.pts[0].sx, pr.pts[0].sy);
+      for (var k = 1; k < pr.pts.length; k++) ctx.lineTo(pr.pts[k].sx, pr.pts[k].sy);
+      ctx.closePath();
+      ctx.fillStyle = pr.fill;
+      ctx.fill();
+      ctx.strokeStyle = pr.stroke;
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
     }
     ctx.restore();
   };
@@ -1359,9 +1609,20 @@
       ));
     }
 
-    // 1. Galvanized Steel Mounting Plate
+    // 1. Galvanized Steel Mounting Plate (subdivided X×Y grid + zBias so components never get occluded by plate center z)
     if (state.layers.plate) {
-      prims = prims.concat(this._buildBoxFaces3D(state, 0, 0, -2, pl.width_mm, pl.height_mm, 4, "#94A3B8", "#64748B", 1, null));
+      var pCols = 6, pRows = 8;
+      var pwCell = pl.width_mm / pCols;
+      var phCell = pl.height_mm / pRows;
+      var plateBias = Math.abs(this.cam.yawDeg) < 88 ? -160 : 120;
+      for (var pci = 0; pci < pCols; pci++) {
+        for (var pri = 0; pri < pRows; pri++) {
+          prims = prims.concat(this._buildBoxFaces3D(
+            state, pci * pwCell, pri * phCell, -2, pwCell, phCell, 4,
+            "#94A3B8", "#64748B", 1, { noSeamStroke: true, zBias: plateBias }
+          ));
+        }
+      }
     }
 
     // 2. DIN Rails (z = 2..14)
@@ -1399,6 +1660,7 @@
 
     // 4. Switchgear Components
     var visibleComps = [];
+    var isInteractiveDrag = !!(this.drag && (this.drag.type === "orbit" || this.drag.type === "pan" || this.drag.type === "move_comp" || this.drag.type === "move_rail" || this.drag.type === "move_duct")) || (Date.now() < this._wheelUntil);
     if (state.layers.components) {
       for (var c = 0; c < state.components.length; c++) {
         var comp = state.components[c];
@@ -1410,15 +1672,30 @@
         var colors = this._getComponentVisualColors(spec);
         var effZ = ROOT.State.getEffectiveCompZ(comp, spec);
         var compHinge = (comp.mount_plane || "plate") === "inner_door" ? innerHinge : null;
-        var faces = this._buildBoxFaces3D(
-          state, comp.x_mm, comp.y_mm, effZ,
-          spec.width_mm, spec.height_mm, spec.depth_mm,
-          colors.body, isCol ? "#EF4444" : (isSel ? "#38BDF8" : "#0F172A"), dim,
-          { hitType: "component", uid: comp.uid, comp: comp, spec: spec, isSel: isSel, isCol: isCol, dim: dim },
-          compHinge
-        );
-        prims = prims.concat(faces);
-        visibleComps.push({ comp: comp, spec: spec, isSel: isSel, isCol: isCol, dim: dim });
+        var realMesh = (state.layers.real_meshes === true && !isInteractiveDrag && ROOT.Meshes && ROOT.Meshes.getMeshForSpec)
+          ? ROOT.Meshes.getMeshForSpec(spec)
+          : null;
+        var faces;
+        if (realMesh) {
+          var meshDepth = Math.max(spec.depth_mm, spec.toggle_depth_mm || (realMesh.raw_dims_mm ? realMesh.raw_dims_mm[2] : spec.depth_mm));
+          faces = this._buildMeshFaces3D(
+            state, realMesh, comp.x_mm, comp.y_mm, effZ,
+            spec.width_mm, spec.height_mm, meshDepth,
+            colors.body, isSel, isCol, dim,
+            { hitType: "component", uid: comp.uid, comp: comp, spec: spec, isSel: isSel, isCol: isCol, dim: dim },
+            compHinge
+          );
+        } else {
+          faces = this._buildBoxFaces3D(
+            state, comp.x_mm, comp.y_mm, effZ,
+            spec.width_mm, spec.height_mm, spec.depth_mm,
+            colors.body, isCol ? "#EF4444" : (isSel ? "#38BDF8" : "#0F172A"), dim,
+            { hitType: "component", uid: comp.uid, comp: comp, spec: spec, isSel: isSel, isCol: isCol, dim: dim },
+            compHinge
+          );
+        }
+        for (var fi = 0; fi < faces.length; fi++) prims.push(faces[fi]);
+        visibleComps.push({ comp: comp, spec: spec, isSel: isSel, isCol: isCol, dim: dim, hasRealMesh: !!(realMesh && !isInteractiveDrag) });
       }
     }
 
@@ -1482,32 +1759,44 @@
     // Painter's sort back-to-front
     prims.sort(function (a, b) { return a.z - b.z; });
 
+    ctx.save();
+    var lastAlpha = -1;
+    var lastLw = -1;
     for (var i = 0; i < prims.length; i++) {
       var pr = prims[i];
-      ctx.save();
-      ctx.globalAlpha = pr.alpha;
+      if (pr.alpha !== lastAlpha) {
+        ctx.globalAlpha = pr.alpha;
+        lastAlpha = pr.alpha;
+      }
       ctx.beginPath();
       ctx.moveTo(pr.pts[0].sx, pr.pts[0].sy);
       for (var k = 1; k < pr.pts.length; k++) ctx.lineTo(pr.pts[k].sx, pr.pts[k].sy);
       ctx.closePath();
       ctx.fillStyle = pr.fill;
       ctx.fill();
-      ctx.strokeStyle = pr.stroke;
-      ctx.lineWidth = 0.85;
-      ctx.stroke();
-      ctx.restore();
+      if (!pr.noStroke) {
+        var lw = pr.lineWidth || 0.85;
+        if (lw !== lastLw) { ctx.lineWidth = lw; lastLw = lw; }
+        ctx.strokeStyle = pr.stroke;
+        ctx.stroke();
+      }
     }
+    ctx.restore();
 
     var frontViewBlocked = Math.abs(this.cam.yawDeg) < 76 && this.cam.pitchDeg < 65;
     var blockedByOuterDoor = frontViewBlocked && state.layers.door && ef.outer_door_solid && !ef.outer_door_open;
     var blockedByInnerDoor = !blockedByOuterDoor && frontViewBlocked && (state.layers.inner_door !== false) && ef.inner_door_solid && !ef.inner_door_open;
 
-    // Component Front Faceplates
+    // Component Front Faceplates + 3D Extruded Toggle Handles (when stationary)
     if (!blockedByOuterDoor) {
       for (var vc = 0; vc < visibleComps.length; vc++) {
         var item = visibleComps[vc];
         if (blockedByInnerDoor && (item.comp.mount_plane || "plate") !== "inner_door") continue;
-        this._drawComponentFaceplate(ctx, state, item.comp, item.spec, item.isSel, item.isCol, item.dim);
+        this._drawComponentFaceplate(ctx, state, item.comp, item.spec, item.isSel, item.isCol, item.dim, item.hasRealMesh, isInteractiveDrag);
+        if (!isInteractiveDrag && !item.hasRealMesh) {
+          var tHinge = (item.comp.mount_plane || "plate") === "inner_door" ? innerHinge : null;
+          this._drawExtrudedToggle3D(ctx, state, item.comp, item.spec, item.dim, tHinge);
+        }
       }
     }
 

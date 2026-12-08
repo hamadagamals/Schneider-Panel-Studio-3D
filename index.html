@@ -7,6 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNiIgZmlsbD0iIzBiMTIyMCIvPjxyZWN0IHg9IjQiIHk9IjQiIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgcng9IjMiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNkY2Q1OCIgc3Ryb2tlLXdpZHRoPSIyLjUiLz48cGF0aCBkPSJNMTAgMTZoMTJNMTYgMTB2MTIiIHN0cm9rZT0iIzNkY2Q1OCIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg==" />
   <link rel="stylesheet" href="styles.css" />
   <script defer src="js/catalog_schneider.js"></script>
+  <script defer src="js/meshes_schneider.js"></script>
   <script defer src="js/panel_state.js"></script>
   <script defer src="js/engine3d.js"></script>
   <script defer src="js/exporters.js"></script>
@@ -129,6 +130,7 @@
           <label><input type="checkbox" data-layer="plate" checked /> البليتة</label>
           <label><input type="checkbox" data-layer="cnc_holes" /> تخريم CNC</label>
           <label><input type="checkbox" data-layer="safety_zones" /> خلوص الأمان (Arc Zones)</label>
+          <label title="وضع تجريبي: عرض شبكة STL بدل المجسمات البارامترية القياسية"><input type="checkbox" data-layer="real_meshes" /> شبكة STL تجريبية</label>
         </div>
 
         <div class="layer-strip" id="enclosureFacesStrip" style="border-top:none; background:#0b1322;">
