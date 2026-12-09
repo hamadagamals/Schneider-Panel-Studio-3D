@@ -2314,10 +2314,15 @@
   function importCatalogFromJson(jsonText) {
     try {
       var parsed = JSON.parse(jsonText);
-      var arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.components) ? parsed.components : []);
       var count = 0;
+      if (parsed && Array.isArray(parsed.custom_catalog)) {
+        for (var j = 0; j < parsed.custom_catalog.length; j++) {
+          if (ROOT.Catalog.addOrUpdateCustomComponent(parsed.custom_catalog[j])) count++;
+        }
+      }
+      var arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.components) ? parsed.components : []);
       for (var i = 0; i < arr.length; i++) {
-        if (ROOT.Catalog.addOrUpdateCustomComponent(arr[i])) count++;
+        if (arr[i] && arr[i].part_number && ROOT.Catalog.addOrUpdateCustomComponent(arr[i])) count++;
       }
       emitChange("catalog_imported");
       return { added: count, error: null };

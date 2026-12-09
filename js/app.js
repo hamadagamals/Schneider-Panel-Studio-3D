@@ -1251,6 +1251,46 @@
       reader.readAsText(f, "utf-8");
     });
 
+    var pendingCustomMesh = null;
+    $("custStlInput").addEventListener("change", function () {
+      var f = this.files && this.files[0];
+      var stEl = $("custStlStatus");
+      pendingCustomMesh = null;
+      if (!f) { stEl.textContent = ""; return; }
+      if (!ROOT.Meshes || !ROOT.Meshes.parseStlBuffer) {
+        stEl.style.color = "#f87171";
+        stEl.textContent = "محلل STL غير متاح.";
+        return;
+      }
+      stEl.style.color = "#38BDF8";
+      stEl.textContent = "جاري تحليل ملف 3D...";
+      f.arrayBuffer().then(function (buf) {
+        if (/\.zip$/i.test(f.name) && ROOT.Meshes.extractStlFromZipBuffer) {
+          return ROOT.Meshes.extractStlFromZipBuffer(buf).then(function (res) {
+            return ROOT.Meshes.parseStlBuffer(res.buffer, res.fileName, 650);
+          });
+        }
+        return ROOT.Meshes.parseStlBuffer(buf, f.name, 650);
+      }).then(function (mesh) {
+        pendingCustomMesh = { source_stl: mesh.source_stl, raw_dims_mm: mesh.raw_dims_mm, v: mesh.v, f: mesh.f };
+        if (mesh.raw_dims_mm && mesh.raw_dims_mm[0] > 2 && mesh.raw_dims_mm[1] > 2 && mesh.raw_dims_mm[2] > 2) {
+          $("custW").value = Math.round(mesh.raw_dims_mm[0]);
+          $("custH").value = Math.round(mesh.raw_dims_mm[1]);
+          $("custD").value = Math.round(mesh.raw_dims_mm[2]);
+        }
+        if (!$("custPn").value.trim()) {
+          $("custPn").value = String(mesh.source_stl || f.name).replace(/\.(stl|zip)$/i, "").toUpperCase();
+        }
+        stEl.style.color = "#4ADE80";
+        stEl.textContent = "✓ جاهز للعرض 3D (" + mesh.tri_count_lod + " مثلث من " + mesh.tri_count_raw + ") | المقاس: " +
+          mesh.raw_dims_mm[0] + "×" + mesh.raw_dims_mm[1] + "×" + mesh.raw_dims_mm[2] + " mm";
+      }).catch(function (err) {
+        pendingCustomMesh = null;
+        stEl.style.color = "#f87171";
+        stEl.textContent = "تعذّر قراءة STL/ZIP: " + (err && err.message ? err.message : err);
+      });
+    });
+
     $("btnSaveCustomComp").addEventListener("click", function () {
       var pn = $("custPn").value.trim();
       if (!pn) { $("importResultMsg").textContent = "أدخل رقم الموديل أولاً."; return; }
@@ -1266,10 +1306,14 @@
           height_mm: $("custH").value,
           depth_mm: $("custD").value,
           din_rail: $("custDin").value === "true",
-          custom_image_data_url: imgDataUrl || ""
+          custom_image_data_url: imgDataUrl || "",
+          custom_mesh: pendingCustomMesh || undefined
         });
+        pendingCustomMesh = null;
+        $("custStlInput").value = "";
+        $("custStlStatus").textContent = "";
         $("importResultMsg").style.color = "#3dcd58";
-        $("importResultMsg").textContent = "تم حفظ الموديول " + pn + " في مكتبة شنايدر بنجاح!";
+        $("importResultMsg").textContent = "تم حفظ الموديول " + pn + " في مكتبة البرنامج (وتقدر تحفظه مع المشروع)!";
         uiState.activeBrand = "ALL";
         $("brandFilter").value = "ALL";
         uiState.activeCategory = "ALL";

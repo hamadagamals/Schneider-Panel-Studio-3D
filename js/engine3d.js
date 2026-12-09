@@ -33,6 +33,7 @@
 
     // Interaction state
     this.drag = null;
+    this._customImgCache = Object.create(null);
     this.spacePressed = false;
     this.hoverItem = null;
     this.snapGuides = { railY: null, snapX: null };
@@ -1051,75 +1052,177 @@
     return out;
   };
 
-  Engine.prototype._buildMeshFaces3D = function (state, mesh, px, py, pz, w, h, d, baseColor, isSel, isCol, alpha, tagObj, hingeObj) {
-    var verts = mesh.v;
-    var faces = mesh.f;
-    var vCount = Math.floor(verts.length / 3);
-    var sp = new Array(vCount);
-    var wp = new Array(vCount);
-    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-
-    for (var i = 0; i < vCount; i++) {
-      var lx = px + verts[i * 3] * w;
-      var ly = py + verts[i * 3 + 1] * h;
-      var lz = pz + verts[i * 3 + 2] * d;
-      if (hingeObj) {
-        var hp = this._transformPointByHinge(lx, ly, lz, hingeObj);
-        lx = hp.x; ly = hp.y; lz = hp.z;
+  Engine.prototype._strokeSmoothWireAndCaps = function (ctx, pts, cableW, strokeHex, isSelected, sizeMm2) {
+    if (!pts || pts.length < 2) return;
+    var strokePath = function () {
+      ctx.beginPath();
+      ctx.moveTo(pts[0].sx, pts[0].sy);
+      for (var i = 1; i < pts.length - 1; i++) {
+        var prev = pts[i - 1], cur = pts[i], next = pts[i + 1];
+        var dx1 = cur.sx - prev.sx, dy1 = cur.sy - prev.sy;
+        var dx2 = next.sx - cur.sx, dy2 = next.sy - cur.sy;
+        var l1 = Math.hypot(dx1, dy1), l2 = Math.hypot(dx2, dy2);
+        var rad = Math.min(11, l1 * 0.34, l2 * 0.34);
+        if (rad >= 1.5 && l1 > 0.1 && l2 > 0.1) {
+          var pInX = cur.sx - (dx1 / l1) * rad, pInY = cur.sy - (dy1 / l1) * rad;
+          var pOutX = cur.sx + (dx2 / l2) * rad, pOutY = cur.sy + (dy2 / l2) * rad;
+          ctx.lineTo(pInX, pInY);
+          ctx.quadraticCurveTo(cur.sx, cur.sy, pOutX, pOutY);
+        } else {
+          ctx.lineTo(cur.sx, cur.sy);
+        }
       }
-      var wpt = this._plateToWorld3D(state, lx, ly, lz);
-      wp[i] = wpt;
-      var pr = this._projectWorld(state, wpt.x, wpt.y, wpt.z);
-      sp[i] = pr;
-      if (pr.sx < minX) minX = pr.sx;
-      if (pr.sx > maxX) maxX = pr.sx;
-      if (pr.sy < minY) minY = pr.sy;
-      if (pr.sy > maxY) maxY = pr.sy;
+      ctx.lineTo(pts[pts.length - 1].sx, pts[pts.length - 1].sy);
+      ctx.stroke();
+    };
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    // Subtle dark outer insulation edge so cables read sharply against light steel/white backgrounds
+    ctx.strokeStyle = isSelected ? "#0284C7" : "rgba(15, 23, 42, 0.72)";
+    ctx.lineWidth = cableW + (sizeMm2 >= 25 ? 2.8 : 1.6);
+    strokePath();
+
+    ctx.strokeStyle = isSelected ? "#FFFFFF" : strokeHex;
+    ctx.lineWidth = cableW;
+    strokePath();
+
+    // Subtle specular sheen along wire spine
+    if (cableW >= 2.2) {
+      ctx.save();
+      ctx.globalAlpha = 0.24;
+      ctx.strokeStyle = "#FFFFFF";
+      ctx.lineWidth = Math.max(0.8, cableW * 0.28);
+      strokePath();
+      ctx.restore();
     }
 
-    if (tagObj && tagObj.hitType && vCount > 0) {
-      var midPr = sp[Math.floor(vCount / 2)] || sp[0];
-      this.hitBoxes.push({ type: tagObj.hitType, uid: tagObj.uid, x1: minX, y1: minY, x2: maxX, y2: maxY, z: midPr.z });
+    // Bootlace ferrule / crimped lug caps on start & end terminals
+    var drawEndCap = function (pEnd, pAdj) {
+      var dx = pAdj.sx - pEnd.sx, dy = pAdj.sy - pEnd.sy;
+      var len = Math.hypot(dx, dy);
+      if (sizeMm2 >= 25 || len < 4) {
+        var rLug = Math.max(2.6, cableW * 0.62);
+        ctx.fillStyle = "#E2E8F0";
+        ctx.strokeStyle = "#0F172A";
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(pEnd.sx, pEnd.sy, rLug, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        return;
+      }
+      var ux = dx / len, uy = dy / len;
+      var sleeveLen = Math.min(7.5, Math.max(4, len * 0.45));
+      ctx.save();
+      ctx.strokeStyle = "#CBD5E1";
+      ctx.lineWidth = cableW + 1.4;
+      ctx.lineCap = "butt";
+      ctx.beginPath();
+      ctx.moveTo(pEnd.sx, pEnd.sy);
+      ctx.lineTo(pEnd.sx + ux * (sleeveLen * 0.48), pEnd.sy + uy * (sleeveLen * 0.48));
+      ctx.stroke();
+      ctx.strokeStyle = isSelected ? "#38BDF8" : strokeHex;
+      ctx.lineWidth = cableW + 1.8;
+      ctx.beginPath();
+      ctx.moveTo(pEnd.sx + ux * (sleeveLen * 0.48), pEnd.sy + uy * (sleeveLen * 0.48));
+      ctx.lineTo(pEnd.sx + ux * sleeveLen, pEnd.sy + uy * sleeveLen);
+      ctx.stroke();
+      ctx.restore();
+    };
+    drawEndCap(pts[0], pts[1]);
+    drawEndCap(pts[pts.length - 1], pts[pts.length - 2]);
+  };
+
+  Engine.prototype._buildSteppedCompFaces3D = function (state, comp, spec, colors, effZ, isSel, isCol, dim, hingeObj) {
+    var px = comp.x_mm, py = comp.y_mm, w = spec.width_mm, h = spec.height_mm, d = spec.depth_mm;
+    var stroke = isCol ? "#EF4444" : (isSel ? "#38BDF8" : "#0F172A");
+    var tagBase = { hitType: "component", uid: comp.uid, comp: comp, spec: spec, isSel: isSel, isCol: isCol, dim: dim };
+    var cat = spec.category;
+    var vs = spec.visual_style || "";
+
+    if (vs === "brass_bar_n" || vs === "brass_bar_pe") {
+      var capHex = vs === "brass_bar_pe" ? "#22C55E" : "#2563EB";
+      var capW = Math.max(8, w * 0.11);
+      var out = this._buildBoxFaces3D(state, px, py, effZ, capW, h, d, capHex, stroke, dim, tagBase, hingeObj);
+      out = out.concat(this._buildBoxFaces3D(state, px + w - capW, py, effZ, capW, h, d, capHex, stroke, dim, tagBase, hingeObj));
+      out = out.concat(this._buildBoxFaces3D(state, px + capW, py + h * 0.12, effZ + 2, Math.max(8, w - capW * 2), h * 0.76, Math.max(6, d * 0.72), "#D97706", "#78350F", dim, tagBase, hingeObj));
+      for (var bi = 0; bi < 6; bi++) {
+        var bx = px + capW + (w - capW * 2) * (0.1 + bi * 0.16);
+        out = out.concat(this._buildBoxFaces3D(state, bx - 2.2, py + h * 0.36, effZ + d * 0.74, 4.4, h * 0.28, 3.5, "#FEF3C7", "#78350F", dim, null, hingeObj));
+      }
+      return out;
     }
 
-    var bodyHex = isCol ? "#FCA5A5" : (isSel ? "#BAE6FD" : baseColor);
-    var toggleHex = isCol ? "#EF4444" : (isSel ? "#0284C7" : "#1E293B");
-    var isFastDrag = !!(this.drag && (this.drag.type === "orbit" || this.drag.type === "pan" || this.drag.type === "move_comp" || this.drag.type === "move_rail" || this.drag.type === "move_duct"));
-    var minAreaCross = isFastDrag ? 2.5 : 0.45;
-    var out = [];
-    for (var t = 0; t < faces.length; t += 3) {
-      var i0 = faces[t], i1 = faces[t + 1], i2 = faces[t + 2];
-      var s0 = sp[i0], s1 = sp[i1], s2 = sp[i2];
-      if (!s0 || !s1 || !s2) continue;
-      var cross = (s1.sx - s0.sx) * (s2.sy - s0.sy) - (s1.sy - s0.sy) * (s2.sx - s0.sx);
-      if (Math.abs(cross) < minAreaCross) continue;
-
-      var w0 = wp[i0], w1 = wp[i1], w2 = wp[i2];
-      var e1x = w1.x - w0.x, e1y = w1.y - w0.y, e1z = w1.z - w0.z;
-      var e2x = w2.x - w0.x, e2y = w2.y - w0.y, e2z = w2.z - w0.z;
-      var nx = e1y * e2z - e1z * e2y;
-      var ny = e1z * e2x - e1x * e2z;
-      var nz = e1x * e2y - e1y * e2x;
-      if (cross > 0) { nx = -nx; ny = -ny; nz = -nz; }
-      var nLen = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
-      nx /= nLen; ny /= nLen; nz /= nLen;
-
-      var dotL = nx * 0.30 + ny * 0.56 + nz * 0.77;
-      var shade = Math.max(0.45, Math.min(1.15, 0.54 + Math.max(0, dotL) * 0.62));
-      var zNormAvg = (verts[i0 * 3 + 2] + verts[i1 * 3 + 2] + verts[i2 * 3 + 2]) / 3;
-      var triBase = zNormAvg > 0.84 ? toggleHex : bodyHex;
-      var colHex = this._shadeHex(triBase, shade);
-
-      out.push({
-        type: "poly",
-        pts: [s0, s1, s2],
-        z: (s0.z + s1.z + s2.z) / 3,
-        fill: colHex,
-        noStroke: true,
-        alpha: alpha
-      });
+    if (vs === "comb_busbar") {
+      var eCap = Math.max(6, w * 0.06);
+      var cOut = this._buildBoxFaces3D(state, px, py, effZ, eCap, h, d, "#F97316", stroke, dim, tagBase, hingeObj);
+      cOut = cOut.concat(this._buildBoxFaces3D(state, px + w - eCap, py, effZ, eCap, h, d, "#F97316", stroke, dim, tagBase, hingeObj));
+      cOut = cOut.concat(this._buildBoxFaces3D(state, px + eCap, py + h * 0.08, effZ, w - eCap * 2, h * 0.84, d * 0.88, "#E2E8F0", stroke, dim, tagBase, hingeObj));
+      var toothCount = Math.min(12, Math.max(4, Math.round(w / 18)));
+      for (var ti = 0; ti < toothCount; ti++) {
+        var tx = px + eCap + (w - eCap * 2) * ((ti + 0.5) / toothCount);
+        cOut = cOut.concat(this._buildBoxFaces3D(state, tx - 2, py + h * 0.88, effZ + d * 0.35, 4, 7, 3, "#D97736", "#78350F", dim, null, hingeObj));
+      }
+      return cOut;
     }
-    return out;
+
+    if (vs === "wago_lever") {
+      var wOut = this._buildBoxFaces3D(state, px, py, effZ, w, h * 0.86, d * 0.78, "#94A3B8", stroke, dim, tagBase, hingeObj);
+      for (var wi = 0; wi < 3; wi++) {
+        var wx = px + w * (0.10 + wi * 0.29);
+        wOut = wOut.concat(this._buildBoxFaces3D(state, wx, py + h * 0.28, effZ + d * 0.78, w * 0.22, h * 0.58, d * 0.22, "#F97316", "#7C2D12", dim, null, hingeObj));
+      }
+      return wOut;
+    }
+
+    if (vs === "flex_conduit") {
+      var fOut = [];
+      var ribs = 7;
+      var ribH = h / ribs;
+      for (var fi = 0; fi < ribs; fi++) {
+        var isPeak = (fi % 2) === 0;
+        fOut = fOut.concat(this._buildBoxFaces3D(
+          state,
+          px + (isPeak ? 0 : 1.5),
+          py + fi * ribH,
+          effZ + (isPeak ? 0 : 1.5),
+          Math.max(6, w - (isPeak ? 0 : 3)),
+          ribH * 0.96,
+          Math.max(8, d - (isPeak ? 0 : 3)),
+          isPeak ? "#EA580C" : "#C2410C",
+          "#7C2D12",
+          dim,
+          tagBase,
+          hingeObj
+        ));
+      }
+      return fOut;
+    }
+
+    // Stepped molded DIN-rail housing for MCB / RCCB / VPR / Contactors / Rotary MPCB
+    if (cat === "mcb" || cat === "rccb" || vs === "led_vpr_80a" || cat === "contactor" || cat === "overload") {
+      var rearD = d * 0.56;
+      var shelfD = d * 0.76;
+      var hoodMinY = py + h * 0.20;
+      var hoodH = h * 0.60;
+      var rearCol = (cat === "mcb" || cat === "rccb" || vs === "led_vpr_80a") ? "#CBD5E1" : "#1E293B";
+      var shelfCol = (cat === "mcb" || cat === "rccb" || vs === "led_vpr_80a") ? "#E2E8F0" : "#334155";
+      var sOut = this._buildBoxFaces3D(state, px, py, effZ, w, h, rearD, rearCol, stroke, dim, tagBase, hingeObj);
+      // Recessed upper & lower terminal decks + raised central escutcheon body
+      sOut = sOut.concat(this._buildBoxFaces3D(state, px + 0.4, py + h * 0.80, effZ + rearD, w - 0.8, h * 0.19, shelfD - rearD, shelfCol, stroke, dim, tagBase, hingeObj));
+      sOut = sOut.concat(this._buildBoxFaces3D(state, px + 0.4, py + 0.4, effZ + rearD, w - 0.8, h * 0.20, shelfD - rearD, shelfCol, stroke, dim, tagBase, hingeObj));
+      sOut = sOut.concat(this._buildBoxFaces3D(state, px, hoodMinY, effZ + rearD, w, hoodH, d - rearD, colors.body, stroke, dim, tagBase, hingeObj));
+      // 3D metallic brass/chrome terminal screws on top & bottom shelves
+      var pCount = Math.min(4, Math.max(1, spec.poles || 1));
+      var scHex = (cat === "mcb" || cat === "rccb" || vs === "led_vpr_80a") ? "#D97706" : "#CBD5E1";
+      var scStroke = (cat === "mcb" || cat === "rccb" || vs === "led_vpr_80a") ? "#78350F" : "#0F172A";
+      for (var pi = 0; pi < pCount; pi++) {
+        var cx = px + w * ((pi + 0.5) / pCount);
+        var scW = Math.min(7, Math.max(3.5, (w / pCount) * 0.36));
+        sOut = sOut.concat(this._buildBoxFaces3D(state, cx - scW * 0.5, py + h * 0.88 - scW * 0.5, effZ + shelfD, scW, scW, 2.5, scHex, scStroke, dim, null, hingeObj));
+        sOut = sOut.concat(this._buildBoxFaces3D(state, cx - scW * 0.5, py + h * 0.11 - scW * 0.5, effZ + shelfD, scW, scW, 2.5, scHex, scStroke, dim, null, hingeObj));
+      }
+      return sOut;
+    }
+
+    return this._buildBoxFaces3D(state, px, py, effZ, w, h, d, colors.body, stroke, dim, tagBase, hingeObj);
   };
 
   Engine.prototype._buildBoxFaces3DGrid = function (state, px, py, pz, w, h, d, baseColor, strokeColor, alpha, rows, hingeObj, depthCols, tagObj) {
@@ -1315,12 +1418,18 @@
       if (isFastDrag && !hasRealMesh) {
         quad(0.03, 0.08, 0.97, 0.14, colors.accent, null);
       }
+      if (hasRealMesh && boxW >= 24) {
+        quad(0.06, 0.04, 0.94, 0.12, colors.accent, null);
+        if (boxW >= 36) {
+          txtAt(0.50, 0.08, String(spec.part_number || "").slice(0, 10), "#052E16", Math.max(6, Math.min(8.5, Math.round(boxW * 0.11))));
+        }
+      }
       if (boxW >= 18) {
         var cenM = mapPt(0.5, 0.88);
         var fSz = Math.max(8, Math.min(11, Math.round(boxW * 0.20)));
         ctx.font = "bold " + fSz + "px sans-serif";
         var tw = ctx.measureText(comp.tag).width + 8;
-        ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+        ctx.fillStyle = "rgba(15, 23, 42, 0.86)";
         ctx.fillRect(cenM.x - tw / 2, cenM.y - (fSz / 2 + 2), tw, fSz + 4);
         ctx.fillStyle = "#F8FAFC";
         ctx.textAlign = "center";
@@ -1331,54 +1440,76 @@
       return;
     }
 
-    // Crisp outer perimeter border separating adjacent breakers cleanly
-    quad(0.0, 0.0, 1.0, 1.0, null, isColliding ? "#EF4444" : (isSelected ? "#38BDF8" : "#0F172A"));
-    // Schneider brand green header bar + compact brand badge
-    quad(0.02, 0.04, 0.98, 0.13, colors.accent, null);
-    if (boxW >= 24) {
-      var brandShort = (spec.manufacturer || "").toLowerCase().indexOf("schneider") >= 0 ? "Schneider" : (spec.manufacturer || "CAD").slice(0, 8);
-      txtAt(0.50, 0.085, boxW >= 54 ? brandShort : "SE", "#052E16", Math.max(6, Math.min(9, Math.round(boxW * 0.11))));
+    var tVs0 = spec.visual_style || "";
+    var isSteppedDin = spec.category === "mcb" || spec.category === "rccb" || colors.isVpr || spec.category === "contactor" || spec.category === "overload";
+    var isCustom3DTerm = tVs0 === "brass_bar_n" || tVs0 === "brass_bar_pe" || tVs0 === "comb_busbar" || tVs0 === "wago_lever" || tVs0 === "flex_conduit";
+    var borderCol = isColliding ? "#EF4444" : (isSelected ? "#38BDF8" : "#0F172A");
+
+    if (spec.custom_image_data_url && typeof Image !== "undefined") {
+      var imgC = this._customImgCache[spec.custom_image_data_url];
+      if (!imgC) {
+        imgC = new Image();
+        imgC.onload = function () { if (this._render) this._render(); }.bind(this);
+        imgC.src = spec.custom_image_data_url;
+        this._customImgCache[spec.custom_image_data_url] = imgC;
+      }
+      if (imgC.complete && imgC.naturalWidth > 0) {
+        ctx.save();
+        ctx.transform(vx / imgC.naturalWidth, vy / imgC.naturalWidth, ux / imgC.naturalHeight, uy / imgC.naturalHeight, sTL.sx, sTL.sy);
+        ctx.drawImage(imgC, 0, 0);
+        ctx.restore();
+        quad(0, 0, 1, 1, null, borderCol);
+        ctx.restore();
+        return;
+      }
+    }
+
+    if (!isSteppedDin && !isCustom3DTerm) {
+      // Crisp outer perimeter border separating adjacent breakers cleanly
+      quad(0.0, 0.0, 1.0, 1.0, null, borderCol);
+      // Schneider brand green header bar + compact brand badge
+      quad(0.02, 0.04, 0.98, 0.13, colors.accent, null);
+      if (boxW >= 24) {
+        var brandShort = (spec.manufacturer || "").toLowerCase().indexOf("schneider") >= 0 ? "Schneider" : (spec.manufacturer || "CAD").slice(0, 8);
+        txtAt(0.50, 0.085, boxW >= 54 ? brandShort : "SE", "#052E16", Math.max(6, Math.min(9, Math.round(boxW * 0.11))));
+      }
+    } else if (isSteppedDin) {
+      quad(0.0, 0.20, 1.0, 0.80, null, borderCol);
     }
 
     if (spec.category === "mcb" || spec.category === "rccb") {
       var mPoles = Math.min(4, Math.max(1, spec.poles || 1));
-      // Molded 2-tone Acti9 terminal shoulders top & bottom + DIN clip indicator
-      quad(0.01, 0.01, 0.99, 0.16, "#E2E8F0", "#94A3B8");
-      quad(0.01, 0.84, 0.99, 0.99, "#E2E8F0", "#94A3B8");
-      quad(0.02, 0.03, 0.98, 0.12, colors.accent, null);
-      if (boxW >= 24) {
-        txtAt(0.50, 0.075, (spec.manufacturer || "").toLowerCase().indexOf("schneider") >= 0 ? "Schneider" : "SE", "#052E16", Math.max(6, Math.min(8.5, Math.round(boxW * 0.11))));
+      // Molded 2-tone Acti9 central escutcheon with header stripe
+      quad(0.02, 0.205, 0.98, 0.27, colors.accent, null);
+      if (boxW >= 22) {
+        var mBrand = (spec.manufacturer || "").toLowerCase().indexOf("schneider") >= 0 ? "Schneider" : (spec.manufacturer || "SE").slice(0, 6);
+        txtAt(0.50, 0.237, mBrand, "#052E16", Math.max(6, Math.min(8.5, Math.round(boxW * 0.11))));
       }
       for (var mp = 0; mp < mPoles; mp++) {
         var mu0 = mp / mPoles;
         var muMid = (mp + 0.5) / mPoles;
         var muW = 1 / mPoles;
-        if (mp > 0 && boxW >= 20) quad(mu0 - 0.01, 0.02, mu0 + 0.01, 0.98, "#94A3B8", null);
-        // Arched terminal cavity + metallic brass cage-clamp screw head top & bottom
-        quad(mu0 + muW * 0.16, 0.12, mu0 + muW * 0.84, 0.22, "#CBD5E1", "#64748B");
-        quad(mu0 + muW * 0.16, 0.78, mu0 + muW * 0.84, 0.88, "#CBD5E1", "#64748B");
-        if (boxW >= 18) {
-          dot(muMid, 0.17, 0.065 / mPoles + 0.025, "#B45309", "#FDE68A");
-          dot(muMid, 0.83, 0.065 / mPoles + 0.025, "#B45309", "#FDE68A");
-          dot(muMid, 0.17, 0.025 / mPoles + 0.01, "#0F172A", null);
-          dot(muMid, 0.83, 0.025 / mPoles + 0.01, "#0F172A", null);
+        if (mp > 0 && boxW >= 18) quad(mu0 - 0.012, 0.205, mu0 + 0.012, 0.795, "#94A3B8", null);
+        // Individual recessed toggle socket
+        quad(mu0 + muW * 0.16, 0.40, mu0 + muW * 0.84, 0.60, "#0F172A", "#64748B");
+        quad(mu0 + muW * 0.22, 0.44, mu0 + muW * 0.78, 0.56, "#1E293B", "#475569");
+        if (boxW >= 26) {
+          txtAt(muMid, 0.64, "I-ON", "#16A34A", Math.max(5.5, Math.min(7.5, Math.round(boxW * 0.08))));
         }
       }
-      // Label clip + recessed toggle bezel
-      quad(0.08, 0.23, 0.92, 0.30, "#F1F5F9", "#94A3B8");
-      quad(0.10, 0.38, 0.90, 0.61, "#0F172A", "#475569");
-      quad(0.18, 0.43, 0.82, 0.56, "#1E293B", "#64748B");
+      // Label holder clip
+      quad(0.08, 0.285, 0.92, 0.335, "#F1F5F9", "#94A3B8");
       if (spec.category === "rccb") {
-        quad(0.10, 0.31, 0.42, 0.37, "#F59E0B", "#78350F");
-        quad(0.56, 0.31, 0.86, 0.37, "#22C55E", null);
-        if (boxW >= 24) txtAt(0.26, 0.34, "T", "#0F172A", 7);
+        quad(0.10, 0.34, 0.44, 0.388, "#F59E0B", "#78350F");
+        quad(0.56, 0.34, 0.88, 0.388, "#22C55E", "#14532D");
+        if (boxW >= 22) txtAt(0.27, 0.364, "T", "#0F172A", 7);
       } else {
         // VisiTrip red fault flag + VisiSafe green contact indicator
-        quad(0.14, 0.31, 0.40, 0.37, "#EF4444", "#7F1D1D");
-        quad(0.56, 0.31, 0.82, 0.37, "#22C55E", "#14532D");
+        quad(0.14, 0.34, 0.42, 0.388, "#EF4444", "#7F1D1D");
+        quad(0.56, 0.34, 0.84, 0.388, "#22C55E", "#14532D");
       }
       if (boxW >= 22) {
-        txtAt(0.5, 0.69, (spec.category === "rccb" ? (spec.rated_amps + "A 30mA") : ("iC60N C" + spec.rated_amps)), "#0F172A", Math.max(6.5, Math.min(9.5, Math.round(boxW * 0.16))));
+        txtAt(0.5, 0.715, (spec.category === "rccb" ? (spec.rated_amps + "A 30mA") : ("iC60N C" + spec.rated_amps)), "#0F172A", Math.max(6.5, Math.min(9.5, Math.round(boxW * 0.15))));
       }
     } else if (spec.category === "mccb" || spec.category === "acb") {
       var vs = spec.visual_style || "";
@@ -1520,26 +1651,19 @@
           dot(0.70, 0.80, 0.035, "#94A3B8", null);
         }
       } else if (colors.isVpr) {
-        // Digital Dual-LED Volt/Amp Protector Relay (230V Red / 80.0A Green)
-        quad(0.02, 0.02, 0.98, 0.16, "#E2E8F0", "#94A3B8");
-        quad(0.02, 0.84, 0.98, 0.98, "#E2E8F0", "#94A3B8");
-        quad(0.03, 0.03, 0.97, 0.11, "#EF4444", null);
-        if (boxW >= 20) {
-          dot(0.28, 0.12, 0.07, "#B45309", "#FDE68A");
-          dot(0.72, 0.12, 0.07, "#B45309", "#FDE68A");
-          dot(0.28, 0.88, 0.07, "#B45309", "#FDE68A");
-          dot(0.72, 0.88, 0.07, "#B45309", "#FDE68A");
-        }
-        quad(0.14, 0.21, 0.86, 0.41, "#090D16", "#334155");
-        quad(0.14, 0.44, 0.86, 0.64, "#090D16", "#334155");
+        // Digital Dual-LED Volt/Amp Protector Relay (230V Red / 80.0A Green) on raised hood (0.20..0.80)
+        quad(0.03, 0.205, 0.97, 0.255, "#EF4444", null);
+        if (boxW >= 22) txtAt(0.50, 0.23, "VPR 80A", "#FFFFFF", Math.max(6, Math.min(8, Math.round(boxW * 0.11))));
+        quad(0.12, 0.275, 0.88, 0.455, "#090D16", "#334155");
+        quad(0.12, 0.475, 0.88, 0.655, "#090D16", "#334155");
         if (boxW >= 24) {
-          txtAt(0.50, 0.31, "230", "#EF4444", Math.max(8, Math.min(13, Math.round(boxW * 0.28))));
-          txtAt(0.50, 0.54, "80.0", "#22C55E", Math.max(8, Math.min(13, Math.round(boxW * 0.24))));
+          txtAt(0.50, 0.365, "230", "#EF4444", Math.max(8, Math.min(13, Math.round(boxW * 0.28))));
+          txtAt(0.50, 0.565, "80.0", "#22C55E", Math.max(8, Math.min(13, Math.round(boxW * 0.24))));
         }
-        dot(0.24, 0.70, 0.04, "#EF4444", null);
-        dot(0.50, 0.70, 0.04, "#22C55E", null);
-        dot(0.76, 0.70, 0.04, "#F59E0B", null);
-        quad(0.14, 0.74, 0.86, 0.82, "#334155", "#64748B");
+        dot(0.24, 0.69, 0.038, "#EF4444", null);
+        dot(0.50, 0.69, 0.038, "#22C55E", null);
+        dot(0.76, 0.69, 0.038, "#F59E0B", null);
+        quad(0.14, 0.725, 0.86, 0.785, "#334155", "#64748B");
       } else {
         quad(0.14, 0.18, 0.86, 0.62, "#0EA5E9", "#7DD3FC");
         if (boxW >= 32) txtAt(0.5, 0.39, "400 V", "#082F49", Math.max(8, Math.min(12, Math.round(boxW * 0.15))));
@@ -1548,58 +1672,28 @@
       quad(0.16, 0.24, 0.84, 0.74, "#475569", "#94A3B8");
       quad(0.24, 0.42, 0.76, 0.56, "#F59E0B", null);
     } else if (colors.isRotaryMpcb) {
-      // Rotary Motor Protection Circuit Breaker (GV2ME / MS132)
-      quad(0.04, 0.02, 0.96, 0.20, "#1E293B", "#475569");
-      quad(0.04, 0.80, 0.96, 0.98, "#1E293B", "#475569");
-      quad(0.02, 0.21, 0.98, 0.26, colors.accent, null);
-      if (boxW >= 22) {
-        for (var ri = 0; ri < 3; ri++) {
-          var ru = 0.22 + ri * 0.28;
-          dot(ru, 0.11, 0.055, "#CBD5E1", "#0F172A");
-          dot(ru, 0.89, 0.055, "#CBD5E1", "#0F172A");
-        }
+      // Rotary Motor Protection Circuit Breaker (GV2ME / MS132) on raised hood (0.20..0.80)
+      quad(0.02, 0.205, 0.98, 0.255, colors.accent, null);
+      if (boxW >= 24) {
+        var rBrand = (spec.manufacturer || "").toLowerCase().indexOf("schneider") >= 0 ? "Schneider" : (spec.manufacturer || "ABB").slice(0, 6);
+        txtAt(0.50, 0.23, rBrand, "#052E16", Math.max(6, Math.min(8, Math.round(boxW * 0.10))));
       }
-      // Circular recessed rotary 0 / I handle
       quad(0.14, 0.30, 0.86, 0.68, "#1F2937", "#64748B");
       dot(0.50, 0.49, 0.25, "#0F172A", "#94A3B8");
       quad(0.42, 0.34, 0.58, 0.64, "#334155", "#E2E8F0");
-      if (boxW >= 26) txtAt(0.50, 0.74, (spec.part_number || "MS132").slice(0, 8), "#E2E8F0", Math.max(6, Math.min(8.5, Math.round(boxW * 0.12))));
+      if (boxW >= 26) txtAt(0.50, 0.74, (spec.part_number || "GV2ME").slice(0, 8), "#E2E8F0", Math.max(6, Math.min(8.5, Math.round(boxW * 0.12))));
     } else if (spec.category === "terminal") {
-      var tVs3 = spec.visual_style || "";
-      if (tVs3 === "brass_bar_n" || tVs3 === "brass_bar_pe") {
-        var capC = tVs3 === "brass_bar_pe" ? "#22C55E" : "#2563EB";
-        quad(0.0, 0.05, 0.12, 0.95, capC, "#0F172A");
-        quad(0.88, 0.05, 1.0, 0.95, capC, "#0F172A");
-        quad(0.12, 0.12, 0.88, 0.88, "#D97706", "#78350F");
-        if (boxW >= 40) {
-          for (var bs = 0; bs < 8; bs++) {
-            dot(0.18 + bs * 0.09, 0.50, 0.025, "#FEF3C7", "#78350F");
-          }
-        }
-      } else if (tVs3 === "comb_busbar") {
-        quad(0.0, 0.05, 0.08, 0.95, "#F97316", "#7C2D12");
-        quad(0.92, 0.05, 1.0, 0.95, "#F97316", "#7C2D12");
-        quad(0.08, 0.15, 0.92, 0.85, "#E2E8F0", "#64748B");
-      } else if (tVs3 === "wago_lever") {
-        quad(0.10, 0.15, 0.32, 0.68, "#F97316", "#7C2D12");
-        quad(0.39, 0.15, 0.61, 0.68, "#F97316", "#7C2D12");
-        quad(0.68, 0.15, 0.90, 0.68, "#F97316", "#7C2D12");
-      } else if (tVs3 === "flex_conduit") {
-        for (var fr = 0; fr < 9; fr++) quad(0.04, 0.05 + fr * 0.10, 0.96, 0.11 + fr * 0.10, "#FDBA74", "#9A3412");
+      if (!isCustom3DTerm) {
+        quad(0.16, 0.25, 0.84, 0.75, "#475569", "#94A3B8");
       }
     } else if (spec.category === "contactor" || spec.category === "overload") {
-      // Top & bottom 3-pole power + A1/A2 coil brass terminal screws
-      quad(0.04, 0.02, 0.96, 0.22, "#1E293B", "#475569");
-      quad(0.04, 0.78, 0.96, 0.98, "#1E293B", "#475569");
-      if (boxW >= 22) {
-        for (var ci = 0; ci < 4; ci++) {
-          var cu = 0.16 + ci * 0.225;
-          dot(cu, 0.13, 0.045, "#CBD5E1", "#64748B");
-          dot(cu, 0.87, 0.045, "#CBD5E1", "#64748B");
-        }
+      // TeSys Deca central armature flag + rating badge + protective window on raised hood (0.20..0.80)
+      quad(0.02, 0.205, 0.98, 0.255, colors.accent, null);
+      if (boxW >= 24) {
+        var cBrand = (spec.manufacturer || "").toLowerCase().indexOf("schneider") >= 0 ? "Schneider" : (spec.manufacturer || "SE").slice(0, 6);
+        txtAt(0.50, 0.23, cBrand, "#052E16", Math.max(6, Math.min(8, Math.round(boxW * 0.10))));
       }
-      // TeSys Deca central armature flag + rating badge + protective window
-      quad(0.12, 0.25, 0.88, 0.74, "#0F172A", "#64748B");
+      quad(0.12, 0.27, 0.88, 0.74, "#0F172A", "#64748B");
       quad(0.24, 0.34, 0.76, 0.56, "#1E293B", "#94A3B8");
       quad(0.36, 0.39, 0.64, 0.50, "#3DCD58", "#052E16");
       if (boxW >= 26) txtAt(0.5, 0.65, (spec.part_number || "LC1D").slice(0, 8), "#E2E8F0", Math.max(6, Math.min(8.5, Math.round(boxW * 0.11))));
@@ -1675,12 +1769,40 @@
       allT = allT.concat(this._buildBoxFaces3D(state, comp.x_mm + (spec.width_mm - clipW) * 0.5, comp.y_mm - 5, effZ - 4, clipW, 7, 10, "#CBD5E1", "#334155", dimFactor, null, hingeObj));
     }
 
-    if (cat !== "mcb" && cat !== "rccb" && cat !== "mccb" && cat !== "acb" && cat !== "contactor") {
+    if (cat === "overload" && (spec.visual_style || "") === "rotary_mpcb") {
+      // 3D Octagonal Rotary Dial Collar + Vertical Ergonomic Selector Lever (GV2ME / MS132)
+      var tzRot = effZ + spec.depth_mm;
+      var dialD = Math.min(spec.width_mm, spec.height_mm) * 0.42;
+      var dialX = comp.x_mm + (spec.width_mm - dialD) * 0.5;
+      var dialY = comp.y_mm + spec.height_mm * 0.51 - dialD * 0.5;
+      allT = allT.concat(this._buildBoxFaces3D(state, dialX, dialY, tzRot, dialD, dialD, 6, "#1F2937", "#64748B", dimFactor, null, hingeObj));
+      var knobW = dialD * 0.36;
+      allT = allT.concat(this._buildBoxFaces3D(state, comp.x_mm + (spec.width_mm - knobW) * 0.5, dialY + dialD * 0.08, tzRot + 6, knobW, dialD * 0.84, 8, "#0F172A", "#E2E8F0", dimFactor, null, hingeObj));
+    } else if (cat === "mcb" || cat === "rccb") {
+      // Per-pole individual 3D toggle levers + common handle tie-bar (1P..4P)
+      var pToggle = Math.min(4, Math.max(1, spec.poles || 1));
+      var protrudeM = Math.max(11, Math.min(20, (spec.toggle_depth_mm || (spec.depth_mm + 16)) - spec.depth_mm));
+      var tzM = effZ + spec.depth_mm;
+      var tyM = comp.y_mm + spec.height_mm * 0.47;
+      var thM = spec.height_mm * 0.095;
+      for (var tp = 0; tp < pToggle; tp++) {
+        var pw = spec.width_mm / pToggle;
+        var twM = pw * 0.58;
+        var txM = comp.x_mm + tp * pw + (pw - twM) * 0.5;
+        allT = allT.concat(this._buildBoxFaces3D(state, txM, tyM, tzM, twM, thM, protrudeM * 0.72, "#1E293B", "#475569", dimFactor, null, hingeObj));
+        allT = allT.concat(this._buildBoxFaces3D(state, txM - twM * 0.08, tyM + thM * 0.14, tzM + protrudeM * 0.65, twM * 1.16, thM * 1.25, protrudeM * 0.35, "#090D16", "#64748B", dimFactor, null, hingeObj));
+      }
+      if (pToggle >= 2) {
+        var barX0 = comp.x_mm + (spec.width_mm / pToggle) * 0.25;
+        var barW = spec.width_mm - (spec.width_mm / pToggle) * 0.50;
+        allT = allT.concat(this._buildBoxFaces3D(state, barX0, tyM + thM * 0.28, tzM + protrudeM * 0.72, barW, thM * 0.85, protrudeM * 0.28, "#090D16", "#94A3B8", dimFactor, null, hingeObj));
+      }
+    } else if (cat !== "mccb" && cat !== "acb" && cat !== "contactor") {
       if (allT.length === 0) return;
     } else {
       var protrude = Math.max(10, Math.min(58, (spec.toggle_depth_mm || (spec.depth_mm + 18)) - spec.depth_mm));
-      var tw = cat === "mcb" || cat === "rccb" ? spec.width_mm * 0.58 : spec.width_mm * 0.34;
-      var th = cat === "mcb" || cat === "rccb" ? spec.height_mm * 0.11 : spec.height_mm * 0.09;
+      var tw = spec.width_mm * 0.34;
+      var th = spec.height_mm * 0.09;
       var tx = comp.x_mm + (spec.width_mm - tw) * 0.5;
       var ty = comp.y_mm + (cat === "contactor" ? spec.height_mm * 0.44 : spec.height_mm * 0.47);
       var tz = effZ + spec.depth_mm;
@@ -1881,7 +2003,8 @@
         var colors = this._getComponentVisualColors(spec);
         var effZ = ROOT.State.getEffectiveCompZ(comp, spec);
         var compHinge = (comp.mount_plane || "plate") === "inner_door" ? innerHinge : null;
-        var realMesh = (state.layers.real_meshes === true && !isInteractiveDrag && ROOT.Meshes && ROOT.Meshes.getMeshForSpec)
+        var hasCustomStl = !!(spec.custom_mesh && Array.isArray(spec.custom_mesh.v) && Array.isArray(spec.custom_mesh.f));
+        var realMesh = ((hasCustomStl || state.layers.real_meshes === true) && !isInteractiveDrag && ROOT.Meshes && ROOT.Meshes.getMeshForSpec)
           ? ROOT.Meshes.getMeshForSpec(spec)
           : null;
         var faces;
@@ -1894,6 +2017,8 @@
             { hitType: "component", uid: comp.uid, comp: comp, spec: spec, isSel: isSel, isCol: isCol, dim: dim },
             compHinge
           );
+        } else if (!isInteractiveDrag) {
+          faces = this._buildSteppedCompFaces3D(state, comp, spec, colors, effZ, isSel, isCol, dim, compHinge);
         } else {
           faces = this._buildBoxFaces3D(
             state, comp.x_mm, comp.y_mm, effZ,
@@ -2061,32 +2186,9 @@
         this.wireHitPaths.push({ uid: wr.uid, pts: sPts });
 
         ctx.save();
-        ctx.globalAlpha = trace ? (isTracedW ? 1.0 : 0.16) : 0.94;
+        ctx.globalAlpha = trace ? (isTracedW ? 1.0 : 0.16) : 0.96;
         var cableW = this._getCableStrokePx(wr.size_mm2, isSelW || (trace && isTracedW));
-        ctx.lineJoin = "round";
-        ctx.lineCap = "round";
-        if ((parseFloat(wr.size_mm2) || 4) >= 25) {
-          ctx.strokeStyle = "#0F172A";
-          ctx.lineWidth = cableW + 2.6;
-          ctx.beginPath();
-          ctx.moveTo(sPts[0].sx, sPts[0].sy);
-          for (var pj = 1; pj < sPts.length; pj++) ctx.lineTo(sPts[pj].sx, sPts[pj].sy);
-          ctx.stroke();
-        }
-        ctx.strokeStyle = isSelW ? "#FFFFFF" : (wr.color_hex || "#F97316");
-        ctx.lineWidth = cableW;
-        ctx.beginPath();
-        ctx.moveTo(sPts[0].sx, sPts[0].sy);
-        for (var pk = 1; pk < sPts.length; pk++) ctx.lineTo(sPts[pk].sx, sPts[pk].sy);
-        ctx.stroke();
-        if ((parseFloat(wr.size_mm2) || 4) >= 25 && sPts.length >= 2) {
-          var lugR = Math.max(3, cableW * 0.65);
-          ctx.fillStyle = "#CBD5E1";
-          ctx.strokeStyle = "#0F172A";
-          ctx.lineWidth = 1;
-          ctx.beginPath(); ctx.arc(sPts[0].sx, sPts[0].sy, lugR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-          ctx.beginPath(); ctx.arc(sPts[sPts.length - 1].sx, sPts[sPts.length - 1].sy, lugR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        }
+        this._strokeSmoothWireAndCaps(ctx, sPts, cableW, wr.color_hex || "#F97316", isSelW, parseFloat(wr.size_mm2) || 4);
 
         if (isSelW && sPts.length >= 2) {
           var ep0 = sPts[0], ep1 = sPts[sPts.length - 1];
@@ -2566,7 +2668,18 @@
         ctx.globalAlpha = trace ? (isTr ? 1.0 : 0.22) : 1.0;
         ctx.fillStyle = colors.body;
         ctx.fillRect(cp.sx, cp.sy, cw, ch);
-        if (colors.isNsxm) {
+        if (spec.custom_image_data_url && typeof Image !== "undefined") {
+          var img2d = this._customImgCache[spec.custom_image_data_url];
+          if (!img2d) {
+            img2d = new Image();
+            img2d.onload = function () { if (this._render) this._render(); }.bind(this);
+            img2d.src = spec.custom_image_data_url;
+            this._customImgCache[spec.custom_image_data_url] = img2d;
+          }
+          if (img2d.complete && img2d.naturalWidth > 0) {
+            ctx.drawImage(img2d, cp.sx, cp.sy, cw, ch);
+          }
+        } else if (colors.isNsxm) {
           ctx.fillStyle = "#16A34A";
           ctx.fillRect(cp.sx + cw * 0.04, cp.sy + ch * 0.02, cw * 0.92, ch * 0.12);
           ctx.fillRect(cp.sx + cw * 0.04, cp.sy + ch * 0.86, cw * 0.92, ch * 0.12);
@@ -2822,24 +2935,9 @@
         this.wireHitPaths.push({ uid: wr.uid, pts: wPts });
 
         ctx.save();
-        ctx.globalAlpha = trace ? (isTrW ? 1.0 : 0.16) : 0.94;
+        ctx.globalAlpha = trace ? (isTrW ? 1.0 : 0.16) : 0.96;
         var cableW2 = this._getCableStrokePx(wr.size_mm2, isSelW || (trace && isTrW));
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        if ((parseFloat(wr.size_mm2) || 4) >= 25) {
-          ctx.strokeStyle = "#0F172A";
-          ctx.lineWidth = cableW2 + 2.4;
-          ctx.beginPath();
-          ctx.moveTo(wPts[0].sx, wPts[0].sy);
-          for (var pj2 = 1; pj2 < wPts.length; pj2++) ctx.lineTo(wPts[pj2].sx, wPts[pj2].sy);
-          ctx.stroke();
-        }
-        ctx.strokeStyle = isSelW ? "#FFFFFF" : (wr.color_hex || "#F97316");
-        ctx.lineWidth = cableW2;
-        ctx.beginPath();
-        ctx.moveTo(wPts[0].sx, wPts[0].sy);
-        for (var pk = 1; pk < wPts.length; pk++) ctx.lineTo(wPts[pk].sx, wPts[pk].sy);
-        ctx.stroke();
+        this._strokeSmoothWireAndCaps(ctx, wPts, cableW2, wr.color_hex || "#F97316", isSelW, parseFloat(wr.size_mm2) || 4);
 
         if (isSelW && wPts.length >= 2) {
           var we0 = wPts[0], we1 = wPts[wPts.length - 1];

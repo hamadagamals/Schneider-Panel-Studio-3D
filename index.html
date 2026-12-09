@@ -138,7 +138,7 @@
           <label><input type="checkbox" data-layer="plate" checked /> البليتة</label>
           <label><input type="checkbox" data-layer="cnc_holes" /> تخريم CNC</label>
           <label><input type="checkbox" data-layer="safety_zones" /> خلوص الأمان (Arc Zones)</label>
-          <label title="وضع تجريبي: عرض شبكة STL بدل المجسمات البارامترية القياسية"><input type="checkbox" data-layer="real_meshes" /> شبكة STL تجريبية</label>
+          <label title="استخدام ملفات STL الحقيقية من Schneider عند عرض المجسمات"><input type="checkbox" data-layer="real_meshes" /> مجسمات STL الحقيقية</label>
         </div>
 
         <div class="layer-strip" id="enclosureFacesStrip" style="border-top:none; background:#0b1322;">
@@ -423,6 +423,11 @@
           <span>صورة القطعة (اختياري):</span>
           <input type="file" id="custImgInput" accept="image/*" style="width:65%;" />
         </div>
+        <div class="field-row" style="margin-top:6px;">
+          <span>ملف 3D CAD (.STL أو .ZIP من TraceParts/Schneider):</span>
+          <input type="file" id="custStlInput" accept=".stl,.zip" style="width:55%;" />
+        </div>
+        <div id="custStlStatus" style="font-size:11px; color:var(--accent-blue); margin-top:4px;"></div>
         <div style="display:flex; gap:8px; margin-top:8px;">
           <button class="btn btn-sm btn-schneider" id="btnSaveCustomComp">💾 حفظ وإضافة للكتالوج</button>
           <button class="btn btn-sm btn-danger" id="btnResetCustomCatalog">مسح الإضافات المخصصة</button>

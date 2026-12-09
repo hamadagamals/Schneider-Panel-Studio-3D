@@ -22,6 +22,9 @@ const sandbox = {
   Promise,
   Set,
   Map,
+  Uint8Array,
+  DataView,
+  TextDecoder,
   parseInt,
   parseFloat,
   isNaN,
@@ -42,6 +45,7 @@ sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
 
 for (const rel of [
+  "js/meshes_schneider.js",
   "js/catalog_schneider.js",
   "js/panel_state.js",
   "js/exporters.js",
@@ -414,5 +418,45 @@ assert.ok(subHtml.includes("window.print()"), "Submittal HTML includes Print/PDF
 
 const aiExpHelp = PS.AICopilot.executeLocalCommand("ازاي استخرج اللوحة صور من اكثر من زاوية لملفات المشروع");
 assert.ok(aiExpHelp.text.includes("6 زوايا") && aiExpHelp.text.includes("PDF"), "AI explains submittal & 6-view export");
+
+// Schneider 2P A9F74216 STL + Pure-JS STL Importer + Custom Catalog Persistence checks
+assert.ok(PS.Meshes && PS.Meshes.frames.acti9_2p, "Expected acti9_2p STL frame from a9f74216.stl");
+assert.strictEqual(PS.Meshes.resolveFrameKey({ part_number: "A9F74216", poles: 2, category: "mcb" }), "acti9_2p", "2P Acti9 maps to acti9_2p");
+assert.strictEqual(PS.Meshes.resolveFrameKey({ part_number: "A9F74116", poles: 1, category: "mcb" }), "acti9_1p", "1P Acti9 maps to acti9_1p");
+const sampleAsciiStl = [
+  "solid box",
+  "facet normal 0 0 1",
+  "  outer loop",
+  "    vertex 0 0 0",
+  "    vertex 36 0 0",
+  "    vertex 36 85 72",
+  "  endloop",
+  "endfacet",
+  "endsolid box"
+].join("\n");
+const stlBytes = new TextEncoder().encode(sampleAsciiStl);
+const parsedMesh = PS.Meshes.parseStlBuffer(stlBytes, "test_custom.stl", 500);
+assert.strictEqual(`${parsedMesh.raw_dims_mm[0]}x${parsedMesh.raw_dims_mm[1]}x${parsedMesh.raw_dims_mm[2]}`, "36x85x72", "parseStlBuffer computes exact raw_dims_mm");
+assert.ok(parsedMesh.v.length >= 9 && parsedMesh.f.length >= 3, "parseStlBuffer builds vertices & faces");
+PS.Catalog.addOrUpdateCustomComponent({
+  part_number: "ABB-S202-C16",
+  manufacturer: "ABB",
+  series: "S202 C16 2P",
+  category: "mcb",
+  poles: 2,
+  rated_amps: 16,
+  width_mm: 35,
+  height_mm: 88,
+  depth_mm: 69,
+  din_rail: true,
+  custom_mesh: { source_stl: parsedMesh.source_stl, raw_dims_mm: parsedMesh.raw_dims_mm, v: parsedMesh.v, f: parsedMesh.f }
+});
+const exportedWithCustom = JSON.parse(PS.Exporters.buildAiEngPanelJson(PS.State.get()));
+assert.ok(Array.isArray(exportedWithCustom.custom_catalog) && exportedWithCustom.custom_catalog.length === 1, "Project export embeds custom_catalog");
+assert.ok(exportedWithCustom.custom_catalog[0].custom_mesh && exportedWithCustom.custom_catalog[0].custom_mesh.f.length >= 3, "Exported custom_catalog keeps custom_mesh");
+PS.Catalog.clearCustomComponents();
+const reimp = PS.State.importCatalogFromJson(JSON.stringify(exportedWithCustom));
+assert.ok(reimp.added >= 1 && PS.Catalog.findComponent("ABB-S202-C16").custom_mesh, "Importing project JSON restores custom_mesh");
+PS.Catalog.clearCustomComponents();
 
 console.log("SMOKE_SUITE=PASSED");

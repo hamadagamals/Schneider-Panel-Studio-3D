@@ -199,7 +199,8 @@
           length_mm: w.length_mm,
           route_pts_mm: w.route_pts
         };
-      })
+      }),
+      custom_catalog: ROOT.Catalog.getCustomComponents ? ROOT.Catalog.getCustomComponents() : []
     };
     return JSON.stringify(payload, null, 2);
   }
