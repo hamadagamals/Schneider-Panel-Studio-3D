@@ -1295,26 +1295,43 @@
 
     if (spec.category === "mcb" || spec.category === "rccb") {
       var mPoles = Math.min(4, Math.max(1, spec.poles || 1));
+      // Molded 2-tone Acti9 terminal shoulders top & bottom + DIN clip indicator
+      quad(0.01, 0.01, 0.99, 0.16, "#E2E8F0", "#94A3B8");
+      quad(0.01, 0.84, 0.99, 0.99, "#E2E8F0", "#94A3B8");
+      quad(0.02, 0.03, 0.98, 0.12, colors.accent, null);
+      if (boxW >= 24) {
+        txtAt(0.50, 0.075, (spec.manufacturer || "").toLowerCase().indexOf("schneider") >= 0 ? "Schneider" : "SE", "#052E16", Math.max(6, Math.min(8.5, Math.round(boxW * 0.11))));
+      }
       for (var mp = 0; mp < mPoles; mp++) {
         var mu0 = mp / mPoles;
         var muMid = (mp + 0.5) / mPoles;
-        if (mp > 0 && boxW >= 22) quad(mu0 - 0.008, 0.03, mu0 + 0.008, 0.97, "#94A3B8", null);
-        if (boxW >= 20) {
-          dot(muMid, 0.055, 0.055 / mPoles + 0.02, "#334155", "#64748B");
-          dot(muMid, 0.945, 0.055 / mPoles + 0.02, "#334155", "#64748B");
+        var muW = 1 / mPoles;
+        if (mp > 0 && boxW >= 20) quad(mu0 - 0.01, 0.02, mu0 + 0.01, 0.98, "#94A3B8", null);
+        // Arched terminal cavity + metallic brass cage-clamp screw head top & bottom
+        quad(mu0 + muW * 0.16, 0.12, mu0 + muW * 0.84, 0.22, "#CBD5E1", "#64748B");
+        quad(mu0 + muW * 0.16, 0.78, mu0 + muW * 0.84, 0.88, "#CBD5E1", "#64748B");
+        if (boxW >= 18) {
+          dot(muMid, 0.17, 0.065 / mPoles + 0.025, "#B45309", "#FDE68A");
+          dot(muMid, 0.83, 0.065 / mPoles + 0.025, "#B45309", "#FDE68A");
+          dot(muMid, 0.17, 0.025 / mPoles + 0.01, "#0F172A", null);
+          dot(muMid, 0.83, 0.025 / mPoles + 0.01, "#0F172A", null);
         }
       }
-      quad(0.14, 0.41, 0.86, 0.59, "#0F172A", "#475569");
-      quad(0.22, 0.46, 0.78, 0.54, "#1E293B", "#64748B");
+      // Label clip + recessed toggle bezel
+      quad(0.08, 0.23, 0.92, 0.30, "#F1F5F9", "#94A3B8");
+      quad(0.10, 0.38, 0.90, 0.61, "#0F172A", "#475569");
+      quad(0.18, 0.43, 0.82, 0.56, "#1E293B", "#64748B");
       if (spec.category === "rccb") {
-        quad(0.12, 0.24, 0.40, 0.34, "#F59E0B", "#78350F");
-        quad(0.56, 0.25, 0.84, 0.33, "#22C55E", null);
+        quad(0.10, 0.31, 0.42, 0.37, "#F59E0B", "#78350F");
+        quad(0.56, 0.31, 0.86, 0.37, "#22C55E", null);
+        if (boxW >= 24) txtAt(0.26, 0.34, "T", "#0F172A", 7);
       } else {
-        quad(0.16, 0.26, 0.42, 0.33, "#EF4444", null);
-        quad(0.54, 0.26, 0.74, 0.33, "#22C55E", null);
+        // VisiTrip red fault flag + VisiSafe green contact indicator
+        quad(0.14, 0.31, 0.40, 0.37, "#EF4444", "#7F1D1D");
+        quad(0.56, 0.31, 0.82, 0.37, "#22C55E", "#14532D");
       }
-      if (boxW >= 26) {
-        txtAt(0.5, 0.69, (spec.category === "rccb" ? (spec.rated_amps + "A 30mA") : ("C" + spec.rated_amps)), "#0F172A", Math.max(7, Math.min(10, Math.round(boxW * 0.20))));
+      if (boxW >= 22) {
+        txtAt(0.5, 0.69, (spec.category === "rccb" ? (spec.rated_amps + "A 30mA") : ("iC60N C" + spec.rated_amps)), "#0F172A", Math.max(6.5, Math.min(9.5, Math.round(boxW * 0.16))));
       }
     } else if (spec.category === "mccb" || spec.category === "acb") {
       var vs = spec.visual_style || "";
@@ -1463,12 +1480,21 @@
       quad(0.16, 0.24, 0.84, 0.74, "#475569", "#94A3B8");
       quad(0.24, 0.42, 0.76, 0.56, "#F59E0B", null);
     } else if (spec.category === "contactor" || spec.category === "overload") {
-      quad(0.20, 0.34, 0.80, 0.62, "#0F172A", "#64748B");
-      if (boxW >= 24) {
-        dot(0.25, 0.19, 0.04, "#CBD5E1", null);
-        dot(0.50, 0.19, 0.04, "#CBD5E1", null);
-        dot(0.75, 0.19, 0.04, "#CBD5E1", null);
+      // Top & bottom 3-pole power + A1/A2 coil brass terminal screws
+      quad(0.04, 0.02, 0.96, 0.22, "#1E293B", "#475569");
+      quad(0.04, 0.78, 0.96, 0.98, "#1E293B", "#475569");
+      if (boxW >= 22) {
+        for (var ci = 0; ci < 4; ci++) {
+          var cu = 0.16 + ci * 0.225;
+          dot(cu, 0.13, 0.045, "#CBD5E1", "#64748B");
+          dot(cu, 0.87, 0.045, "#CBD5E1", "#64748B");
+        }
       }
+      // TeSys Deca central armature flag + rating badge + protective window
+      quad(0.12, 0.25, 0.88, 0.74, "#0F172A", "#64748B");
+      quad(0.24, 0.34, 0.76, 0.56, "#1E293B", "#94A3B8");
+      quad(0.36, 0.39, 0.64, 0.50, "#3DCD58", "#052E16");
+      if (boxW >= 26) txtAt(0.5, 0.65, (spec.part_number || "LC1D").slice(0, 8), "#E2E8F0", Math.max(6, Math.min(8.5, Math.round(boxW * 0.11))));
     } else if (spec.category === "relay_plc") {
       quad(0.14, 0.26, 0.86, 0.40, "#0F172A", null);
       quad(0.20, 0.30, 0.32, 0.36, "#3DCD58", null);
@@ -1516,21 +1542,60 @@
   };
 
   Engine.prototype._drawExtrudedToggle3D = function (ctx, state, comp, spec, dimFactor, hingeObj) {
-    // Draws a compact 3D extruded toggle lever protruding out from the breaker pocket without heavy STL meshes
+    // Draws realistic 3D extruded toggle collar, angled dolly handle, DIN clip / plate mounting bolts, and lugs
     var cat = spec.category;
-    if (cat !== "mcb" && cat !== "rccb" && cat !== "mccb" && cat !== "acb" && cat !== "contactor") return;
     var effZ = ROOT.State.getEffectiveCompZ(comp, spec);
-    var protrude = Math.max(10, Math.min(58, (spec.toggle_depth_mm || (spec.depth_mm + 18)) - spec.depth_mm));
-    var tw = cat === "mcb" || cat === "rccb" ? spec.width_mm * 0.52 : spec.width_mm * 0.30;
-    var th = cat === "mcb" || cat === "rccb" ? spec.height_mm * 0.10 : spec.height_mm * 0.085;
-    var tx = comp.x_mm + (spec.width_mm - tw) * 0.5;
-    var ty = comp.y_mm + (cat === "contactor" ? spec.height_mm * 0.44 : spec.height_mm * 0.47);
-    var tz = effZ + spec.depth_mm;
+    var mMode = ROOT.State.getEffectiveMountMode ? ROOT.State.getEffectiveMountMode(comp, spec) : (spec.din_rail ? "din" : "plate_direct");
+    var allT = [];
 
-    var tPrims = this._buildBoxFaces3D(state, tx, ty, tz, tw, th, protrude, "#1E293B", "#475569", dimFactor, null, hingeObj);
-    // Cap lever tip with crisp black molded handle bar
-    var tipPrims = this._buildBoxFaces3D(state, tx - tw * 0.08, ty - th * 0.15, tz + protrude * 0.72, tw * 1.16, th * 1.3, protrude * 0.28, "#090D16", "#64748B", dimFactor, null, hingeObj);
-    var allT = tPrims.concat(tipPrims);
+    // Plate direct mounting hex bolts (4 corners) vs DIN rail rear release latch clip
+    if (mMode === "plate_direct" && (comp.mount_plane || "plate") === "plate") {
+      var bx = Math.min(10, Math.max(4, spec.width_mm * 0.14));
+      var by = Math.min(12, Math.max(5, spec.height_mm * 0.10));
+      var boltPts = [
+        [comp.x_mm + bx, comp.y_mm + by],
+        [comp.x_mm + spec.width_mm - bx, comp.y_mm + by],
+        [comp.x_mm + bx, comp.y_mm + spec.height_mm - by],
+        [comp.x_mm + spec.width_mm - bx, comp.y_mm + spec.height_mm - by]
+      ];
+      for (var bi = 0; bi < boltPts.length; bi++) {
+        allT = allT.concat(this._buildBoxFaces3D(state, boltPts[bi][0] - 2.5, boltPts[bi][1] - 2.5, effZ + spec.depth_mm, 5, 5, 3, "#94A3B8", "#1E293B", dimFactor, null, hingeObj));
+      }
+    } else if (mMode === "din" && (comp.mount_plane || "plate") === "plate") {
+      // Bottom white/grey DIN release clip tab + top hook resting cleanly onto TS35 rail
+      var clipW = Math.min(14, Math.max(8, spec.width_mm * 0.25));
+      allT = allT.concat(this._buildBoxFaces3D(state, comp.x_mm + (spec.width_mm - clipW) * 0.5, comp.y_mm - 5, effZ - 4, clipW, 7, 10, "#CBD5E1", "#334155", dimFactor, null, hingeObj));
+    }
+
+    if (cat !== "mcb" && cat !== "rccb" && cat !== "mccb" && cat !== "acb" && cat !== "contactor") {
+      if (allT.length === 0) return;
+    } else {
+      var protrude = Math.max(10, Math.min(58, (spec.toggle_depth_mm || (spec.depth_mm + 18)) - spec.depth_mm));
+      var tw = cat === "mcb" || cat === "rccb" ? spec.width_mm * 0.58 : spec.width_mm * 0.34;
+      var th = cat === "mcb" || cat === "rccb" ? spec.height_mm * 0.11 : spec.height_mm * 0.09;
+      var tx = comp.x_mm + (spec.width_mm - tw) * 0.5;
+      var ty = comp.y_mm + (cat === "contactor" ? spec.height_mm * 0.44 : spec.height_mm * 0.47);
+      var tz = effZ + spec.depth_mm;
+
+      // Escutcheon stepped bezel + angled lever shaft + ergonomic paddle cap
+      if (cat === "mccb" || cat === "acb") {
+        allT = allT.concat(this._buildBoxFaces3D(state, tx - tw * 0.16, ty - th * 0.45, tz, tw * 1.32, th * 1.9, protrude * 0.28, "#1F2937", "#475569", dimFactor, null, hingeObj));
+      }
+      allT = allT.concat(this._buildBoxFaces3D(state, tx, ty, tz, tw, th, protrude * 0.76, "#1E293B", "#475569", dimFactor, null, hingeObj));
+      allT = allT.concat(this._buildBoxFaces3D(state, tx - tw * 0.08, ty + th * 0.15, tz + protrude * 0.68, tw * 1.16, th * 1.25, protrude * 0.32, "#090D16", "#64748B", dimFactor, null, hingeObj));
+      // Copper/brass terminal lugs protruding top & bottom on MCCB
+      if (cat === "mccb" || cat === "acb") {
+        var lugPoles = Math.min(4, Math.max(3, spec.poles || 3));
+        var lugW = Math.max(8, (spec.width_mm * 0.72) / lugPoles * 0.55);
+        for (var li = 0; li < lugPoles; li++) {
+          var lx = comp.x_mm + spec.width_mm * (0.12 + li * (0.76 / lugPoles));
+          allT = allT.concat(this._buildBoxFaces3D(state, lx, comp.y_mm + spec.height_mm - 3, effZ + spec.depth_mm * 0.32, lugW, 8, 12, "#D97736", "#78350F", dimFactor, null, hingeObj));
+          allT = allT.concat(this._buildBoxFaces3D(state, lx, comp.y_mm - 5, effZ + spec.depth_mm * 0.32, lugW, 8, 12, "#D97736", "#78350F", dimFactor, null, hingeObj));
+        }
+      }
+    }
+
+    if (allT.length === 0) return;
     allT.sort(function (a, b) { return a.z - b.z; });
     ctx.save();
     ctx.globalAlpha = dimFactor;
@@ -1625,16 +1690,52 @@
       }
     }
 
-    // 2. DIN Rails (z = 2..14)
+    // 2. Realistic Industrial Slotted TS35 Omega DIN Rails (3-step profile + punched oblong slots + M5 bolts + EW35 clamps)
     if (state.layers.rails) {
+      var isDragRailMove = !!(this.drag && (this.drag.type === "orbit" || this.drag.type === "pan" || this.drag.type === "move_comp" || this.drag.type === "move_rail" || this.drag.type === "move_duct")) || (Date.now() < this._wheelUntil);
       for (var r = 0; r < state.rails.length; r++) {
         var rl = state.rails[r];
         var isSelR = state.selection && state.selection.type === "rail" && state.selection.uid === rl.id;
-        prims = prims.concat(this._buildBoxFaces3D(
-          state, rl.x_start_mm, rl.y_mm - 17.5, 4, rl.x_end_mm - rl.x_start_mm, 35, 10,
-          isSelR ? "#38BDF8" : "#CBD5E1", isSelR ? "#E0F2FE" : "#475569", 1,
-          { hitType: "rail", uid: rl.id }
-        ));
+        var rLen = Math.max(40, rl.x_end_mm - rl.x_start_mm);
+        var flangeCol = isSelR ? "#0284C7" : "#94A3B8";
+        var hatCol = isSelR ? "#38BDF8" : "#CBD5E1";
+        var edgeCol = isSelR ? "#E0F2FE" : "#475569";
+        // Top & Bottom mounting flanges (5mm lips at back z=2..4.5)
+        prims = prims.concat(this._buildBoxFaces3D(state, rl.x_start_mm, rl.y_mm + 12.5, 2, rLen, 5, 2.5, flangeCol, edgeCol, 1, { hitType: "rail", uid: rl.id }));
+        prims = prims.concat(this._buildBoxFaces3D(state, rl.x_start_mm, rl.y_mm - 17.5, 2, rLen, 5, 2.5, flangeCol, edgeCol, 1, { hitType: "rail", uid: rl.id }));
+        // Raised central Omega Hat bridge (25mm tall, z=4..11.5)
+        prims = prims.concat(this._buildBoxFaces3D(state, rl.x_start_mm, rl.y_mm - 12.5, 4, rLen, 25, 7.5, hatCol, edgeCol, 1, { hitType: "rail", uid: rl.id }));
+
+        // Slotted oblong punch cutouts (14x6 mm at 25mm pitch) & M5 mounting bolts along spine (sorted before breakers!)
+        if (!isDragRailMove) {
+          var firstSlotX = rl.x_start_mm + 14;
+          var lastSlotX = rl.x_end_mm - 28;
+          var totalSlots = Math.floor((lastSlotX - firstSlotX) / 25) + 1;
+          var midIdx = Math.floor(totalSlots / 2);
+          var sIdx = 0;
+          for (var sxMm = firstSlotX; sxMm <= lastSlotX; sxMm += 25) {
+            var sp0 = this._plateToWorld3D(state, sxMm, rl.y_mm - 3.2, 11.7);
+            var sp1 = this._plateToWorld3D(state, sxMm + 14, rl.y_mm - 3.2, 11.7);
+            var sp2 = this._plateToWorld3D(state, sxMm + 14, rl.y_mm + 3.2, 11.7);
+            var sp3 = this._plateToWorld3D(state, sxMm, rl.y_mm + 3.2, 11.7);
+            var sq = [
+              this._projectWorld(state, sp0.x, sp0.y, sp0.z),
+              this._projectWorld(state, sp1.x, sp1.y, sp1.z),
+              this._projectWorld(state, sp2.x, sp2.y, sp2.z),
+              this._projectWorld(state, sp3.x, sp3.y, sp3.z)
+            ];
+            prims.push({ pts: sq, z: (sq[0].z + sq[2].z) * 0.5 + 0.3, fill: "#1E293B", stroke: "#475569", alpha: 1, lineWidth: 0.75, hitType: "rail", uid: rl.id });
+
+            // M5 Steel Mounting Bolt + Washer at left, center, and right slots
+            if (sIdx === 0 || sIdx === midIdx || sIdx === totalSlots - 1) {
+              prims = prims.concat(this._buildBoxFaces3D(state, sxMm + 4, rl.y_mm - 3, 11.7, 6, 6, 2.2, "#E2E8F0", "#0F172A", 1, { hitType: "rail", uid: rl.id }));
+            }
+            sIdx++;
+          }
+          // EW35 End Clamps on Left & Right ends of DIN rail
+          prims = prims.concat(this._buildBoxFaces3D(state, rl.x_start_mm + 1, rl.y_mm - 21, 11.5, 9, 42, 12, "#94A3B8", "#1E293B", 1, { hitType: "rail", uid: rl.id }));
+          prims = prims.concat(this._buildBoxFaces3D(state, rl.x_end_mm - 10, rl.y_mm - 21, 11.5, 9, 42, 12, "#94A3B8", "#1E293B", 1, { hitType: "rail", uid: rl.id }));
+        }
       }
     }
 
@@ -2232,7 +2333,7 @@
       ctx.restore();
     }
 
-    // 3. DIN Rails
+    // 3. Realistic Slotted TS35 Omega DIN Rails (2D CAD with punched oblong holes, flanges, bolts & EW35 clamps)
     if (state.layers.rails) {
       for (var r = 0; r < state.rails.length; r++) {
         var rl = state.rails[r];
@@ -2240,26 +2341,73 @@
         var rPt = this._plateToScreen2D(state, rl.x_start_mm, rl.y_mm + 17.5);
         var rw = (rl.x_end_mm - rl.x_start_mm) * tr.scale;
         var rh = 35 * tr.scale;
+        var lipH = 5 * tr.scale;
         this.hitBoxes.push({ type: "rail", uid: rl.id, x1: rPt.sx, y1: rPt.sy, x2: rPt.sx + rw, y2: rPt.sy + rh });
         ctx.save();
-        ctx.fillStyle = isSelR2 ? "#1E40AF" : "#334155";
+        // Top & bottom Omega flanges
+        ctx.fillStyle = isSelR2 ? "#0284C7" : "#475569";
+        ctx.fillRect(rPt.sx, rPt.sy, rw, rh);
+        // Brushed galvanized central bridge
+        ctx.fillStyle = isSelR2 ? "#1D4ED8" : "#64748B";
+        ctx.fillRect(rPt.sx, rPt.sy + lipH, rw, rh - 2 * lipH);
         ctx.strokeStyle = isSelR2 ? "#38BDF8" : "#CBD5E1";
         ctx.lineWidth = isSelR2 ? 2.5 : 1;
-        ctx.fillRect(rPt.sx, rPt.sy, rw, rh);
         ctx.strokeRect(rPt.sx, rPt.sy, rw, rh);
         ctx.beginPath();
-        ctx.setLineDash([4, 4]);
-        ctx.strokeStyle = isSelR2 ? "#7DD3FC" : "rgba(56, 189, 248, 0.35)";
-        ctx.moveTo(rPt.sx, rPt.sy + rh / 2);
-        ctx.lineTo(rPt.sx + rw, rPt.sy + rh / 2);
+        ctx.moveTo(rPt.sx, rPt.sy + lipH);
+        ctx.lineTo(rPt.sx + rw, rPt.sy + lipH);
+        ctx.moveTo(rPt.sx, rPt.sy + rh - lipH);
+        ctx.lineTo(rPt.sx + rw, rPt.sy + rh - lipH);
         ctx.stroke();
+
+        // Oblong punch slots every 25 mm + M5 fixing bolts + EW35 end clamps
+        var railLenMm = rl.x_end_mm - rl.x_start_mm;
+        var slotWpx = 14 * tr.scale;
+        var slotHpx = 6 * tr.scale;
+        if (slotWpx >= 3 && slotHpx >= 2) {
+          var sFirst = rl.x_start_mm + 14;
+          var sLast = rl.x_end_mm - 28;
+          var nSlots = Math.floor((sLast - sFirst) / 25) + 1;
+          var midS = Math.floor(nSlots / 2);
+          var idxS = 0;
+          for (var xm = sFirst; xm <= sLast; xm += 25) {
+            var slPt = this._plateToScreen2D(state, xm, rl.y_mm + 3);
+            var rxSl = slotWpx, rySl = slotHpx, rad = Math.min(rySl / 2, rxSl / 2);
+            ctx.beginPath();
+            if (ctx.roundRect) {
+              ctx.roundRect(slPt.sx, slPt.sy, rxSl, rySl, rad);
+            } else {
+              ctx.rect(slPt.sx, slPt.sy, rxSl, rySl);
+            }
+            ctx.fillStyle = "#0F172A";
+            ctx.fill();
+            ctx.strokeStyle = "#CBD5E1";
+            ctx.lineWidth = 0.7;
+            ctx.stroke();
+
+            if (idxS === 0 || idxS === midS || idxS === nSlots - 1) {
+              ctx.beginPath();
+              ctx.arc(slPt.sx + rxSl / 2, slPt.sy + rySl / 2, Math.max(2, rySl * 0.62), 0, Math.PI * 2);
+              ctx.fillStyle = "#E2E8F0";
+              ctx.fill();
+              ctx.strokeStyle = "#0F172A";
+              ctx.stroke();
+            }
+            idxS++;
+          }
+        }
+        // EW35 End clamps in 2D
+        var ewW = Math.max(2, 9 * tr.scale);
+        ctx.fillStyle = "#94A3B8";
+        ctx.fillRect(rPt.sx + 1 * tr.scale, rPt.sy - 3 * tr.scale, ewW, rh + 6 * tr.scale);
+        ctx.fillRect(rPt.sx + rw - ewW - 1 * tr.scale, rPt.sy - 3 * tr.scale, ewW, rh + 6 * tr.scale);
+
         if (rw >= 65 && rh >= 10) {
-          ctx.setLineDash([]);
-          ctx.fillStyle = isSelR2 ? "#E0F2FE" : "#CBD5E1";
+          ctx.fillStyle = isSelR2 ? "#E0F2FE" : "#F8FAFC";
           ctx.font = "bold 9px Consolas,monospace";
           ctx.textAlign = "left";
           ctx.textBaseline = "middle";
-          ctx.fillText(rl.id + " (" + Math.round(rl.x_end_mm - rl.x_start_mm) + "mm)", rPt.sx + 5, rPt.sy + rh / 2);
+          ctx.fillText(rl.id + " TS35 (" + Math.round(railLenMm) + "mm)", rPt.sx + ewW + 6, rPt.sy + rh / 2);
         }
         ctx.restore();
       }
@@ -2360,12 +2508,26 @@
           ctx.fillRect(cp.sx, cp.sy + ch * 0.06, cw, Math.max(2, ch * 0.08));
           if (spec.category === "mcb" || spec.category === "rccb") {
             var p2d = Math.min(4, Math.max(1, spec.poles || 1));
-            for (var mp2 = 1; mp2 < p2d; mp2++) {
-              ctx.fillStyle = "#94A3B8";
-              ctx.fillRect(cp.sx + (cw * mp2) / p2d - 0.5, cp.sy + 2, 1, ch - 4);
+            for (var mp2 = 0; mp2 < p2d; mp2++) {
+              if (mp2 > 0) {
+                ctx.fillStyle = "#94A3B8";
+                ctx.fillRect(cp.sx + (cw * mp2) / p2d - 0.5, cp.sy + 2, 1, ch - 4);
+              }
+              if (cw >= 12) {
+                var sx2d = cp.sx + cw * ((mp2 + 0.5) / p2d);
+                ctx.beginPath();
+                ctx.arc(sx2d, cp.sy + ch * 0.16, Math.max(1.5, cw * 0.07 / p2d), 0, Math.PI * 2);
+                ctx.arc(sx2d, cp.sy + ch * 0.84, Math.max(1.5, cw * 0.07 / p2d), 0, Math.PI * 2);
+                ctx.fillStyle = "#B45309";
+                ctx.fill();
+              }
             }
+            ctx.fillStyle = "#EF4444";
+            ctx.fillRect(cp.sx + cw * 0.16, cp.sy + ch * 0.31, cw * 0.25, Math.max(2, ch * 0.05));
+            ctx.fillStyle = "#22C55E";
+            ctx.fillRect(cp.sx + cw * 0.56, cp.sy + ch * 0.31, cw * 0.25, Math.max(2, ch * 0.05));
             ctx.fillStyle = "#0F172A";
-            ctx.fillRect(cp.sx + cw * 0.18, cp.sy + ch * 0.42, cw * 0.64, ch * 0.16);
+            ctx.fillRect(cp.sx + cw * 0.16, cp.sy + ch * 0.42, cw * 0.68, ch * 0.16);
           } else if (colors.isCt) {
             ctx.fillStyle = "#CBD5E1";
             ctx.fillRect(cp.sx + cw * 0.08, cp.sy + ch * 0.03, cw * 0.84, ch * 0.16);

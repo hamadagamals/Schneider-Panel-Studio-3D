@@ -38,9 +38,9 @@
         <label for="encSelect" id="lblEnc">الدولاب:</label>
         <select id="encSelect"></select>
 
-        <button class="btn btn-sm" id="btnCustomEnc" title="تحديد مقاس دولاب مخصص بالمليمتر">📐 مقاس مخصص</button>
-        <button class="btn btn-sm" id="btnUndo" title="تراجع Undo">↶ تراجع</button>
-        <button class="btn btn-sm" id="btnRedo" title="إعادة Redo">↷ إعادة</button>
+        <button class="btn btn-sm" id="btnCustomEnc" title="تحديد مقاس دولاب تفصيل أو ستاندرد (W × H × D mm)">📐 مقاس مخصص</button>
+        <button class="btn btn-sm" id="btnUndo" title="تراجع عن الخطوة الأخيرة (Ctrl+Z)">↶ تراجع</button>
+        <button class="btn btn-sm" id="btnRedo" title="إعادة الخطوة (Ctrl+Y)">↷ إعادة</button>
         <button class="btn btn-sm btn-schneider" id="btnAutoOrg" title="تنظيم تلقائي ومنع التصادمات">⚡ تنظيم تلقائي</button>
 
         <select id="exportSelect" title="تصدير فوري للأوتوكاد وإكسل والصور">
@@ -103,6 +103,11 @@
             <button class="btn btn-sm" id="btnToolDuct" data-tool="duct" title="اضغط نقطتين لرسم مجرى أسلاك أفقي أو رأسي (Esc للإلغاء)">🗂 + مجرى أسلاك</button>
             <button class="btn btn-sm" id="btnToolTrace" data-tool="trace">🔍 تتبع السلك</button>
             <button class="btn btn-sm btn-danger" id="btnDeleteSelected" title="حذف العنصر أو البارة المحددة (Delete)">🗑 حذف</button>
+            <select id="defaultMountSelect" title="طريقة تثبيت القواطع عند إضافتها: تلقائي / على DIN Rail / على البليتة مباشرة" style="max-width:170px;">
+              <option value="auto" selected>🔩 التثبيت: تلقائي</option>
+              <option value="din">📏 على بارة DIN Rail</option>
+              <option value="plate_direct">🪧 على البليتة مباشرة</option>
+            </select>
           </div>
 
           <div class="toolbar-group">
@@ -411,8 +416,18 @@
   <div class="modal-backdrop" id="customEncModal">
     <div class="modal-card" style="width:min(420px,92vw);">
       <div class="modal-header">
-        <strong style="color:var(--schneider);">📐 تحديد مقاس الدولاب (W × H × D mm)</strong>
+        <strong style="color:var(--schneider);">📐 تحديد مقاس الدولاب — ستاندرد أو تفصيل (W × H × D mm)</strong>
         <button class="btn btn-sm" id="btnCloseEnc">✕</button>
+      </div>
+      <div style="font-size:11px; color:var(--muted); margin-bottom:6px;">مقاسات ستاندرد سريعة (أو اكتب المقاس التفصيلي بالأسفل):</div>
+      <div id="encPresetChips" style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:10px;">
+        <button type="button" class="btn btn-sm enc-quick-btn" data-w="400" data-h="600" data-d="200">400×600×200</button>
+        <button type="button" class="btn btn-sm enc-quick-btn" data-w="600" data-h="800" data-d="250">600×800×250</button>
+        <button type="button" class="btn btn-sm enc-quick-btn" data-w="800" data-h="1000" data-d="300">800×1000×300</button>
+        <button type="button" class="btn btn-sm enc-quick-btn" data-w="800" data-h="1200" data-d="400">800×1200×400</button>
+        <button type="button" class="btn btn-sm enc-quick-btn" data-w="800" data-h="2000" data-d="600">800×2000×600</button>
+        <button type="button" class="btn btn-sm enc-quick-btn" data-w="1000" data-h="2000" data-d="600">1000×2000×600</button>
+        <button type="button" class="btn btn-sm enc-quick-btn" data-w="1200" data-h="2000" data-d="800">1200×2000×800</button>
       </div>
       <div class="field-row"><span>العرض Width (mm):</span><input type="number" id="encW" value="800" min="350" max="2400" /></div>
       <div class="field-row"><span>الارتفاع Height (mm):</span><input type="number" id="encH" value="1600" min="450" max="2400" /></div>

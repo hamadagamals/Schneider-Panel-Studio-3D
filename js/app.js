@@ -289,42 +289,58 @@
       var c = ROOT.State.findCompByUid(sel.uid);
       var s = c ? ROOT.State.getCompSpec(c) : null;
       if (!c || !s) return;
+      var curMount = ROOT.State.getEffectiveMountMode(c, s);
+      var mountVal = (c.mount_plane || "plate") === "inner_door" ? "inner_door" : (curMount === "plate_direct" ? "plate_direct" : "din");
       body.innerHTML =
         '<div class="form-box"><h4>🎛️ الجهاز: ' + escapeHtml(c.tag) + ' (' + escapeHtml(s.part_number) + ')</h4>' +
         '<div style="display:flex; gap:8px; align-items:center; margin-bottom:8px;">' +
         '<img src="' + ROOT.Catalog.generateComponentSvgDataUri(s) + '" style="width:46px;height:46px;border-radius:6px;background:#090e1a;border:1px solid var(--border);object-fit:contain;" />' +
         '<div style="font-size:11px; color:var(--muted);">' + escapeHtml(s.series) + '<br/><b>' + s.width_mm + '×' + s.height_mm + '×' + s.depth_mm + ' mm</b> | ' + s.rated_amps + 'A</div></div>' +
         '<div class="field-row"><span>الرمز Tag:</span><input type="text" id="insTag" value="' + escapeHtml(c.tag) + '"/></div>' +
-        '<div class="field-row"><span>مستوى التركيب:</span><select id="insMountPlane">' +
-        '<option value="plate"' + (c.mount_plane !== "inner_door" ? ' selected' : '') + '>البليتة (Backplate)</option>' +
-        '<option value="inner_door"' + (c.mount_plane === "inner_door" ? ' selected' : '') + '>الباب الداخلي (التقفيلة)</option>' +
+        '<div class="field-row"><span>طريقة ومستوى التركيب:</span><select id="insMountMode">' +
+        '<option value="din"' + (mountVal === "din" ? ' selected' : '') + '>على بارة DIN Rail (أوميجا 35mm)</option>' +
+        '<option value="plate_direct"' + (mountVal === "plate_direct" ? ' selected' : '') + '>على البليتة مباشرة (Plate M4/M6)</option>' +
+        '<option value="inner_door"' + (mountVal === "inner_door" ? ' selected' : '') + '>الباب الداخلي (التقفيلة)</option>' +
         '</select></div>' +
         '<div class="field-row"><span>X (mm):</span><input type="number" id="insX" value="' + c.x_mm + '"/></div>' +
         '<div class="field-row"><span>Y (mm):</span><input type="number" id="insY" value="' + c.y_mm + '"/></div>' +
         '<div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:8px;">' +
         '<button class="btn btn-sm btn-schneider" id="btnInsApply">✓ حفظ</button>' +
-        '<button class="btn btn-sm" id="btnInsSnap">🧲 التقاط DIN Rail</button>' +
+        '<button class="btn btn-sm" id="btnInsSnap">🧲 تثبيت على DIN</button>' +
+        '<button class="btn btn-sm" id="btnInsPlate">🪧 تثبيت على البليتة</button>' +
         '<button class="btn btn-sm" id="btnInsTrace">🔍 تتبع أسلاكه</button>' +
         '<button class="btn btn-sm" id="btnInsDup">⧉ تكرار</button>' +
         '<button class="btn btn-sm btn-danger" id="btnInsDel">🗑 حذف</button>' +
         '</div></div>';
 
-      $("insMountPlane").onchange = function () {
-        ROOT.State.updateComponentProperties(c.uid, { mount_plane: $("insMountPlane").value });
-        setStatus("تم نقل " + c.tag + " إلى " + ($("insMountPlane").value === "inner_door" ? "الباب الداخلي (التقفيلة)" : "البليتة"));
-      };
+      function applyMountChoice(val) {
+        if (val === "inner_door") {
+          ROOT.State.updateComponentProperties(c.uid, { mount_plane: "inner_door" });
+          setStatus("تم نقل " + c.tag + " إلى الباب الداخلي (التقفيلة)");
+        } else if (val === "plate_direct") {
+          ROOT.State.updateComponentProperties(c.uid, { mount_plane: "plate", mount_mode: "plate_direct" });
+          setStatus("تم تثبيت " + c.tag + " مباشرة على البليتة بمسامير (M4/M6)");
+        } else {
+          ROOT.State.updateComponentProperties(c.uid, { mount_plane: "plate", mount_mode: "din" });
+          setStatus("تم تثبيت " + c.tag + " على بارة DIN Rail 35mm");
+        }
+      }
+      $("insMountMode").onchange = function () { applyMountChoice($("insMountMode").value); };
       $("btnInsApply").onclick = function () {
+        var mv = $("insMountMode").value;
         ROOT.State.updateComponentProperties(c.uid, {
           tag: $("insTag").value,
           x_mm: parseFloat($("insX").value),
           y_mm: parseFloat($("insY").value),
-          mount_plane: $("insMountPlane").value
+          mount_plane: mv === "inner_door" ? "inner_door" : "plate",
+          mount_mode: mv === "inner_door" ? undefined : mv
         });
       };
       $("btnInsSnap").onclick = function () {
         ROOT.State.snapComponentToNearestRail(c.uid);
-        setStatus("تم محاذاة " + c.tag + " على سنتر الـ DIN Rail بالملي");
+        setStatus("تم محاذاة " + c.tag + " على سنتر بارة DIN Rail بالملي");
       };
+      $("btnInsPlate").onclick = function () { applyMountChoice("plate_direct"); };
       $("btnInsTrace").onclick = function () { ROOT.State.traceSelection("component", c.uid); };
       $("btnInsDup").onclick = function () { ROOT.State.duplicateComponent(c.uid); };
       $("btnInsDel").onclick = function () { ROOT.State.deleteSelected(); };
@@ -760,10 +776,35 @@
     }
 
     var encSel = $("encSelect");
-    if (encSel && state.enclosure) encSel.value = state.enclosure.part_number;
+    if (encSel && state.enclosure) {
+      var prevCustomOpt = encSel.querySelector("option[data-custom-enc='1']");
+      if (prevCustomOpt) encSel.removeChild(prevCustomOpt);
+      var existsInStd = false;
+      for (var eo = 0; eo < encSel.options.length; eo++) {
+        if (encSel.options[eo].value === state.enclosure.part_number) { existsInStd = true; break; }
+      }
+      if (!existsInStd) {
+        var cOpt = document.createElement("option");
+        cOpt.value = state.enclosure.part_number;
+        cOpt.setAttribute("data-custom-enc", "1");
+        cOpt.textContent = "مخصص: " + state.enclosure.width_mm + "×" + state.enclosure.height_mm + "×" + state.enclosure.depth_mm + " mm";
+        encSel.appendChild(cOpt);
+      }
+      encSel.value = state.enclosure.part_number;
+      if ($("btnCustomEnc")) {
+        $("btnCustomEnc").textContent = "📐 تفصيل (" + state.enclosure.width_mm + "×" + state.enclosure.height_mm + "×" + state.enclosure.depth_mm + ")";
+      }
+    }
+    if ($("defaultMountSelect") && ROOT.State.getDefaultMountMode) {
+      $("defaultMountSelect").value = ROOT.State.getDefaultMountMode();
+    }
     $("codingSchemeSelect").value = state.codingScheme;
+    var uCnt = ROOT.State.getUndoCount ? ROOT.State.getUndoCount() : 0;
+    var rCnt = ROOT.State.getRedoCount ? ROOT.State.getRedoCount() : 0;
     $("btnUndo").disabled = !ROOT.State.canUndo();
     $("btnRedo").disabled = !ROOT.State.canRedo();
+    $("btnUndo").textContent = "↶ تراجع" + (uCnt > 0 ? " (" + uCnt + ")" : "");
+    $("btnRedo").textContent = "↷ إعادة" + (rCnt > 0 ? " (" + rCnt + ")" : "");
     document.querySelectorAll("[data-layer]").forEach(function (chk) {
       var k = chk.getAttribute("data-layer");
       if (state.layers.hasOwnProperty(k)) chk.checked = !!state.layers[k];
@@ -837,7 +878,10 @@
 
     global.addEventListener("resize", function () { engine.resize(); });
 
-    ROOT.State.subscribe(function (st) { refreshAllUI(st); });
+    ROOT.State.subscribe(function (st, reason) {
+      refreshAllUI(st);
+      if (reason === "change_enclosure" && engine) engine.fitView();
+    });
     refreshAllUI(ROOT.State.get());
 
     // View mode buttons
@@ -935,14 +979,31 @@
     });
 
     // Topbar actions
-    $("presetSelect").addEventListener("change", function () { ROOT.State.loadPreset(this.value); });
+    $("presetSelect").addEventListener("change", function () { ROOT.State.loadPreset(this.value); this.blur(); });
     $("encSelect").addEventListener("change", function () {
       var pn = this.value;
       var enc = ROOT.Catalog.ENCLOSURES.filter(function (e) { return e.part_number === pn; })[0];
-      if (enc) ROOT.State.changeEnclosure(enc);
+      if (enc) {
+        ROOT.State.changeEnclosure(enc);
+        setStatus("تم تغيير الدولاب إلى " + enc.series + " (Ctrl+Z للتراجع)");
+      }
+      this.blur();
     });
-    $("btnUndo").addEventListener("click", function () { ROOT.State.undo(); });
-    $("btnRedo").addEventListener("click", function () { ROOT.State.redo(); });
+    if ($("defaultMountSelect")) {
+      $("defaultMountSelect").addEventListener("change", function () {
+        if (ROOT.State.setDefaultMountMode) ROOT.State.setDefaultMountMode(this.value);
+        setStatus(this.value === "plate_direct"
+          ? "تم تفعيل التثبيت المباشر على البليتة (بدون أوميجا DIN) للقطع الجديدة"
+          : (this.value === "din" ? "تم تفعيل التثبيت على بارة DIN Rail للقطع الجديدة" : "التثبيت التلقائي حسب مواصفة القطعة"));
+        this.blur();
+      });
+    }
+    $("btnUndo").addEventListener("click", function () {
+      if (ROOT.State.undo()) setStatus("↶ تم التراجع خطوة للخلف (متبقي " + ROOT.State.getUndoCount() + " خطوة)");
+    });
+    $("btnRedo").addEventListener("click", function () {
+      if (ROOT.State.redo()) setStatus("↷ تمت إعادة الخطوة (متبقي " + ROOT.State.getRedoCount() + " خطوة)");
+    });
     $("btnAutoOrg").addEventListener("click", function () {
       ROOT.State.autoOrganizePanel();
       setStatus("تم إعادة ترتيب اللوحة تلقائياً ومنع التصادمات بالكامل.");
@@ -1209,6 +1270,13 @@
     });
 
     // Custom enclosure modal
+    document.querySelectorAll(".enc-quick-btn").forEach(function (qb) {
+      qb.addEventListener("click", function () {
+        $("encW").value = qb.getAttribute("data-w");
+        $("encH").value = qb.getAttribute("data-h");
+        $("encD").value = qb.getAttribute("data-d");
+      });
+    });
     $("btnCustomEnc").addEventListener("click", function () {
       var cur = ROOT.State.get().enclosure;
       $("encW").value = cur.width_mm;
@@ -1227,6 +1295,7 @@
         series: "Custom " + w + "x" + h + "x" + d,
         width_mm: w, height_mm: h, depth_mm: d, ip_rating: "IP55", custom: true
       });
+      setStatus("تم تعديل مقاس اللوحة إلى " + w + "×" + h + "×" + d + " mm (Ctrl+Z للتراجع)");
       $("customEncModal").classList.remove("open");
     });
 
@@ -1329,9 +1398,28 @@
       });
     }
 
-    // Global Delete / Backspace / Esc / Space-Pan / Ctrl+Z / Arrow nudge shortcuts
+    // Global Delete / Backspace / Esc / Space-Pan / Ctrl+Z / Ctrl+Y / Arrow nudge shortcuts
     global.addEventListener("keydown", function (e) {
-      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
+      var ae = e.target;
+      var isTextTyping = ae && (ae.tagName === "TEXTAREA" || ae.isContentEditable || (ae.tagName === "INPUT" && ae.type !== "checkbox" && ae.type !== "button" && ae.type !== "range"));
+      var isCtrl = e.ctrlKey || e.metaKey;
+      var keyCode = e.code || "";
+      var keyChar = (e.key || "").toLowerCase();
+
+      if (isCtrl && !e.altKey && !isTextTyping) {
+        if (!e.shiftKey && (keyCode === "KeyZ" || keyChar === "z")) {
+          e.preventDefault();
+          if (ROOT.State.undo()) setStatus("↶ تم التراجع خطوة للخلف (متبقي " + ROOT.State.getUndoCount() + " خطوة)");
+          return;
+        }
+        if (keyCode === "KeyY" || keyChar === "y" || (e.shiftKey && (keyCode === "KeyZ" || keyChar === "z"))) {
+          e.preventDefault();
+          if (ROOT.State.redo()) setStatus("↷ تمت إعادة الخطوة (متبقي " + ROOT.State.getRedoCount() + " خطوة)");
+          return;
+        }
+      }
+
+      if (isTextTyping || (ae && ae.tagName === "SELECT")) return;
       if (e.key === "Escape") {
         engine.cancelActiveTool();
         ROOT.State.setSelection(null);
@@ -1343,9 +1431,6 @@
       } else if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
         ROOT.State.deleteSelected();
-      } else if (e.ctrlKey && e.key.toLowerCase() === "z") {
-        e.preventDefault();
-        ROOT.State.undo();
       } else if (e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "ArrowLeft" || e.key === "ArrowRight") {
         var curSt = ROOT.State.get();
         if (!curSt.selection) return;
