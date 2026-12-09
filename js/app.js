@@ -876,6 +876,28 @@
       onToolChange: syncActiveToolButton
     });
 
+    var arController = ROOT.ARMode ? new ROOT.ARMode({
+      engine: engine,
+      onStatus: setStatus,
+      onToggle: function (isOn) {
+        if ($("btnViewAR")) {
+          if (isOn) $("btnViewAR").classList.add("active");
+          else $("btnViewAR").classList.remove("active");
+        }
+      }
+    }) : null;
+
+    if ($("btnViewAR") && arController) {
+      $("btnViewAR").addEventListener("click", function () { arController.toggle(); });
+    }
+    if ($("btnStudioLight")) {
+      $("btnStudioLight").addEventListener("click", function () {
+        engine.setStudioLight(!engine.studioLightBg);
+        this.classList.toggle("active", engine.studioLightBg);
+        setStatus(engine.studioLightBg ? "تم تفعيل خلفية الاستوديو الفاتحة (وضوح عالي)" : "تم العودة للخلفية الهندسية الداكنة");
+      });
+    }
+
     global.addEventListener("resize", function () { engine.resize(); });
 
     ROOT.State.subscribe(function (st, reason) {
@@ -887,6 +909,7 @@
     // View mode buttons
     document.querySelectorAll("[data-view]").forEach(function (btn) {
       btn.addEventListener("click", function () {
+        if (arController && arController.active && btn.getAttribute("data-view") === "sld") arController.stop();
         document.querySelectorAll("[data-view]").forEach(function (b) { b.classList.remove("active"); });
         btn.classList.add("active");
         engine.setViewMode(btn.getAttribute("data-view"));

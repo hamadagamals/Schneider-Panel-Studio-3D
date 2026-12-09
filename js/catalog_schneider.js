@@ -570,6 +570,7 @@
       manufacturer: "Schneider Electric",
       series: "TeSys GV2ME14 6-10A Motor CB",
       category: "overload",
+      visual_style: "rotary_mpcb",
       poles: 3,
       rated_amps: 10,
       icu_ka: 100,
@@ -591,6 +592,7 @@
       manufacturer: "Schneider Electric",
       series: "TeSys GV2ME20 13-18A Motor CB",
       category: "overload",
+      visual_style: "rotary_mpcb",
       poles: 3,
       rated_amps: 18,
       icu_ka: 15,
@@ -1064,6 +1066,160 @@
       rated_voltage_v: "PE DIN Rail Grounded",
       breaking_curve: "Green/Yellow Protective Earth",
       mounting_note: "Snap-clamps directly to DIN Rail PE"
+    },
+    {
+      part_number: "VPR-2P-80A",
+      manufacturer: "Schneider Electric",
+      series: "Dual LED Volt/Amp Protector 230V 80A",
+      category: "meter",
+      visual_style: "led_vpr_80a",
+      poles: 2,
+      rated_amps: 80,
+      icu_ka: 10,
+      width_mm: 36,
+      height_mm: 85,
+      depth_mm: 66,
+      din_rail: true,
+      heat_loss_watts: 1.8,
+      arc_clearance_top_mm: 20,
+      min_cable_bend_mm: 50,
+      line_terminal_offset_mm: [18.0, 77.0, 22.0],
+      load_terminal_offset_mm: [18.0, 8.0, 22.0],
+      rated_voltage_v: "230V AC 50/60Hz",
+      breaking_curve: "Over/Under Voltage & Current Relay",
+      mounting_note: "35mm DIN Rail, 2-Module 36mm"
+    },
+    {
+      part_number: "LGYT-N-12",
+      manufacturer: "Schneider Electric",
+      series: "Neutral Brass Terminal Bar 12-Way (N)",
+      category: "terminal",
+      visual_style: "brass_bar_n",
+      poles: 1,
+      rated_amps: 100,
+      icu_ka: 0,
+      width_mm: 160,
+      height_mm: 22,
+      depth_mm: 22,
+      din_rail: false,
+      heat_loss_watts: 0.5,
+      arc_clearance_top_mm: 10,
+      min_cable_bend_mm: 35,
+      line_terminal_offset_mm: [80.0, 11.0, 18.0],
+      load_terminal_offset_mm: [80.0, 11.0, 18.0],
+      rated_voltage_v: "400V AC Neutral",
+      breaking_curve: "Machined Brass Busbar + 12 Screws",
+      mounting_note: "Backplate Top/Bottom Screw Mount"
+    },
+    {
+      part_number: "LGYT-PE-12",
+      manufacturer: "Schneider Electric",
+      series: "Earth Brass Terminal Bar 12-Way (PE)",
+      category: "terminal",
+      visual_style: "brass_bar_pe",
+      poles: 1,
+      rated_amps: 100,
+      icu_ka: 0,
+      width_mm: 160,
+      height_mm: 22,
+      depth_mm: 22,
+      din_rail: false,
+      heat_loss_watts: 0.2,
+      arc_clearance_top_mm: 10,
+      min_cable_bend_mm: 35,
+      line_terminal_offset_mm: [80.0, 11.0, 18.0],
+      load_terminal_offset_mm: [80.0, 11.0, 18.0],
+      rated_voltage_v: "PE Protective Earth",
+      breaking_curve: "Machined Brass Busbar + 12 Screws",
+      mounting_note: "Backplate Top/Bottom Screw Mount"
+    },
+    {
+      part_number: "A9XPH312",
+      manufacturer: "Schneider Electric",
+      series: "Acti9 3P Comb Busbar 12-Mod (100A)",
+      category: "terminal",
+      visual_style: "comb_busbar",
+      poles: 3,
+      rated_amps: 100,
+      icu_ka: 0,
+      width_mm: 216,
+      height_mm: 20,
+      depth_mm: 16,
+      din_rail: false,
+      heat_loss_watts: 0.9,
+      arc_clearance_top_mm: 10,
+      min_cable_bend_mm: 25,
+      line_terminal_offset_mm: [108.0, 10.0, 14.0],
+      load_terminal_offset_mm: [108.0, 10.0, 14.0],
+      rated_voltage_v: "415V AC Comb Bridge",
+      breaking_curve: "Orange End-Cap Insulated Copper Comb",
+      mounting_note: "Direct Terminal Bridge over MCBs"
+    },
+    {
+      part_number: "WAGO-221-413",
+      manufacturer: "Schneider Electric",
+      series: "Compact 3-Way Lever Connector (32A)",
+      category: "terminal",
+      visual_style: "wago_lever",
+      poles: 3,
+      rated_amps: 32,
+      icu_ka: 0,
+      width_mm: 24,
+      height_mm: 22,
+      depth_mm: 12,
+      din_rail: false,
+      heat_loss_watts: 0.2,
+      arc_clearance_top_mm: 8,
+      min_cable_bend_mm: 20,
+      line_terminal_offset_mm: [12.0, 18.0, 10.0],
+      load_terminal_offset_mm: [12.0, 4.0, 10.0],
+      rated_voltage_v: "450V AC",
+      breaking_curve: "Orange Lever Cage Clamp",
+      mounting_note: "Free/Plate Splicing Block"
+    },
+    {
+      part_number: "FLEX-CONDUIT-25",
+      manufacturer: "Schneider Electric",
+      series: "Corrugated Conduit Sleeve Ø25mm",
+      category: "terminal",
+      visual_style: "flex_conduit",
+      poles: 1,
+      rated_amps: 0,
+      icu_ka: 0,
+      width_mm: 28,
+      height_mm: 80,
+      depth_mm: 28,
+      din_rail: false,
+      heat_loss_watts: 0,
+      arc_clearance_top_mm: 5,
+      min_cable_bend_mm: 30,
+      line_terminal_offset_mm: [14.0, 72.0, 18.0],
+      load_terminal_offset_mm: [14.0, 8.0, 18.0],
+      rated_voltage_v: "Cable Entry Conduit",
+      breaking_curve: "Ribbed PVC Orange Conduit",
+      mounting_note: "Top/Bottom Enclosure Entry"
+    },
+    {
+      part_number: "MS132-16",
+      manufacturer: "ABB",
+      series: "MS132-16 Rotary Motor Starter (10-16A)",
+      category: "overload",
+      visual_style: "rotary_mpcb",
+      poles: 3,
+      rated_amps: 16,
+      icu_ka: 100,
+      width_mm: 45,
+      height_mm: 90,
+      depth_mm: 86.75,
+      din_rail: true,
+      heat_loss_watts: 5.8,
+      arc_clearance_top_mm: 25,
+      min_cable_bend_mm: 60,
+      line_terminal_offset_mm: [22.5, 81.0, 26.0],
+      load_terminal_offset_mm: [22.5, 9.0, 26.0],
+      rated_voltage_v: "690V AC",
+      breaking_curve: "Rotary ON/OFF Class 10",
+      mounting_note: "35mm DIN Rail, Rotary Handle"
     },
 
     // --- Reference Multi-Brand (ABB / Siemens) for compatibility with AIENGPANEL ---
@@ -1585,6 +1741,14 @@
       if (singleMatch) {
         reqW = parseFloat(singleMatch[1]);
         reqT = parseFloat(singleMatch[2]);
+      } else if (mVs === "led_vpr_80a") {
+        body += '<rect x="24" y="10" width="48" height="76" rx="4" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>';
+        body += '<rect x="28" y="20" width="40" height="16" rx="2" fill="#0F172A"/>';
+        body += '<text x="48" y="32" text-anchor="middle" font-size="11" font-family="monospace" font-weight="bold" fill="#EF4444">230</text>';
+        body += '<rect x="28" y="39" width="40" height="16" rx="2" fill="#0F172A"/>';
+        body += '<text x="48" y="51" text-anchor="middle" font-size="11" font-family="monospace" font-weight="bold" fill="#22C55E">80.0</text>';
+        body += '<rect x="24" y="14" width="48" height="4" fill="#EF4444"/>';
+        body += '<rect x="36" y="62" width="24" height="10" rx="2" fill="#1E293B"/>';
       } else {
         var ampMatch = txt.match(/(\d+(?:\.\d+)?)\s*a\b/);
         if (ampMatch) {
@@ -1644,6 +1808,14 @@
       body += '<rect x="' + (48 - bodyW * 0.36) + '" y="39" width="' + (bodyW * 0.72) + '" height="14" rx="2" fill="#1E293B"/>';
       if (cat === "rccb") {
         body += '<rect x="' + (startX + 4) + '" y="26" width="12" height="8" rx="1" fill="#F59E0B"/>';
+      } else if (mVs === "led_vpr_80a") {
+        body += '<rect x="24" y="10" width="48" height="76" rx="4" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>';
+        body += '<rect x="28" y="20" width="40" height="16" rx="2" fill="#0F172A"/>';
+        body += '<text x="48" y="32" text-anchor="middle" font-size="11" font-family="monospace" font-weight="bold" fill="#EF4444">230</text>';
+        body += '<rect x="28" y="39" width="40" height="16" rx="2" fill="#0F172A"/>';
+        body += '<text x="48" y="51" text-anchor="middle" font-size="11" font-family="monospace" font-weight="bold" fill="#22C55E">80.0</text>';
+        body += '<rect x="24" y="14" width="48" height="4" fill="#EF4444"/>';
+        body += '<rect x="36" y="62" width="24" height="10" rx="2" fill="#1E293B"/>';
       } else {
         body += '<rect x="' + (startX + 4) + '" y="26" width="8" height="4" fill="#DC2626"/>';
       }
@@ -1681,7 +1853,15 @@
           body += '<circle cx="44" cy="64" r="3.5" fill="#0F172A" stroke="#DCFCE7" stroke-width="0.8"/>';
           body += '<circle cx="55" cy="64" r="3.5" fill="#0F172A" stroke="#DCFCE7" stroke-width="0.8"/>';
           body += '<circle cx="69" cy="64" r="3.8" fill="#FACC15" stroke="#0F172A" stroke-width="0.8"/>';
-        } else {
+        } else if (mVs === "led_vpr_80a") {
+        body += '<rect x="24" y="10" width="48" height="76" rx="4" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>';
+        body += '<rect x="28" y="20" width="40" height="16" rx="2" fill="#0F172A"/>';
+        body += '<text x="48" y="32" text-anchor="middle" font-size="11" font-family="monospace" font-weight="bold" fill="#EF4444">230</text>';
+        body += '<rect x="28" y="39" width="40" height="16" rx="2" fill="#0F172A"/>';
+        body += '<text x="48" y="51" text-anchor="middle" font-size="11" font-family="monospace" font-weight="bold" fill="#22C55E">80.0</text>';
+        body += '<rect x="24" y="14" width="48" height="4" fill="#EF4444"/>';
+        body += '<rect x="36" y="62" width="24" height="10" rx="2" fill="#1E293B"/>';
+      } else {
           body += '<rect x="21" y="57" width="52" height="15" rx="2" fill="#1F2937" stroke="#475569"/>';
           body += '<circle cx="33" cy="64.5" r="4" fill="#0F172A" stroke="#94A3B8" stroke-width="0.9"/>';
           body += '<circle cx="48" cy="64.5" r="4" fill="#0F172A" stroke="#94A3B8" stroke-width="0.9"/>';
@@ -1727,11 +1907,27 @@
           body += '<circle cx="42" cy="71" r="3.5" fill="#2563EB" stroke="#0F172A" stroke-width="0.8"/>';
           body += '<circle cx="53" cy="71" r="3.5" fill="#2563EB" stroke="#0F172A" stroke-width="0.8"/>';
           body += '<circle cx="64" cy="71" r="3.5" fill="#2563EB" stroke="#0F172A" stroke-width="0.8"/>';
-        } else {
+        } else if (mVs === "led_vpr_80a") {
+        body += '<rect x="24" y="10" width="48" height="76" rx="4" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>';
+        body += '<rect x="28" y="20" width="40" height="16" rx="2" fill="#0F172A"/>';
+        body += '<text x="48" y="32" text-anchor="middle" font-size="11" font-family="monospace" font-weight="bold" fill="#EF4444">230</text>';
+        body += '<rect x="28" y="39" width="40" height="16" rx="2" fill="#0F172A"/>';
+        body += '<text x="48" y="51" text-anchor="middle" font-size="11" font-family="monospace" font-weight="bold" fill="#22C55E">80.0</text>';
+        body += '<rect x="24" y="14" width="48" height="4" fill="#EF4444"/>';
+        body += '<rect x="36" y="62" width="24" height="10" rx="2" fill="#1E293B"/>';
+      } else {
           body += '<rect x="21" y="60" width="54" height="23" rx="2" fill="#CBD5E1" stroke="#475569"/>';
           body += '<circle cx="38" cy="71" r="4.5" fill="#0F172A" stroke="#64748B" stroke-width="1"/>';
           body += '<circle cx="56" cy="71" r="4.5" fill="#0F172A" stroke="#64748B" stroke-width="1"/>';
         }
+      } else if (mVs === "led_vpr_80a") {
+        body += '<rect x="24" y="10" width="48" height="76" rx="4" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>';
+        body += '<rect x="28" y="20" width="40" height="16" rx="2" fill="#0F172A"/>';
+        body += '<text x="48" y="32" text-anchor="middle" font-size="11" font-family="monospace" font-weight="bold" fill="#EF4444">230</text>';
+        body += '<rect x="28" y="39" width="40" height="16" rx="2" fill="#0F172A"/>';
+        body += '<text x="48" y="51" text-anchor="middle" font-size="11" font-family="monospace" font-weight="bold" fill="#22C55E">80.0</text>';
+        body += '<rect x="24" y="14" width="48" height="4" fill="#EF4444"/>';
+        body += '<rect x="36" y="62" width="24" height="10" rx="2" fill="#1E293B"/>';
       } else {
         var bodyFill = isCvs ? "#CBD5E1" : "#273244";
         var bodyStroke = "#64748B";
@@ -1748,7 +1944,15 @@
         if ((comp.series || "").indexOf("ETS") >= 0 || (comp.series || "").indexOf("MicroLogic") >= 0) {
           body += '<rect x="27" y="67" width="24" height="10" rx="1.5" fill="#0F172A" stroke="#3DCD58" stroke-width="0.9"/>';
           body += '<circle cx="33" cy="72" r="2.2" fill="#3DCD58"/><circle cx="43" cy="72" r="2.2" fill="#38BDF8"/>';
-        } else {
+        } else if (mVs === "led_vpr_80a") {
+        body += '<rect x="24" y="10" width="48" height="76" rx="4" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>';
+        body += '<rect x="28" y="20" width="40" height="16" rx="2" fill="#0F172A"/>';
+        body += '<text x="48" y="32" text-anchor="middle" font-size="11" font-family="monospace" font-weight="bold" fill="#EF4444">230</text>';
+        body += '<rect x="28" y="39" width="40" height="16" rx="2" fill="#0F172A"/>';
+        body += '<text x="48" y="51" text-anchor="middle" font-size="11" font-family="monospace" font-weight="bold" fill="#22C55E">80.0</text>';
+        body += '<rect x="24" y="14" width="48" height="4" fill="#EF4444"/>';
+        body += '<rect x="36" y="62" width="24" height="10" rx="2" fill="#1E293B"/>';
+      } else {
           body += '<circle cx="35" cy="72" r="5" fill="#0F172A" stroke="#CBD5E1" stroke-width="1.2"/>';
         }
         body += '<circle cx="62" cy="72" r="3" fill="#EF4444"/>';
@@ -1774,6 +1978,14 @@
         body += '<circle cx="39" cy="48" r="9" fill="#0F172A" stroke="' + accent + '" stroke-width="1.5"/>';
         body += '<rect x="54" y="40" width="12" height="10" rx="2" fill="#2563EB"/>';
         body += '<rect x="54" y="54" width="12" height="10" rx="2" fill="#EF4444"/>';
+      } else if (mVs === "led_vpr_80a") {
+        body += '<rect x="24" y="10" width="48" height="76" rx="4" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>';
+        body += '<rect x="28" y="20" width="40" height="16" rx="2" fill="#0F172A"/>';
+        body += '<text x="48" y="32" text-anchor="middle" font-size="11" font-family="monospace" font-weight="bold" fill="#EF4444">230</text>';
+        body += '<rect x="28" y="39" width="40" height="16" rx="2" fill="#0F172A"/>';
+        body += '<text x="48" y="51" text-anchor="middle" font-size="11" font-family="monospace" font-weight="bold" fill="#22C55E">80.0</text>';
+        body += '<rect x="24" y="14" width="48" height="4" fill="#EF4444"/>';
+        body += '<rect x="36" y="62" width="24" height="10" rx="2" fill="#1E293B"/>';
       } else {
         body += '<rect x="33" y="34" width="30" height="24" rx="2" fill="#1E293B" stroke="#94A3B8"/>';
         body += '<rect x="41" y="40" width="14" height="12" fill="#0F172A"/>';
@@ -1818,6 +2030,14 @@
         body += '<text x="54" y="60" text-anchor="middle" font-size="9.5" font-family="monospace" font-weight="bold" fill="#EF4444">50.0</text>';
         body += '<rect x="22" y="68" width="52" height="4" fill="' + accent + '"/>';
         body += '<circle cx="34" cy="79" r="2.2" fill="#94A3B8"/><circle cx="48" cy="79" r="2.2" fill="#94A3B8"/><circle cx="62" cy="79" r="2.2" fill="#94A3B8"/>';
+      } else if (mVs === "led_vpr_80a") {
+        body += '<rect x="24" y="10" width="48" height="76" rx="4" fill="#F1F5F9" stroke="#94A3B8" stroke-width="2"/>';
+        body += '<rect x="28" y="20" width="40" height="16" rx="2" fill="#0F172A"/>';
+        body += '<text x="48" y="32" text-anchor="middle" font-size="11" font-family="monospace" font-weight="bold" fill="#EF4444">230</text>';
+        body += '<rect x="28" y="39" width="40" height="16" rx="2" fill="#0F172A"/>';
+        body += '<text x="48" y="51" text-anchor="middle" font-size="11" font-family="monospace" font-weight="bold" fill="#22C55E">80.0</text>';
+        body += '<rect x="24" y="14" width="48" height="4" fill="#EF4444"/>';
+        body += '<rect x="36" y="62" width="24" height="10" rx="2" fill="#1E293B"/>';
       } else {
         body += '<rect x="14" y="12" width="68" height="72" rx="4" fill="#1E293B" stroke="#64748B" stroke-width="2"/>';
         body += '<rect x="21" y="22" width="54" height="34" rx="2" fill="#0EA5E9" stroke="#38BDF8"/>';
@@ -1833,15 +2053,33 @@
       body += '<rect x="24" y="46" width="48" height="24" rx="2" fill="#0F172A"/>';
       body += '<text x="48" y="61" text-anchor="middle" font-size="8" font-family="sans-serif" font-weight="bold" fill="#E2E8F0">CONTROL</text>';
     } else {
-      // terminal
-      var pe = (comp.part_number || "").toUpperCase().indexOf("PE") >= 0;
-      var tColor = pe ? "#22C55E" : "#94A3B8";
-      body += '<rect x="22" y="16" width="52" height="64" rx="3" fill="' + tColor + '" stroke="#475569" stroke-width="2"/>';
-      for (var w = 0; w < 4; w++) {
-        var tx = 28 + w * 11;
-        body += '<line x1="' + tx + '" y1="16" x2="' + tx + '" y2="80" stroke="#334155" stroke-width="1"/>';
-        body += '<circle cx="' + (tx + 5) + '" cy="30" r="2.5" fill="#1E293B"/>';
-        body += '<circle cx="' + (tx + 5) + '" cy="66" r="2.5" fill="#1E293B"/>';
+      // terminal / brass bar / comb / wago / flex conduit
+      var tVs = comp.visual_style || "";
+      if (tVs === "brass_bar_n" || tVs === "brass_bar_pe") {
+        var bCol = tVs === "brass_bar_pe" ? "#22C55E" : "#3B82F6";
+        body += '<rect x="10" y="32" width="76" height="32" rx="4" fill="#D97706" stroke="#78350F" stroke-width="2"/>';
+        body += '<rect x="10" y="32" width="12" height="32" rx="2" fill="' + bCol + '"/><rect x="74" y="32" width="12" height="32" rx="2" fill="' + bCol + '"/>';
+        for (var bs = 0; bs < 5; bs++) body += '<circle cx="' + (27 + bs * 10.5) + '" cy="48" r="3" fill="#FEF3C7" stroke="#78350F"/>';
+      } else if (tVs === "comb_busbar") {
+        body += '<rect x="8" y="34" width="80" height="22" rx="3" fill="#F1F5F9" stroke="#64748B" stroke-width="1.5"/>';
+        body += '<rect x="8" y="34" width="10" height="22" rx="2" fill="#F97316"/><rect x="78" y="34" width="10" height="22" rx="2" fill="#F97316"/>';
+        for (var cb = 0; cb < 6; cb++) body += '<rect x="' + (22 + cb * 9) + '" y="56" width="4" height="10" fill="#D97706"/>';
+      } else if (tVs === "wago_lever") {
+        body += '<rect x="22" y="24" width="52" height="48" rx="4" fill="#94A3B8" stroke="#E2E8F0" stroke-width="2"/>';
+        for (var wl = 0; wl < 3; wl++) body += '<rect x="' + (27 + wl * 15) + '" y="28" width="11" height="24" rx="2" fill="#F97316"/>';
+      } else if (tVs === "flex_conduit") {
+        body += '<rect x="30" y="10" width="36" height="76" rx="4" fill="#EA580C" stroke="#7C2D12" stroke-width="2"/>';
+        for (var fc = 14; fc <= 80; fc += 7) body += '<line x1="30" y1="' + fc + '" x2="66" y2="' + fc + '" stroke="#FDBA74" stroke-width="2"/>';
+      } else {
+        var pe = (comp.part_number || "").toUpperCase().indexOf("PE") >= 0;
+        var tColor = pe ? "#22C55E" : "#94A3B8";
+        body += '<rect x="22" y="16" width="52" height="64" rx="3" fill="' + tColor + '" stroke="#475569" stroke-width="2"/>';
+        for (var w = 0; w < 4; w++) {
+          var tx = 28 + w * 11;
+          body += '<line x1="' + tx + '" y1="16" x2="' + tx + '" y2="80" stroke="#334155" stroke-width="1"/>';
+          body += '<circle cx="' + (tx + 5) + '" cy="30" r="2.5" fill="#1E293B"/>';
+          body += '<circle cx="' + (tx + 5) + '" cy="66" r="2.5" fill="#1E293B"/>';
+        }
       }
     }
 

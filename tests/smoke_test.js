@@ -53,7 +53,12 @@ for (const rel of [
 
 const PS = sandbox.PanelStudio;
 const all = PS.Catalog.getAllComponents();
-assert.strictEqual(all.length, 127, "Expected 127 catalog components");
+assert.strictEqual(all.length, 134, "Expected 134 catalog components");
+for (const sku of ["VPR-2P-80A", "LGYT-N-12", "LGYT-PE-12", "A9XPH312", "WAGO-221-413", "FLEX-CONDUIT-25", "MS132-16"]) {
+  const item = PS.Catalog.findComponent(sku);
+  assert.ok(item, `Expected realistic SKU ${sku}`);
+  assert.ok(PS.Catalog.generateComponentSvgDataUri(item).startsWith("data:image/svg+xml"), `Expected SVG thumb for ${sku}`);
+}
 const cvs2024 = all.filter((c) => c.catalog_source === "LVED210011EN-2024");
 assert.strictEqual(cvs2024.length, 29, "Expected 29 EasyPact CVS 2024 SKUs");
 const nsx2019 = all.filter((c) => c.catalog_source === "LVPED217032EN");
@@ -114,7 +119,7 @@ assert.ok(PS.Exporters.buildBomCsv(st).length > 100, "BOM CSV check");
 assert.ok(PS.Exporters.buildWireCutListCsv(st).length > 100, "WireCutList CSV check");
 assert.ok(PS.Exporters.buildCncDrillingCsv(st).length > 100, "CNC CSV check");
 assert.strictEqual(JSON.parse(PS.Exporters.buildAiEngPanelJson(st)).components.length, 32, "AIENGPANEL JSON count");
-assert.strictEqual(JSON.parse(PS.Exporters.buildUnifiedCatalogJson()).components.length, 127, "Unified catalog count");
+assert.strictEqual(JSON.parse(PS.Exporters.buildUnifiedCatalogJson()).components.length, 134, "Unified catalog count");
 
 // AI Copilot NSXm matching test
 const addXm = PS.AICopilot.executeLocalCommand("أضف قاطع NSXm160F");

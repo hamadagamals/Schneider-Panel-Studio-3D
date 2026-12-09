@@ -9,6 +9,8 @@
     this.cb = callbacks || {};
 
     this.viewMode = "3d"; // '3d' | '2d' | 'sld'
+    this.arMode = false;
+    this.studioLightBg = false;
     this.toolMode = "select"; // 'select' | 'orbit' | 'wire' | 'wire3p' | 'busbar' | 'trace'
     this.wirePhase = "L1";
     this.wireSizeMm2 = 4;
@@ -47,6 +49,7 @@
     this.wireEndHits = [];
     this.wireHitPaths = [];
     this.terminalHits = [];
+    this.floatingBtnHits = [];
     this.hoverTerminal = null;
     this.reconnectWire = null; // { uid, endSide }
     this._rafPending = false;
@@ -108,6 +111,17 @@
     this.ductDraft = null;
     this.hoverTerminal = null;
     this.reconnectWire = null;
+    this.render();
+  };
+
+  Engine.prototype.setArMode = function (enabled) {
+    this.arMode = !!enabled;
+    if (this.arMode && this.viewMode === "sld") this.viewMode = "3d";
+    this.render();
+  };
+
+  Engine.prototype.setStudioLight = function (enabled) {
+    this.studioLightBg = !!enabled;
     this.render();
   };
 
@@ -447,6 +461,35 @@
         self.cancelActiveTool();
         if (self.cb.onStatusMsg) self.cb.onStatusMsg("تم إلغاء الرسم والعودة لوضع التحديد");
         return;
+      }
+
+      // Floating action pill above selected component (DIN | Plate | Wire | Dup | Del)
+      if (e.button === 0 && self.floatingBtnHits && self.floatingBtnHits.length > 0) {
+        for (var fb = 0; fb < self.floatingBtnHits.length; fb++) {
+          var fh = self.floatingBtnHits[fb];
+          if (pt.x >= fh.x1 && pt.x <= fh.x2 && pt.y >= fh.y1 && pt.y <= fh.y2) {
+            var fc = ROOT.State.findCompByUid(fh.uid);
+            if (!fc) break;
+            if (fh.action === "din") {
+              ROOT.State.snapComponentToNearestRail(fc.uid);
+              if (self.cb.onStatusMsg) self.cb.onStatusMsg("تم تثبيت " + fc.tag + " على بارة DIN Rail");
+            } else if (fh.action === "plate") {
+              ROOT.State.updateComponentProperties(fc.uid, { mount_plane: "plate", mount_mode: "plate_direct" });
+              if (self.cb.onStatusMsg) self.cb.onStatusMsg("تم تثبيت " + fc.tag + " مباشرة على البليتة");
+            } else if (fh.action === "wire") {
+              self.setToolMode("wire");
+              self.wireSource = { compUid: fc.uid, termLabel: "LOAD" };
+              if (self.cb.onToolChange) self.cb.onToolChange("wire");
+              if (self.cb.onStatusMsg) self.cb.onStatusMsg("اختر نقطة النهاية لتوصيل السلك من " + fc.tag);
+            } else if (fh.action === "dup") {
+              ROOT.State.duplicateComponent(fc.uid);
+            } else if (fh.action === "del") {
+              ROOT.State.deleteSelected();
+            }
+            self.render();
+            return;
+          }
+        }
       }
       if (e.button === 1 || e.button === 2 || (e.button === 0 && (self.toolMode === "pan" || self.spacePressed))) {
         self.drag = { type: "pan", startX: pt.x, startY: pt.y, origPanX: self.viewMode === "2d" || self.viewMode === "sld" ? self.cam2d.panX : self.cam.panX, origPanY: self.viewMode === "2d" || self.viewMode === "sld" ? self.cam2d.panY : self.cam.panY };
@@ -1183,19 +1226,23 @@
     var isNsx = !isNsxm && !isCvs && (spec.catalog_source === "LVPED217032EN" || ser.indexOf("ComPact NSX") >= 0);
     var accent = sch ? "#3DCD58" : ((spec.manufacturer || "").toLowerCase().indexOf("abb") >= 0 ? "#EF4444" : "#06B6D4");
     var bodyMap = {
-      mcb: "#E2E8F0",
-      rccb: "#E2E8F0",
+      mcb: "#F1F5F9",
+      rccb: "#F1F5F9",
       mccb: isCvs ? "#CBD5E1" : (isNsxm ? "#3B3E44" : (isNsx ? "#373B42" : "#2D3748")),
       acb: "#1E293B",
       contactor: "#334155",
-      overload: "#475569",
+      overload: vs === "rotary_mpcb" ? "#374151" : "#475569",
       fuse: "#CBD5E1",
       vfd: "#1E293B",
       relay_plc: "#334155",
-      meter: vs === "ct_din" ? "#E2E8F0" : "#1F2937",
-      terminal: (spec.part_number || "").indexOf("PE") >= 0 ? "#22C55E" : "#94A3B8"
+      meter: vs === "ct_din" || vs === "led_vpr_80a" ? "#F1F5F9" : "#1F2937",
+      terminal: vs === "brass_bar_n" || vs === "brass_bar_pe" ? "#D97706"
+        : (vs === "comb_busbar" ? "#F1F5F9"
+          : (vs === "flex_conduit" ? "#EA580C"
+            : (vs === "wago_lever" ? "#94A3B8"
+              : ((spec.part_number || "").indexOf("PE") >= 0 ? "#22C55E" : "#94A3B8"))))
     };
-    return { body: bodyMap[spec.category] || "#475569", accent: accent, isCvs: isCvs, isNsxm: isNsxm, isNsx: isNsx, isCt: vs === "ct_din", isPm2120: vs === "pm2120_led" };
+    return { body: bodyMap[spec.category] || "#475569", accent: accent, isCvs: isCvs, isNsxm: isNsxm, isNsx: isNsx, isCt: vs === "ct_din", isPm2120: vs === "pm2120_led", isVpr: vs === "led_vpr_80a", isRotaryMpcb: vs === "rotary_mpcb" };
   };
 
   Engine.prototype._drawComponentFaceplate = function (ctx, state, comp, spec, isSelected, isColliding, dimFactor, hasRealMesh, isFastDrag) {
@@ -1472,6 +1519,27 @@
           dot(0.50, 0.80, 0.035, "#94A3B8", null);
           dot(0.70, 0.80, 0.035, "#94A3B8", null);
         }
+      } else if (colors.isVpr) {
+        // Digital Dual-LED Volt/Amp Protector Relay (230V Red / 80.0A Green)
+        quad(0.02, 0.02, 0.98, 0.16, "#E2E8F0", "#94A3B8");
+        quad(0.02, 0.84, 0.98, 0.98, "#E2E8F0", "#94A3B8");
+        quad(0.03, 0.03, 0.97, 0.11, "#EF4444", null);
+        if (boxW >= 20) {
+          dot(0.28, 0.12, 0.07, "#B45309", "#FDE68A");
+          dot(0.72, 0.12, 0.07, "#B45309", "#FDE68A");
+          dot(0.28, 0.88, 0.07, "#B45309", "#FDE68A");
+          dot(0.72, 0.88, 0.07, "#B45309", "#FDE68A");
+        }
+        quad(0.14, 0.21, 0.86, 0.41, "#090D16", "#334155");
+        quad(0.14, 0.44, 0.86, 0.64, "#090D16", "#334155");
+        if (boxW >= 24) {
+          txtAt(0.50, 0.31, "230", "#EF4444", Math.max(8, Math.min(13, Math.round(boxW * 0.28))));
+          txtAt(0.50, 0.54, "80.0", "#22C55E", Math.max(8, Math.min(13, Math.round(boxW * 0.24))));
+        }
+        dot(0.24, 0.70, 0.04, "#EF4444", null);
+        dot(0.50, 0.70, 0.04, "#22C55E", null);
+        dot(0.76, 0.70, 0.04, "#F59E0B", null);
+        quad(0.14, 0.74, 0.86, 0.82, "#334155", "#64748B");
       } else {
         quad(0.14, 0.18, 0.86, 0.62, "#0EA5E9", "#7DD3FC");
         if (boxW >= 32) txtAt(0.5, 0.39, "400 V", "#082F49", Math.max(8, Math.min(12, Math.round(boxW * 0.15))));
@@ -1479,6 +1547,46 @@
     } else if (spec.category === "fuse") {
       quad(0.16, 0.24, 0.84, 0.74, "#475569", "#94A3B8");
       quad(0.24, 0.42, 0.76, 0.56, "#F59E0B", null);
+    } else if (colors.isRotaryMpcb) {
+      // Rotary Motor Protection Circuit Breaker (GV2ME / MS132)
+      quad(0.04, 0.02, 0.96, 0.20, "#1E293B", "#475569");
+      quad(0.04, 0.80, 0.96, 0.98, "#1E293B", "#475569");
+      quad(0.02, 0.21, 0.98, 0.26, colors.accent, null);
+      if (boxW >= 22) {
+        for (var ri = 0; ri < 3; ri++) {
+          var ru = 0.22 + ri * 0.28;
+          dot(ru, 0.11, 0.055, "#CBD5E1", "#0F172A");
+          dot(ru, 0.89, 0.055, "#CBD5E1", "#0F172A");
+        }
+      }
+      // Circular recessed rotary 0 / I handle
+      quad(0.14, 0.30, 0.86, 0.68, "#1F2937", "#64748B");
+      dot(0.50, 0.49, 0.25, "#0F172A", "#94A3B8");
+      quad(0.42, 0.34, 0.58, 0.64, "#334155", "#E2E8F0");
+      if (boxW >= 26) txtAt(0.50, 0.74, (spec.part_number || "MS132").slice(0, 8), "#E2E8F0", Math.max(6, Math.min(8.5, Math.round(boxW * 0.12))));
+    } else if (spec.category === "terminal") {
+      var tVs3 = spec.visual_style || "";
+      if (tVs3 === "brass_bar_n" || tVs3 === "brass_bar_pe") {
+        var capC = tVs3 === "brass_bar_pe" ? "#22C55E" : "#2563EB";
+        quad(0.0, 0.05, 0.12, 0.95, capC, "#0F172A");
+        quad(0.88, 0.05, 1.0, 0.95, capC, "#0F172A");
+        quad(0.12, 0.12, 0.88, 0.88, "#D97706", "#78350F");
+        if (boxW >= 40) {
+          for (var bs = 0; bs < 8; bs++) {
+            dot(0.18 + bs * 0.09, 0.50, 0.025, "#FEF3C7", "#78350F");
+          }
+        }
+      } else if (tVs3 === "comb_busbar") {
+        quad(0.0, 0.05, 0.08, 0.95, "#F97316", "#7C2D12");
+        quad(0.92, 0.05, 1.0, 0.95, "#F97316", "#7C2D12");
+        quad(0.08, 0.15, 0.92, 0.85, "#E2E8F0", "#64748B");
+      } else if (tVs3 === "wago_lever") {
+        quad(0.10, 0.15, 0.32, 0.68, "#F97316", "#7C2D12");
+        quad(0.39, 0.15, 0.61, 0.68, "#F97316", "#7C2D12");
+        quad(0.68, 0.15, 0.90, 0.68, "#F97316", "#7C2D12");
+      } else if (tVs3 === "flex_conduit") {
+        for (var fr = 0; fr < 9; fr++) quad(0.04, 0.05 + fr * 0.10, 0.96, 0.11 + fr * 0.10, "#FDBA74", "#9A3412");
+      }
     } else if (spec.category === "contactor" || spec.category === "overload") {
       // Top & bottom 3-pole power + A1/A2 coil brass terminal screws
       quad(0.04, 0.02, 0.96, 0.22, "#1E293B", "#475569");
@@ -2958,17 +3066,29 @@
     this.wireEndHits = [];
     this.wireHitPaths = [];
     this.terminalHits = [];
+    this.floatingBtnHits = [];
 
     ctx.save();
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.direction = "ltr";
 
-    // Dark CAD gradient backdrop
-    var grad = ctx.createLinearGradient(0, 0, 0, this.cssH);
-    grad.addColorStop(0, "#090E1A");
-    grad.addColorStop(1, "#111A2E");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, this.cssW, this.cssH);
+    if (this.arMode) {
+      // Transparent canvas so live webcam / site wall photo shows behind 3D cabinet!
+      ctx.clearRect(0, 0, this.cssW, this.cssH);
+    } else if (this.studioLightBg) {
+      var lgrad = ctx.createLinearGradient(0, 0, 0, this.cssH);
+      lgrad.addColorStop(0, "#E2E8F0");
+      lgrad.addColorStop(1, "#F8FAFC");
+      ctx.fillStyle = lgrad;
+      ctx.fillRect(0, 0, this.cssW, this.cssH);
+    } else {
+      // Dark CAD gradient backdrop
+      var grad = ctx.createLinearGradient(0, 0, 0, this.cssH);
+      grad.addColorStop(0, "#090E1A");
+      grad.addColorStop(1, "#111A2E");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, this.cssW, this.cssH);
+    }
 
     if (this.viewMode === "sld") {
       this._renderSLD(state);
@@ -3099,6 +3219,99 @@
       ctx.restore();
     }
 
+    // Floating quick-action toolbar above selected component (DIN | Plate | Wire | Dup | Del)
+    if (!this.drag && this.viewMode !== "sld" && state.selection && state.selection.type === "component") {
+      this._drawFloatingActionBar(ctx, state);
+    }
+
+    // AR Mode real-world laser framing overlay
+    if (this.arMode && state.enclosure) {
+      this._drawArHudOverlay(ctx, state);
+    }
+
+    ctx.restore();
+  };
+
+  Engine.prototype._traceRoundedWirePath = function (ctx, pts, maxRadius, ox, oy) {
+    if (!pts || pts.length < 2) return;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].sx + ox, pts[0].sy + oy);
+    if (pts.length === 2) {
+      ctx.lineTo(pts[1].sx + ox, pts[1].sy + oy);
+      return;
+    }
+    for (var i = 1; i < pts.length - 1; i++) {
+      var prev = pts[i - 1], cur = pts[i], nxt = pts[i + 1];
+      var d1 = Math.hypot(cur.sx - prev.sx, cur.sy - prev.sy);
+      var d2 = Math.hypot(nxt.sx - cur.sx, nxt.sy - cur.sy);
+      var r = Math.max(0, Math.min(maxRadius, d1 * 0.42, d2 * 0.42));
+      if (r < 1.5) ctx.lineTo(cur.sx + ox, cur.sy + oy);
+      else ctx.arcTo(cur.sx + ox, cur.sy + oy, nxt.sx + ox, nxt.sy + oy, r);
+    }
+    var last = pts[pts.length - 1];
+    ctx.lineTo(last.sx + ox, last.sy + oy);
+  };
+
+  Engine.prototype._drawFloatingActionBar = function (ctx, state) {
+    var sel = state.selection;
+    var hb = null;
+    for (var i = 0; i < this.hitBoxes.length; i++) {
+      if (this.hitBoxes[i].type === "component" && this.hitBoxes[i].uid === sel.uid) { hb = this.hitBoxes[i]; break; }
+    }
+    if (!hb) return;
+    var btns = [
+      { action: "din", label: "DIN" },
+      { action: "plate", label: "Plate" },
+      { action: "wire", label: "🔌" },
+      { action: "dup", label: "⧉" },
+      { action: "del", label: "🗑" }
+    ];
+    var bw = 38, bh = 22, gap = 3;
+    var totalW = btns.length * bw + (btns.length - 1) * gap + 10;
+    var barX = Math.max(8, Math.min(this.cssW - totalW - 8, ((hb.x1 + hb.x2) / 2) - totalW / 2));
+    var barY = Math.max(8, hb.y1 - 32);
+
+    ctx.save();
+    ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+    ctx.strokeStyle = "#38BDF8";
+    ctx.lineWidth = 1.2;
+    if (ctx.roundRect) {
+      ctx.beginPath(); ctx.roundRect(barX, barY, totalW, bh + 6, 7); ctx.fill(); ctx.stroke();
+    } else {
+      ctx.fillRect(barX, barY, totalW, bh + 6); ctx.strokeRect(barX, barY, totalW, bh + 6);
+    }
+    var curX = barX + 5;
+    for (var b = 0; b < btns.length; b++) {
+      var bx1 = curX, by1 = barY + 3, bx2 = bx1 + bw, by2 = by1 + bh;
+      this.floatingBtnHits.push({ uid: sel.uid, action: btns[b].action, x1: bx1, y1: by1, x2: bx2, y2: by2 });
+      ctx.fillStyle = btns[b].action === "del" ? "#7F1D1D" : "#1E293B";
+      ctx.fillRect(bx1, by1, bw, bh);
+      ctx.fillStyle = "#F8FAFC";
+      ctx.font = "bold 10px Segoe UI,sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(btns[b].label, (bx1 + bx2) / 2, (by1 + by2) / 2);
+      curX += bw + gap;
+    }
+    ctx.restore();
+  };
+
+  Engine.prototype._drawArHudOverlay = function (ctx, state) {
+    var enc = state.enclosure;
+    ctx.save();
+    ctx.strokeStyle = "rgba(61, 205, 88, 0.72)";
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([8, 6]);
+    var m = 22;
+    ctx.strokeRect(m, m, this.cssW - m * 2, this.cssH - m * 2);
+    ctx.setLineDash([]);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+    ctx.fillRect(m + 8, m + 8, 305, 26);
+    ctx.fillStyle = "#4ADE80";
+    ctx.font = "bold 11.5px Consolas,monospace";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText("AR 1:1 WALL SCALE | " + enc.width_mm + "x" + enc.height_mm + "x" + enc.depth_mm + " mm", m + 16, m + 21);
     ctx.restore();
   };
 
