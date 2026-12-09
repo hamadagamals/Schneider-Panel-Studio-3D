@@ -265,21 +265,46 @@
         sp.heat_loss_watts || 0, item.tags.join("; ")
       ]);
     }
+    if (ROOT.State && ROOT.State.computeCableAndCopperBom) {
+      var cbom = ROOT.State.computeCableAndCopperBom(60);
+      for (var cbi = 0; cbi < cbom.by_size.length; cbi++) {
+        var r = cbom.by_size[cbi];
+        rows.push([idx++, "CAB-" + r.size_mm2 + "MM2", "IEC Cable", r.service_type + " Cable " + r.size_mm2 + "mm2 (Cut w/ +60mm slack)", "cable", r.total_length_m + " m", r.size_mm2 + "mm2", r.wire_count + " wires", "Cu " + r.copper_kg + " kg", r.gland]);
+        rows.push([idx++, "LUG-" + r.size_mm2 + "MM2", "Terminal Lug/Ferrule", r.lug_name, "lug", r.lug_qty + " pcs", r.size_mm2 + "mm2", r.gland, "-", r.service_type]);
+      }
+      if (cbom.busbar_copper_kg > 0) {
+        rows.push([idx++, "CU-BUSBAR", "DIN 43671", "Total Copper Busbars Mass", "copper_busbar", cbom.busbar_length_m + " m", "-", "-", "Cu " + cbom.busbar_copper_kg + " kg", "Total Panel Cu: " + cbom.total_copper_kg + " kg"]);
+      }
+    }
     return "\uFEFF" + rows.map(function (r) {
       return r.map(function (cell) { return '"' + String(cell).replace(/"/g, '""') + '"'; }).join(",");
     }).join("\r\n");
   }
 
   function buildWireCutListCsv(state) {
-    var rows = [["#", "Ferrule Code", "Phase", "From Device", "From Term", "To Device", "To Term", "Size (mm2)", "Length (mm)", "Length (m)"]];
+    var rows = [["#", "Ferrule Code", "Phase", "Service", "From Device", "From Term", "To Device", "To Term", "Size (mm2)", "Net Length (mm)", "Cut Length w/ Slack (m)", "Copper (kg)", "Lugs/Ferrules"]];
     for (var i = 0; i < state.wires.length; i++) {
       var w = state.wires[i];
       var c1 = ROOT.State.findCompByUid(w.from_uid);
       var c2 = ROOT.State.findCompByUid(w.to_uid);
+      var sz = Math.max(0.5, parseFloat(w.size_mm2) || 4);
+      var isCtrl = (String(w.phase || "").toUpperCase() === "CTRL") || sz <= 1.5;
+      var cutM = (Math.max(0, parseFloat(w.length_mm) || 0) + 60) / 1000;
+      var cuKg = Math.round(sz * cutM * 0.00896 * 1000) / 1000;
+      var lugInfo = ROOT.State.getCableSizeInfo ? ROOT.State.getCableSizeInfo(sz).lug : (sz + "mm2 Terminal");
       rows.push([
-        i + 1, w.code, w.phase, c1 ? c1.tag : "", w.from_term, c2 ? c2.tag : "", w.to_term,
-        w.size_mm2, w.length_mm, (w.length_mm / 1000).toFixed(2)
+        i + 1, w.code, w.phase, isCtrl ? "Control" : "Power", c1 ? c1.tag : "", w.from_term, c2 ? c2.tag : "", w.to_term,
+        sz, w.length_mm, cutM.toFixed(2), cuKg, "2 x " + lugInfo
       ]);
+    }
+    if (ROOT.State && ROOT.State.computeCableAndCopperBom) {
+      var sum = ROOT.State.computeCableAndCopperBom(60);
+      rows.push([]);
+      rows.push(["SUMMARY", "Power Length (m)", sum.power_length_m, "Control Length (m)", sum.control_length_m, "Wire Cu (kg)", sum.wire_copper_kg, "Busbar Cu (kg)", sum.busbar_copper_kg, "Total Panel Cu (kg)", sum.total_copper_kg, "Total Lugs/Ferrules", sum.total_lugs_qty]);
+      for (var s = 0; s < sum.by_size.length; s++) {
+        var b = sum.by_size[s];
+        rows.push(["BY_SIZE", b.size_mm2 + " mm2", b.service_type, b.wire_count + " wires", b.total_length_m + " m", "Cu: " + b.copper_kg + " kg", "Lugs: " + b.lug_qty + " x " + b.lug_name]);
+      }
     }
     return "\uFEFF" + rows.map(function (r) {
       return r.map(function (cell) { return '"' + String(cell).replace(/"/g, '""') + '"'; }).join(",");

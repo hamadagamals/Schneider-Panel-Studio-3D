@@ -290,24 +290,40 @@
       var s = c ? ROOT.State.getCompSpec(c) : null;
       if (!c || !s) return;
       var curMount = ROOT.State.getEffectiveMountMode(c, s);
-      var mountVal = (c.mount_plane || "plate") === "inner_door" ? "inner_door" : (curMount === "plate_direct" ? "plate_direct" : "din");
+      var mountVal = (c.mount_plane || "plate") === "inner_door" ? "inner_door" : (curMount === "deadfront_flush" ? "deadfront_flush" : (curMount === "plate_direct" ? "plate_direct" : "din"));
+      var curZOff = typeof c.z_offset_mm === "number" ? c.z_offset_mm : 0;
+      var effZNow = ROOT.State.getEffectiveCompZ(c, s);
+      var innerDoorZNow = ROOT.State.getInnerDoorZ ? ROOT.State.getInnerDoorZ() : 495;
       body.innerHTML =
         '<div class="form-box"><h4>🎛️ الجهاز: ' + escapeHtml(c.tag) + ' (' + escapeHtml(s.part_number) + ')</h4>' +
         '<div style="display:flex; gap:8px; align-items:center; margin-bottom:8px;">' +
         '<img src="' + ROOT.Catalog.generateComponentSvgDataUri(s) + '" style="width:46px;height:46px;border-radius:6px;background:#090e1a;border:1px solid var(--border);object-fit:contain;" />' +
         '<div style="font-size:11px; color:var(--muted);">' + escapeHtml(s.series) + '<br/><b>' + s.width_mm + '×' + s.height_mm + '×' + s.depth_mm + ' mm</b> | ' + s.rated_amps + 'A</div></div>' +
         '<div class="field-row"><span>الرمز Tag:</span><input type="text" id="insTag" value="' + escapeHtml(c.tag) + '"/></div>' +
-        '<div class="field-row"><span>طريقة ومستوى التركيب:</span><select id="insMountMode">' +
-        '<option value="din"' + (mountVal === "din" ? ' selected' : '') + '>على بارة DIN Rail (أوميجا 35mm)</option>' +
-        '<option value="plate_direct"' + (mountVal === "plate_direct" ? ' selected' : '') + '>على البليتة مباشرة (Plate M4/M6)</option>' +
-        '<option value="inner_door"' + (mountVal === "inner_door" ? ' selected' : '') + '>الباب الداخلي (التقفيلة)</option>' +
+        '<div class="field-row"><span>مستوى ونوع التثبيت:</span><select id="insMountMode">' +
+        '<option value="din"' + (mountVal === "din" ? ' selected' : '') + '>على بارة DIN Rail (بليتة)</option>' +
+        '<option value="plate_direct"' + (mountVal === "plate_direct" ? ' selected' : '') + '>على البليتة مباشرة (M4/M6)</option>' +
+        '<option value="deadfront_flush"' + (mountVal === "deadfront_flush" ? ' selected' : '') + '>📐 وش المراية (المراية مقصوصة للـ ON/OFF)</option>' +
+        '<option value="inner_door"' + (mountVal === "inner_door" ? ' selected' : '') + '>على باب المراية (العدادات والأزرار)</option>' +
         '</select></div>' +
+        '<div class="field-row"><span>رفع عن البليتة Z-Spacer (mm):</span><div style="display:flex;gap:4px;width:54%;align-items:center;">' +
+        '<input type="range" id="insZRange" min="0" max="420" step="5" value="' + curZOff + '" style="flex:1;" />' +
+        '<input type="number" id="insZOffset" min="0" max="500" step="5" value="' + curZOff + '" style="width:54px;" />' +
+        '</div></div>' +
+        '<div style="font-size:10.5px; color:var(--accent-blue); margin-bottom:6px;">عمق التركيب الفعلي: <b>Z=' + effZNow + ' mm</b> → الواجهة: <b>' + Math.round((effZNow + s.depth_mm) * 10) / 10 + ' mm</b> | المراية: <b>' + innerDoorZNow + ' mm</b></div>' +
+        '<div style="display:flex; gap:4px; flex-wrap:wrap; margin-bottom:6px;">' +
+        '<button class="btn btn-sm ins-z-chip" data-z="0">بليتة (0)</button>' +
+        '<button class="btn btn-sm ins-z-chip" data-z="50">+50 mm</button>' +
+        '<button class="btn btn-sm ins-z-chip" data-z="120">+120 mm</button>' +
+        '<button class="btn btn-sm ins-z-chip" data-z="200">+200 mm</button>' +
+        '<button class="btn btn-sm btn-schneider" id="btnInsFlush">📐 وش المراية</button>' +
+        '</div>' +
         '<div class="field-row"><span>X (mm):</span><input type="number" id="insX" value="' + c.x_mm + '"/></div>' +
         '<div class="field-row"><span>Y (mm):</span><input type="number" id="insY" value="' + c.y_mm + '"/></div>' +
         '<div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:8px;">' +
         '<button class="btn btn-sm btn-schneider" id="btnInsApply">✓ حفظ</button>' +
         '<button class="btn btn-sm" id="btnInsSnap">🧲 تثبيت على DIN</button>' +
-        '<button class="btn btn-sm" id="btnInsPlate">🪧 تثبيت على البليتة</button>' +
+        '<button class="btn btn-sm" id="btnInsPlate">🪧 على البليتة</button>' +
         '<button class="btn btn-sm" id="btnInsTrace">🔍 تتبع أسلاكه</button>' +
         '<button class="btn btn-sm" id="btnInsDup">⧉ تكرار</button>' +
         '<button class="btn btn-sm btn-danger" id="btnInsDel">🗑 حذف</button>' +
@@ -315,23 +331,38 @@
 
       function applyMountChoice(val) {
         if (val === "inner_door") {
-          ROOT.State.updateComponentProperties(c.uid, { mount_plane: "inner_door" });
+          ROOT.State.updateComponentProperties(c.uid, { mount_plane: "inner_door", z_offset_mm: 0 });
           setStatus("تم نقل " + c.tag + " إلى الباب الداخلي (التقفيلة)");
+        } else if (val === "deadfront_flush") {
+          ROOT.State.updateComponentProperties(c.uid, { mount_plane: "plate", mount_mode: "deadfront_flush", z_offset_mm: 0 });
+          setStatus("📐 تم ضبط " + c.tag + " قياسياً على وش المراية المقصوصة ليظهر زر ON/OFF والـ Trip");
         } else if (val === "plate_direct") {
-          ROOT.State.updateComponentProperties(c.uid, { mount_plane: "plate", mount_mode: "plate_direct" });
+          ROOT.State.updateComponentProperties(c.uid, { mount_plane: "plate", mount_mode: "plate_direct", z_offset_mm: parseFloat($("insZOffset").value) || 0 });
           setStatus("تم تثبيت " + c.tag + " مباشرة على البليتة بمسامير (M4/M6)");
         } else {
-          ROOT.State.updateComponentProperties(c.uid, { mount_plane: "plate", mount_mode: "din" });
+          ROOT.State.updateComponentProperties(c.uid, { mount_plane: "plate", mount_mode: "din", z_offset_mm: parseFloat($("insZOffset").value) || 0 });
           setStatus("تم تثبيت " + c.tag + " على بارة DIN Rail 35mm");
         }
       }
       $("insMountMode").onchange = function () { applyMountChoice($("insMountMode").value); };
+      $("insZRange").oninput = function () { $("insZOffset").value = this.value; };
+      $("insZRange").onchange = function () { ROOT.State.updateComponentProperties(c.uid, { z_offset_mm: parseFloat(this.value) || 0 }); };
+      $("insZOffset").onchange = function () { ROOT.State.updateComponentProperties(c.uid, { z_offset_mm: parseFloat(this.value) || 0 }); };
+      body.querySelectorAll(".ins-z-chip").forEach(function (btnZ) {
+        btnZ.onclick = function () {
+          var zv = parseFloat(btnZ.getAttribute("data-z")) || 0;
+          ROOT.State.updateComponentProperties(c.uid, { mount_plane: "plate", mount_mode: s.din_rail ? "din" : "plate_direct", z_offset_mm: zv });
+          setStatus("تم رفع " + c.tag + " بـ Spacer +" + zv + " mm عن البليتة");
+        };
+      });
+      $("btnInsFlush").onclick = function () { applyMountChoice("deadfront_flush"); };
       $("btnInsApply").onclick = function () {
         var mv = $("insMountMode").value;
         ROOT.State.updateComponentProperties(c.uid, {
           tag: $("insTag").value,
           x_mm: parseFloat($("insX").value),
           y_mm: parseFloat($("insY").value),
+          z_offset_mm: parseFloat($("insZOffset").value) || 0,
           mount_plane: mv === "inner_door" ? "inner_door" : "plate",
           mount_mode: mv === "inner_door" ? undefined : mv
         });
@@ -608,27 +639,78 @@
     }
   }
 
+  var wireSlackMm = 60;
+
   function renderWireTable(state) {
     var wrap = $("wireTableWrap");
-    if (state.wires.length === 0) {
+    var cbom = ROOT.State.computeCableAndCopperBom ? ROOT.State.computeCableAndCopperBom(wireSlackMm) : null;
+    if (state.wires.length === 0 && (!cbom || cbom.busbar_copper_kg === 0)) {
       wrap.innerHTML = '<div style="color:var(--muted); padding:10px; text-align:center;">لا توجد أسلاك ممررة بعد. استخدم أداة "سلك + ترميز".</div>';
       return;
     }
-    var html = '<table class="data-table"><thead><tr><th>الترميز</th><th>من → إلى</th><th>mm²</th><th>الطول</th></tr></thead><tbody>';
-    for (var i = 0; i < state.wires.length; i++) {
-      var w = state.wires[i];
-      var c1 = ROOT.State.findCompByUid(w.from_uid);
-      var c2 = ROOT.State.findCompByUid(w.to_uid);
-      var isSel = state.selection && state.selection.type === "wire" && state.selection.uid === w.uid;
-      html += '<tr data-wuid="' + w.uid + '" class="' + (isSel ? "selected" : "") + '">' +
-        '<td><span style="display:inline-block;padding:1px 5px;border-radius:3px;background:#facc15;color:#0f172a;font-weight:700;font-family:Consolas,monospace;">' + escapeHtml(w.code) + '</span></td>' +
-        '<td>' + escapeHtml((c1 ? c1.tag : "?") + "→" + (c2 ? c2.tag : "?")) + '</td>' +
-        '<td>' + w.size_mm2 + '</td>' +
-        '<td>' + (w.length_mm / 1000).toFixed(2) + 'm</td>' +
-        '</tr>';
+    var summaryHtml = "";
+    if (cbom) {
+      summaryHtml += '<div class="form-box" style="margin-bottom:8px;">' +
+        '<h4>📦 حصر الكابلات، النحاس، والترامل (باور + كنترول)</h4>' +
+        '<div class="field-row" style="margin-bottom:6px;"><span>زيادة التقشير والترامل لكل وصلة:</span>' +
+        '<select id="wireSlackSelect">' +
+        '<option value="0"' + (wireSlackMm === 0 ? ' selected' : '') + '>0 mm (طول هندسي صافي)</option>' +
+        '<option value="60"' + (wireSlackMm === 60 ? ' selected' : '') + '>+60 mm (قياسي للترامل)</option>' +
+        '<option value="100"' + (wireSlackMm === 100 ? ' selected' : '') + '>+100 mm (أمان ومرونة)</option>' +
+        '</select></div>' +
+        '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;font-size:11px;margin-bottom:8px;">' +
+        '<div style="background:#090e1a;border:1px solid var(--border);border-radius:5px;padding:5px;">⚡ باور<br/><b style="color:#f87171;">' + cbom.power_length_m + ' m</b></div>' +
+        '<div style="background:#090e1a;border:1px solid var(--border);border-radius:5px;padding:5px;">🎛️ كنترول<br/><b style="color:#fb923c;">' + cbom.control_length_m + ' m</b></div>' +
+        '<div style="background:#090e1a;border:1px solid var(--border);border-radius:5px;padding:5px;">🔩 إجمالي الترامل<br/><b style="color:#38bdf8;">' + cbom.total_lugs_qty + ' pcs</b></div>' +
+        '<div style="background:#090e1a;border:1px solid var(--border);border-radius:5px;padding:5px;">🟠 نحاس الكابلات<br/><b style="color:#fbbf24;">' + cbom.wire_copper_kg + ' kg</b></div>' +
+        '<div style="background:#090e1a;border:1px solid var(--border);border-radius:5px;padding:5px;">🟧 نحاس البارات<br/><b style="color:#f59e0b;">' + cbom.busbar_copper_kg + ' kg</b></div>' +
+        '<div style="background:#090e1a;border:1px solid var(--border);border-radius:5px;padding:5px;">⚖️ إجمالي النحاس<br/><b style="color:#4ade80;">' + cbom.total_copper_kg + ' kg</b></div>' +
+        '</div>';
+      if (cbom.by_size.length > 0) {
+        summaryHtml += '<table class="data-table" style="margin-bottom:4px;"><thead><tr><th>المقاس</th><th>النوع</th><th>الطول</th><th>نحاس</th><th>الترامل</th></tr></thead><tbody>';
+        for (var si = 0; si < cbom.by_size.length; si++) {
+          var rowS = cbom.by_size[si];
+          summaryHtml += '<tr>' +
+            '<td><b>' + rowS.size_mm2 + 'mm²</b></td>' +
+            '<td>' + (rowS.service_type === "Control" ? "كنترول" : "باور") + ' (' + rowS.wire_count + ')</td>' +
+            '<td>' + rowS.total_length_m + 'm</td>' +
+            '<td style="color:#fbbf24;">' + rowS.copper_kg + 'kg</td>' +
+            '<td style="font-size:10px;"><b>' + rowS.lug_qty + '×</b> ' + escapeHtml(rowS.lug_name.replace("Bootlace Ferrule ", "ترملة ").replace("Cu Ring/Tubular Lug ", "كبس ").replace("Cu Compression Lug ", "كبس ")) + '</td>' +
+            '</tr>';
+        }
+        summaryHtml += '</tbody></table>';
+      }
+      summaryHtml += '</div>';
     }
-    html += "</tbody></table>";
+
+    var html = summaryHtml;
+    if (state.wires.length > 0) {
+      html += '<table class="data-table"><thead><tr><th>الترميز</th><th>من → إلى</th><th>mm²</th><th>الطول</th><th>Cu</th></tr></thead><tbody>';
+      for (var i = 0; i < state.wires.length; i++) {
+        var w = state.wires[i];
+        var c1 = ROOT.State.findCompByUid(w.from_uid);
+        var c2 = ROOT.State.findCompByUid(w.to_uid);
+        var isSel = state.selection && state.selection.type === "wire" && state.selection.uid === w.uid;
+        var cutLenM = ((w.length_mm || 0) + wireSlackMm) / 1000;
+        var cuW = Math.round((parseFloat(w.size_mm2) || 4) * cutLenM * 0.00896 * 1000) / 1000;
+        html += '<tr data-wuid="' + w.uid + '" class="' + (isSel ? "selected" : "") + '">' +
+          '<td><span style="display:inline-block;padding:1px 5px;border-radius:3px;background:#facc15;color:#0f172a;font-weight:700;font-family:Consolas,monospace;">' + escapeHtml(w.code) + '</span></td>' +
+          '<td>' + escapeHtml((c1 ? c1.tag : "?") + "→" + (c2 ? c2.tag : "?")) + '</td>' +
+          '<td>' + w.size_mm2 + '</td>' +
+          '<td>' + cutLenM.toFixed(2) + 'm</td>' +
+          '<td>' + cuW + 'kg</td>' +
+          '</tr>';
+      }
+      html += "</tbody></table>";
+    }
     wrap.innerHTML = html;
+
+    if ($("wireSlackSelect")) {
+      $("wireSlackSelect").addEventListener("change", function () {
+        wireSlackMm = parseFloat(this.value) || 0;
+        renderWireTable(ROOT.State.get());
+      });
+    }
 
     var rows = wrap.querySelectorAll("tr[data-wuid]");
     for (var r = 0; r < rows.length; r++) {
@@ -741,7 +823,18 @@
       derHtml += '</tbody></table></div>';
     }
 
-    var html = derHtml + '<table class="data-table"><thead><tr><th>الموديل</th><th>الكمية</th><th>التيار</th><th>الأبعاد mm</th></tr></thead><tbody>';
+    var cbom2 = ROOT.State.computeCableAndCopperBom ? ROOT.State.computeCableAndCopperBom(wireSlackMm) : null;
+    var cuBoxHtml = "";
+    if (cbom2) {
+      cuBoxHtml = '<div class="form-box"><h4>⚖️ إجمالي النحاس والكابلات والترامل</h4>' +
+        '<div style="font-size:11.5px;line-height:1.6;">' +
+        'كابلات الباور: <b>' + cbom2.power_length_m + ' m</b> | الكنترول: <b>' + cbom2.control_length_m + ' m</b><br/>' +
+        'نحاس الأسلاك: <b style="color:#fbbf24;">' + cbom2.wire_copper_kg + ' kg</b> | نحاس البارات: <b style="color:#f59e0b;">' + cbom2.busbar_copper_kg + ' kg</b> | الإجمالي: <b style="color:#4ade80;">' + cbom2.total_copper_kg + ' kg</b><br/>' +
+        'الترامل والـ Ferrules: <b style="color:#38bdf8;">' + cbom2.total_lugs_qty + ' قطعة</b> (صغيرة: ' + cbom2.ferrules_qty + ' + كبس: ' + cbom2.heavy_lugs_qty + ')' +
+        '</div></div>';
+    }
+
+    var html = derHtml + cuBoxHtml + '<table class="data-table"><thead><tr><th>الموديل</th><th>الكمية</th><th>التيار</th><th>الأبعاد mm</th></tr></thead><tbody>';
     for (var pn in counts) {
       if (!counts.hasOwnProperty(pn)) continue;
       var it = counts[pn];
@@ -989,6 +1082,21 @@
         setStatus("تم تفعيل الوضع الهندسي الشفاف لجميع جوانب اللوحة وأبوابها.");
       });
     }
+    if ($("btnDeadfrontAll")) {
+      $("btnDeadfrontAll").addEventListener("click", function () {
+        var curDef = ROOT.State.getDefaultMountMode ? ROOT.State.getDefaultMountMode() : "auto";
+        var nextM = (curDef === "deadfront_flush") ? "auto" : "deadfront_flush";
+        var n = ROOT.State.applyMountModeToAllBreakers ? ROOT.State.applyMountModeToAllBreakers(nextM) : 0;
+        if (nextM === "deadfront_flush") {
+          ROOT.State.setEnclosureFace("inner_door_solid", true);
+          ROOT.State.setEnclosureFace("inner_door_open", false);
+          ROOT.State.setEnclosureFace("outer_door_open", true);
+          setStatus("📐 تم رفع " + n + " قاطع لوش المراية المقصوصة وإظهار التقفيلة المقصوصة للـ ON/OFF والـ Trip!");
+        } else {
+          setStatus("تم إرجاع " + n + " قاطع للتثبيت القياسي على البليتة وبارة DIN Rail.");
+        }
+      });
+    }
 
     // Right pane tabs
     document.querySelectorAll(".tab-btn").forEach(function (tb) {
@@ -1017,7 +1125,9 @@
         if (ROOT.State.setDefaultMountMode) ROOT.State.setDefaultMountMode(this.value);
         setStatus(this.value === "plate_direct"
           ? "تم تفعيل التثبيت المباشر على البليتة (بدون أوميجا DIN) للقطع الجديدة"
-          : (this.value === "din" ? "تم تفعيل التثبيت على بارة DIN Rail للقطع الجديدة" : "التثبيت التلقائي حسب مواصفة القطعة"));
+          : (this.value === "deadfront_flush"
+            ? "📐 تم تفعيل التثبيت القياسي على وش المراية المقصوصة (يظهر البنز والـ ON/OFF)"
+            : (this.value === "din" ? "تم تفعيل التثبيت على بارة DIN Rail للقطع الجديدة" : "التثبيت التلقائي حسب مواصفة القطعة")));
         this.blur();
       });
     }

@@ -2002,7 +2002,25 @@
         var dim = trace ? (trace.compUids[comp.uid] ? 1.0 : 0.25) : 1.0;
         var colors = this._getComponentVisualColors(spec);
         var effZ = ROOT.State.getEffectiveCompZ(comp, spec);
+        var innerDoorZNow = ROOT.State.getInnerDoorZ ? ROOT.State.getInnerDoorZ(enc) : 495;
+        var compMode = ROOT.State.getEffectiveMountMode ? ROOT.State.getEffectiveMountMode(comp, spec) : "din";
+        var protrudesInner = (comp.mount_plane || "plate") === "inner_door" || compMode === "deadfront_flush" || (effZ + (spec.depth_mm || 60) >= innerDoorZNow - 2);
         var compHinge = (comp.mount_plane || "plate") === "inner_door" ? innerHinge : null;
+        // Draw 4 metallic threaded Z-spacer standoffs from backplate when elevated forward (Z-Spacer > 26mm or Deadfront Flush)
+        if (!isInteractiveDrag && (comp.mount_plane || "plate") === "plate" && effZ > 26) {
+          var spInsetX = Math.min(10, Math.max(4, spec.width_mm * 0.14));
+          var spInsetY = Math.min(12, Math.max(5, spec.height_mm * 0.12));
+          var spH = effZ - 2;
+          var spPts = [
+            [comp.x_mm + spInsetX, comp.y_mm + spInsetY],
+            [comp.x_mm + spec.width_mm - spInsetX, comp.y_mm + spInsetY],
+            [comp.x_mm + spInsetX, comp.y_mm + spec.height_mm - spInsetY],
+            [comp.x_mm + spec.width_mm - spInsetX, comp.y_mm + spec.height_mm - spInsetY]
+          ];
+          for (var spi = 0; spi < spPts.length; spi++) {
+            prims = prims.concat(this._buildBoxFaces3D(state, spPts[spi][0] - 2.2, spPts[spi][1] - 2.2, 2, 4.4, 4.4, spH, "#CBD5E1", "#475569", dim, null, null));
+          }
+        }
         var hasCustomStl = !!(spec.custom_mesh && Array.isArray(spec.custom_mesh.v) && Array.isArray(spec.custom_mesh.f));
         var realMesh = ((hasCustomStl || state.layers.real_meshes === true) && !isInteractiveDrag && ROOT.Meshes && ROOT.Meshes.getMeshForSpec)
           ? ROOT.Meshes.getMeshForSpec(spec)
@@ -2029,7 +2047,7 @@
           );
         }
         for (var fi = 0; fi < faces.length; fi++) prims.push(faces[fi]);
-        visibleComps.push({ comp: comp, spec: spec, isSel: isSel, isCol: isCol, dim: dim, hasRealMesh: !!(realMesh && !isInteractiveDrag) });
+        visibleComps.push({ comp: comp, spec: spec, isSel: isSel, isCol: isCol, dim: dim, hasRealMesh: !!(realMesh && !isInteractiveDrag), protrudesInnerDoor: protrudesInner });
       }
     }
 
@@ -2121,11 +2139,39 @@
     var blockedByOuterDoor = frontViewBlocked && state.layers.door && ef.outer_door_solid && !ef.outer_door_open;
     var blockedByInnerDoor = !blockedByOuterDoor && frontViewBlocked && (state.layers.inner_door !== false) && ef.inner_door_solid && !ef.inner_door_open;
 
-    // Component Front Faceplates + 3D Extruded Toggle Handles (when stationary)
+    // Draw dark recessed cutout windows onto solid closed Inner Door BEFORE protruding flush breakers render
+    if (!blockedByOuterDoor && (state.layers.inner_door !== false) && ef.inner_door_solid && !ef.inner_door_open) {
+      var idCutZ = ROOT.State.getInnerDoorZ(enc) + 3.1;
+      var cutsSolid = ROOT.State.getInnerDoorCutouts();
+      ctx.save();
+      for (var csi = 0; csi < cutsSolid.length; csi++) {
+        var cso = cutsSolid[csi];
+        if (!cso.is_flush_protruding && cso.kind !== "meter_cutout") continue;
+        var cp0 = this._plateToWorld3D(state, cso.x_mm, cso.y_mm, idCutZ);
+        var cp1 = this._plateToWorld3D(state, cso.x_mm + cso.w_mm, cso.y_mm, idCutZ);
+        var cp2 = this._plateToWorld3D(state, cso.x_mm + cso.w_mm, cso.y_mm + cso.h_mm, idCutZ);
+        var cp3 = this._plateToWorld3D(state, cso.x_mm, cso.y_mm + cso.h_mm, idCutZ);
+        var q0 = this._projectWorld(state, cp0.x, cp0.y, cp0.z);
+        var q1 = this._projectWorld(state, cp1.x, cp1.y, cp1.z);
+        var q2 = this._projectWorld(state, cp2.x, cp2.y, cp2.z);
+        var q3 = this._projectWorld(state, cp3.x, cp3.y, cp3.z);
+        ctx.beginPath();
+        ctx.moveTo(q0.sx, q0.sy); ctx.lineTo(q1.sx, q1.sy); ctx.lineTo(q2.sx, q2.sy); ctx.lineTo(q3.sx, q3.sy);
+        ctx.closePath();
+        ctx.fillStyle = "#0B1220";
+        ctx.fill();
+        ctx.strokeStyle = "#334155";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Component Front Faceplates + 3D Extruded Toggle Handles (protruding deadfront_flush breakers remain visible on closed deadfront!)
     if (!blockedByOuterDoor) {
       for (var vc = 0; vc < visibleComps.length; vc++) {
         var item = visibleComps[vc];
-        if (blockedByInnerDoor && (item.comp.mount_plane || "plate") !== "inner_door") continue;
+        if (blockedByInnerDoor && !item.protrudesInnerDoor) continue;
         this._drawComponentFaceplate(ctx, state, item.comp, item.spec, item.isSel, item.isCol, item.dim, item.hasRealMesh, isInteractiveDrag);
         if (!isInteractiveDrag && !item.hasRealMesh) {
           var tHinge = (item.comp.mount_plane || "plate") === "inner_door" ? innerHinge : null;
@@ -2238,12 +2284,17 @@
       }
     }
 
-    // 6b. 3D Clickable Component Terminals when Wire / Wire3P / Reconnect tool is active
-    if (!blockedByOuterDoor && !blockedByInnerDoor && this._shouldShowTerminals() && state.layers.components) {
+    // 6b. 3D Clickable Component Terminals (Wire / Reconnect tools OR when a component is Selected for clear terminal visibility)
+    var showTerminalsAny = this._shouldShowTerminals();
+    var selCompUid = (state.selection && state.selection.type === "component") ? state.selection.uid : null;
+    if (!blockedByOuterDoor && (showTerminalsAny || selCompUid) && state.layers.components) {
       for (var tc3 = 0; tc3 < state.components.length; tc3++) {
         var cmp3 = state.components[tc3];
+        var isSelComp3 = (cmp3.uid === selCompUid);
+        if (!showTerminalsAny && !isSelComp3) continue;
         var sp3 = ROOT.State.getCompSpec(cmp3);
         if (!sp3) continue;
+        if (blockedByInnerDoor && (cmp3.mount_plane || "plate") !== "inner_door") continue;
         var cmp3Hinge = (cmp3.mount_plane || "plate") === "inner_door" ? innerHinge : null;
         var terms3 = this._getCompTerminals(sp3);
         for (var tt3 = 0; tt3 < terms3.length; tt3++) {
@@ -2252,17 +2303,29 @@
           var tc3Rot = this._transformPointByHinge(tc3D.x, tc3D.y, tc3D.z + 6, cmp3Hinge);
           var wPt3 = this._plateToWorld3D(state, tc3Rot.x, tc3Rot.y, tc3Rot.z);
           var sPt3 = this._projectWorld(state, wPt3.x, wPt3.y, wPt3.z);
-          this.terminalHits.push({ compUid: cmp3.uid, termLabel: tLbl3, compTag: cmp3.tag, sx: sPt3.sx, sy: sPt3.sy });
+          if (showTerminalsAny) {
+            this.terminalHits.push({ compUid: cmp3.uid, termLabel: tLbl3, compTag: cmp3.tag, sx: sPt3.sx, sy: sPt3.sy });
+          }
           var isSrc3 = this.wireSource && this.wireSource.compUid === cmp3.uid && this.wireSource.termLabel === tLbl3;
           var isHov3 = this.hoverTerminal && this.hoverTerminal.compUid === cmp3.uid && this.hoverTerminal.termLabel === tLbl3;
           ctx.save();
           ctx.beginPath();
-          ctx.arc(sPt3.sx, sPt3.sy, isSrc3 || isHov3 ? 6 : 4.5, 0, Math.PI * 2);
-          ctx.fillStyle = isSrc3 || isHov3 ? "#FACC15" : "#4ADE80";
+          ctx.arc(sPt3.sx, sPt3.sy, isSrc3 || isHov3 ? 6.2 : 4.6, 0, Math.PI * 2);
+          ctx.fillStyle = isSrc3 || isHov3 ? "#FACC15" : (isSelComp3 && !showTerminalsAny ? "#F59E0B" : "#4ADE80");
           ctx.fill();
           ctx.strokeStyle = "#0F172A";
-          ctx.lineWidth = 1.2;
+          ctx.lineWidth = 1.3;
           ctx.stroke();
+          if (isSelComp3 || isHov3 || isSrc3) {
+            var shortT = tLbl3.replace("LINE-", "L:").replace("LOAD-", "T:").replace("P1", "1").replace("P2", "2").replace("P3", "3").replace("P4", "N");
+            ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+            ctx.fillRect(sPt3.sx - 12, sPt3.sy + (tc3D.isTop ? -18 : 7), 24, 11);
+            ctx.fillStyle = "#F8FAFC";
+            ctx.font = "bold 7.5px Consolas,monospace";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(shortT, sPt3.sx, sPt3.sy + (tc3D.isTop ? -12.5 : 12.5));
+          }
           ctx.restore();
         }
       }

@@ -459,4 +459,28 @@ const reimp = PS.State.importCatalogFromJson(JSON.stringify(exportedWithCustom))
 assert.ok(reimp.added >= 1 && PS.Catalog.findComponent("ABB-S202-C16").custom_mesh, "Importing project JSON restores custom_mesh");
 PS.Catalog.clearCustomComponents();
 
+// Cable Power/Control Lengths, Copper Weight (kg), Lugs/Ferrules BOM, Z-Spacers & Deadfront Flush tests
+PS.State.loadPreset("mcc_400a");
+const cbom = PS.State.computeCableAndCopperBom(60);
+assert.ok(cbom.power_length_m > 0 && cbom.control_length_m > 0, "Expected both Power and Control cable lengths > 0");
+assert.ok(cbom.wire_copper_kg > 0 && cbom.busbar_copper_kg > 0 && cbom.total_copper_kg > cbom.wire_copper_kg, "Expected valid Copper weights");
+assert.strictEqual(cbom.total_lugs_qty, PS.State.get().wires.length * 2, "Expected 2 lugs/ferrules per wire");
+assert.ok(cbom.by_size.length >= 2, "Expected multiple cable sizes grouped");
+const cutCsv = PS.Exporters.buildWireCutListCsv(PS.State.get());
+assert.ok(cutCsv.includes("SUMMARY") && cutCsv.includes("Total Panel Cu (kg)"), "WireCutList CSV includes Copper & Lugs summary");
+
+const testComp = PS.State.get().components.find((c) => c.part_number && c.part_number.startsWith("A9F"));
+assert.ok(testComp, "Found Acti9 MCB in mcc_400a");
+const baseZ = PS.State.getEffectiveCompZ(testComp);
+PS.State.updateComponentProperties(testComp.uid, { z_offset_mm: 120 });
+assert.strictEqual(PS.State.getEffectiveCompZ(testComp), baseZ + 120, "z_offset_mm raises component cleanly off backplate");
+const bulkCnt = PS.State.applyMountModeToAllBreakers("deadfront_flush");
+assert.ok(bulkCnt >= 5, "applyMountModeToAllBreakers raises breakers flush with deadfront");
+const innerZ = PS.State.getInnerDoorZ();
+const testSpec = PS.State.getCompSpec(testComp);
+assert.ok(PS.State.getEffectiveCompZ(testComp, testSpec) + testSpec.depth_mm >= innerZ + 2, "deadfront_flush brings breaker nose through deadfront plane");
+const cutsAfter = PS.State.getInnerDoorCutouts();
+assert.ok(cutsAfter.some((ct) => ct.uid === testComp.uid && ct.is_flush_protruding === true), "Inner door cutout marks flush breaker as protruding");
+assert.ok(PS.State.computeThermalAndStats().doorClearanceMm >= 25, "Deadfront flush keeps >=25mm outer door clearance");
+
 console.log("SMOKE_SUITE=PASSED");

@@ -106,10 +106,11 @@
             <button class="btn btn-sm" id="btnToolDuct" data-tool="duct" title="اضغط نقطتين لرسم مجرى أسلاك أفقي أو رأسي (Esc للإلغاء)">🗂 + مجرى أسلاك</button>
             <button class="btn btn-sm" id="btnToolTrace" data-tool="trace">🔍 تتبع السلك</button>
             <button class="btn btn-sm btn-danger" id="btnDeleteSelected" title="حذف العنصر أو البارة المحددة (Delete)">🗑 حذف</button>
-            <select id="defaultMountSelect" title="طريقة تثبيت القواطع عند إضافتها: تلقائي / على DIN Rail / على البليتة مباشرة" style="max-width:170px;">
+            <select id="defaultMountSelect" title="طريقة تثبيت القواطع عند إضافتها: تلقائي / DIN / على البليتة / على وش المراية المقصوصة" style="max-width:190px;">
               <option value="auto" selected>🔩 التثبيت: تلقائي</option>
               <option value="din">📏 على بارة DIN Rail</option>
               <option value="plate_direct">🪧 على البليتة مباشرة</option>
+              <option value="deadfront_flush">📐 وش المراية (تقفيلة مقصوصة)</option>
             </select>
           </div>
 
@@ -155,6 +156,7 @@
           <label style="color:#38BDF8; font-weight:600;"><input type="checkbox" data-enc-face="inner_door_open" /> 🔓 فتح الباب الداخلي</label>
           <button class="btn btn-sm btn-schneider" id="btnEncRealistic" type="button" title="تحويل كل جوانب اللوحة لمعدن حقيقي صلب">🏭 واقعي صلب</button>
           <button class="btn btn-sm" id="btnEncXray" type="button" title="تحويل الجوانب والأبواب إلى الوضع الهندسي الشفاف">🧊 شفاف</button>
+          <button class="btn btn-sm" id="btnDeadfrontAll" type="button" title="رفع القواطع قياسياً على وش المراية الداخلية المقصوصة (للـ ON/OFF والـ Trip)">📐 كل القواطع ← وش المراية</button>
         </div>
 
         <div class="canvas-wrap">

@@ -63,7 +63,7 @@
       mounting_type: "free_standing", // free_standing | wall_mounted | bayed_end | bayed_mid
       max_internal_c: 55
     },
-    defaultMountMode: "auto", // auto | din | plate_direct
+    defaultMountMode: "auto", // auto | din | plate_direct | deadfront_flush
     selection: null, // { type: 'component'|'busbar'|'wire', uid: string }
     traceResult: null
   };
@@ -208,7 +208,7 @@
   function getEffectiveMountMode(comp, specOpt) {
     if (!comp) return "plate_direct";
     if ((comp.mount_plane || "plate") === "inner_door") return "inner_door";
-    if (comp.mount_mode === "din" || comp.mount_mode === "plate_direct") return comp.mount_mode;
+    if (comp.mount_mode === "din" || comp.mount_mode === "plate_direct" || comp.mount_mode === "deadfront_flush") return comp.mount_mode;
     var spec = specOpt || getCompSpec(comp);
     return (spec && spec.din_rail) ? "din" : "plate_direct";
   }
@@ -223,25 +223,42 @@
     if (!comp) return 16;
     var spec = specOpt || getCompSpec(comp);
     var mode = getEffectiveMountMode(comp, spec);
+    var zOff = (typeof comp.z_offset_mm === "number" && !isNaN(comp.z_offset_mm)) ? Math.max(0, Math.min(500, comp.z_offset_mm)) : 0;
     if (mode === "inner_door") {
       var bezelProj = (spec && spec.depth_mm > 20) ? 14.5 : 2;
-      return Math.round((getInnerDoorZ() + bezelProj - (spec ? spec.depth_mm : 60)) * 10) / 10;
+      return Math.round((getInnerDoorZ() + bezelProj - (spec ? spec.depth_mm : 60) + zOff) * 10) / 10;
+    }
+    if (mode === "deadfront_flush") {
+      var innerZ = getInnerDoorZ();
+      var dMm = spec ? (spec.depth_mm || 78) : 78;
+      var encD = (state.enclosure && state.enclosure.depth_mm) ? state.enclosure.depth_mm : 600;
+      var toggleExtra = spec && spec.toggle_depth_mm ? Math.max(0, spec.toggle_depth_mm - dMm) : 0;
+      // Place front escutcheon flush through deadfront while keeping >=26mm outer door clearance for deep MCCB toggles
+      var desiredNose = (spec && (spec.category === "mccb" || spec.category === "acb")) ? 8 : 5;
+      var maxSafeNose = (encD - 55 - 26) - innerZ - toggleExtra;
+      var noseOut = Math.min(desiredNose, Math.max(-35, maxSafeNose));
+      return Math.round((Math.max(12, innerZ + noseOut - dMm) + zOff) * 10) / 10;
     }
     if (mode === "plate_direct") {
-      return 12;
+      return Math.round((12 + zOff) * 10) / 10;
     }
     if (mode === "din") {
-      return 22;
+      return Math.round((22 + zOff) * 10) / 10;
     }
-    return typeof comp.z_mm === "number" ? comp.z_mm : (spec && spec.din_rail ? 22 : 12);
+    return typeof comp.z_mm === "number" ? comp.z_mm : (spec && spec.din_rail ? (22 + zOff) : (12 + zOff));
   }
 
   function getInnerDoorCutouts() {
     var cutouts = [];
+    var innerZ = getInnerDoorZ();
     for (var i = 0; i < state.components.length; i++) {
       var c = state.components[i];
       var s = getCompSpec(c);
       if (!s) continue;
+      var effZ = getEffectiveCompZ(c, s);
+      var effFront = effZ + Math.max(s.depth_mm || 0, s.toggle_depth_mm || 0);
+      var mode = getEffectiveMountMode(c, s);
+      var isProtruding = (mode === "inner_door") || (mode === "deadfront_flush") || (effFront >= innerZ - 2);
       if ((c.mount_plane || "plate") === "inner_door") {
         var cw = Math.max(20, Math.round((s.width_mm - 4) * 10) / 10);
         var ch = Math.max(20, Math.round((s.height_mm - 4) * 10) / 10);
@@ -253,18 +270,25 @@
           x_mm: Math.round((c.x_mm + 2) * 10) / 10,
           y_mm: Math.round((c.y_mm + 2) * 10) / 10,
           w_mm: cw,
-          h_mm: ch
+          h_mm: ch,
+          is_flush_protruding: true
         });
-      } else if (s.category === "mccb" || s.category === "acb" || s.category === "mcb" || s.category === "rccb") {
+      } else if (s.category === "mccb" || s.category === "acb" || s.category === "mcb" || s.category === "rccb" || (mode === "deadfront_flush")) {
+        var isMod = (s.category === "mcb" || s.category === "rccb");
+        var cutY = isMod ? (c.y_mm + s.height_mm * 0.21) : (c.y_mm + s.height_mm * 0.16);
+        var cutH = isMod ? (s.height_mm * 0.58) : (s.height_mm * 0.68);
+        var cutX = isMod ? (c.x_mm + 1) : (c.x_mm + 4);
+        var cutW = isMod ? Math.max(14, s.width_mm - 2) : Math.max(20, s.width_mm - 8);
         cutouts.push({
           kind: "breaker_escutcheon",
           uid: c.uid,
           tag: c.tag,
           part_number: c.part_number,
-          x_mm: Math.round((c.x_mm + 4) * 10) / 10,
-          y_mm: Math.round((c.y_mm + s.height_mm * 0.22) * 10) / 10,
-          w_mm: Math.max(12, Math.round((s.width_mm - 8) * 10) / 10),
-          h_mm: Math.max(16, Math.round((s.height_mm * 0.56) * 10) / 10)
+          x_mm: Math.round(cutX * 10) / 10,
+          y_mm: Math.round(cutY * 10) / 10,
+          w_mm: Math.round(cutW * 10) / 10,
+          h_mm: Math.round(cutH * 10) / 10,
+          is_flush_protruding: isProtruding
         });
       }
     }
@@ -358,7 +382,8 @@
     var railId = null;
     var guides = { railY: null, snapX: null };
 
-    if (mPlane === "plate" && mMode === "din" && state.rails.length > 0) {
+    var usesDinSnap = (mMode === "din" || (mMode === "deadfront_flush" && spec && spec.din_rail));
+    if (mPlane === "plate" && usesDinSnap && state.rails.length > 0) {
       var cy = y + ch / 2;
       var bestRail = null;
       var bestDist = Infinity;
@@ -424,7 +449,8 @@
       }
       return { x_mm: 80, y_mm: Math.max(80, state.plate.height_mm - 200), rail_id: null };
     }
-    if (mMode === "din" && state.rails.length > 0) {
+    var freeDinSnap = (mMode === "din" || (mMode === "deadfront_flush" && spec && spec.din_rail));
+    if (freeDinSnap && state.rails.length > 0) {
       // Prefer spare rails (like RAIL-3 or whichever has space)
       var order = [];
       for (var r = 0; r < state.rails.length; r++) order.push(state.rails[r]);
@@ -504,18 +530,23 @@
       var as = getCompSpec(a);
       if (!as) continue;
       var aPlane = a.mount_plane || "plate";
+      var aZ0 = getEffectiveCompZ(a, as);
+      var aZ1 = aZ0 + (as.depth_mm || 60);
       for (var j = i + 1; j < state.components.length; j++) {
         var b = state.components[j];
         if ((b.mount_plane || "plate") !== aPlane) continue;
         var bs = getCompSpec(b);
         if (!bs) continue;
+        var bZ0 = getEffectiveCompZ(b, bs);
+        var bZ1 = bZ0 + (bs.depth_mm || 60);
+        if (aZ0 >= bZ1 - 1 || bZ0 >= aZ1 - 1) continue;
         if (rectsOverlap(a.x_mm, a.y_mm, as.width_mm, as.height_mm, b.x_mm, b.y_mm, bs.width_mm, bs.height_mm, -0.5)) {
           collidingUids[a.uid] = true;
           collidingUids[b.uid] = true;
           details.push(a.tag + " ↔ " + b.tag);
         }
       }
-      if (aPlane === "plate") {
+      if (aPlane === "plate" && aZ0 < 62) {
         for (var d = 0; d < state.ducts.length; d++) {
           var dk = state.ducts[d];
           if (rectsOverlap(a.x_mm, a.y_mm, as.width_mm, as.height_mm, dk.x_mm, dk.y_mm, dk.width_mm, dk.height_mm, -1)) {
@@ -621,7 +652,7 @@
     var mMode = mountModeOpt;
     if (!mMode) {
       if (mPlane === "inner_door") mMode = "inner_door";
-      else if (state.defaultMountMode === "din" || state.defaultMountMode === "plate_direct") mMode = state.defaultMountMode;
+      else if (state.defaultMountMode === "din" || state.defaultMountMode === "plate_direct" || state.defaultMountMode === "deadfront_flush") mMode = state.defaultMountMode;
       else mMode = spec.din_rail ? "din" : "plate_direct";
     }
     var pos;
@@ -1434,13 +1465,161 @@
       var d = Math.abs(IEC_CABLE_TABLE[i].size - sz);
       if (d < bestDiff) { best = IEC_CABLE_TABLE[i]; bestDiff = d; }
     }
+    var lugName = best.lug;
+    var ferruleColors = { "1": "أحمر Red", "1.5": "أسود Black", "2.5": "أزرق Blue", "4": "رمادي Grey", "6": "أصفر Yellow", "10": "أحمر Red" };
+    if (sz <= 10) {
+      lugName = "Bootlace Ferrule " + sz + "mm² (" + (ferruleColors[String(sz)] || "معزول") + ")";
+    } else if (sz <= 25) {
+      lugName = "Cu Ring/Tubular Lug " + sz + "mm² (M6)";
+    } else if (sz <= 70) {
+      lugName = "Cu Ring/Tubular Lug " + sz + "mm² (M8)";
+    } else if (sz <= 150) {
+      lugName = "Cu Ring/Tubular Lug " + sz + "mm² (M10)";
+    } else {
+      lugName = "Cu Compression Lug " + sz + "mm² (M12)";
+    }
     return {
       size_mm2: sz,
       ampacity_a: best.size === sz ? best.ampacity : Math.round(sz * 3.1 + 18),
       outer_dia_mm: best.size === sz ? best.dia : Math.round((Math.sqrt(sz / Math.PI) * 2.9 + 1.8) * 10) / 10,
       gland: best.gland,
-      lug: best.lug
+      lug: lugName
     };
+  }
+
+  function computeCableAndCopperBom(slackPerWireMm) {
+    var slackMm = (typeof slackPerWireMm === "number" && !isNaN(slackPerWireMm)) ? Math.max(0, slackPerWireMm) : 60;
+    var bySizeMap = {};
+    var totalNetMm = 0;
+    var totalCutMm = 0;
+    var powerCutMm = 0;
+    var controlCutMm = 0;
+    var wireCopperKg = 0;
+    var ferrulesCount = 0;
+    var heavyLugsCount = 0;
+
+    for (var i = 0; i < state.wires.length; i++) {
+      var w = state.wires[i];
+      var sz = Math.max(0.5, parseFloat(w.size_mm2) || 4);
+      var netMm = Math.max(0, parseFloat(w.length_mm) || 0);
+      var cutMm = netMm + slackMm;
+      var cutM = cutMm / 1000;
+      var isControl = (String(w.phase || "").toUpperCase() === "CTRL") || sz <= 1.5;
+      var serviceType = isControl ? "Control" : "Power";
+      var key = sz + "|" + serviceType;
+      var info = getCableSizeInfo(sz);
+
+      if (!bySizeMap[key]) {
+        bySizeMap[key] = {
+          size_mm2: sz,
+          service_type: serviceType,
+          wire_count: 0,
+          net_length_m: 0,
+          total_length_m: 0,
+          copper_kg: 0,
+          lug_name: info.lug,
+          lug_qty: 0,
+          gland: info.gland
+        };
+      }
+      var row = bySizeMap[key];
+      row.wire_count += 1;
+      row.net_length_m += netMm / 1000;
+      row.total_length_m += cutM;
+      // Cu density = 8.96 g/cm3 = 0.00896 kg/(mm2*m)
+      var cuKg = sz * cutM * 0.00896;
+      row.copper_kg += cuKg;
+      row.lug_qty += 2;
+
+      totalNetMm += netMm;
+      totalCutMm += cutMm;
+      if (isControl) controlCutMm += cutMm; else powerCutMm += cutMm;
+      wireCopperKg += cuKg;
+      if (sz <= 10) ferrulesCount += 2; else heavyLugsCount += 2;
+    }
+
+    var busbarTotalM = 0;
+    var busbarCopperKg = 0;
+    var busbarsSummary = [];
+    for (var b = 0; b < state.busbars.length; b++) {
+      var bb = state.busbars[b];
+      var bbLenMm = 0;
+      for (var p = 0; p < (bb.points ? bb.points.length - 1 : 0); p++) {
+        bbLenMm += Math.hypot(bb.points[p + 1].x - bb.points[p].x, bb.points[p + 1].y - bb.points[p].y);
+      }
+      var bbM = bbLenMm / 1000;
+      var areaMm2 = (bb.width_mm || 30) * (bb.thickness_mm || 5) * (bb.runs || 1);
+      var bbKg = areaMm2 * bbM * 0.00896;
+      busbarTotalM += bbM;
+      busbarCopperKg += bbKg;
+      busbarsSummary.push({
+        tag: bb.tag,
+        spec: bb.spec_label || ((bb.width_mm || 30) + "x" + (bb.thickness_mm || 5)),
+        length_m: Math.round(bbM * 100) / 100,
+        copper_kg: Math.round(bbKg * 100) / 100
+      });
+    }
+
+    var bySize = Object.keys(bySizeMap).map(function (k) {
+      var r = bySizeMap[k];
+      return {
+        size_mm2: r.size_mm2,
+        service_type: r.service_type,
+        wire_count: r.wire_count,
+        net_length_m: Math.round(r.net_length_m * 100) / 100,
+        total_length_m: Math.round(r.total_length_m * 100) / 100,
+        copper_kg: Math.round(r.copper_kg * 1000) / 1000,
+        lug_name: r.lug_name,
+        lug_qty: r.lug_qty,
+        gland: r.gland
+      };
+    }).sort(function (a, b) {
+      if (a.size_mm2 !== b.size_mm2) return b.size_mm2 - a.size_mm2;
+      return a.service_type.localeCompare(b.service_type);
+    });
+
+    return {
+      slack_per_wire_mm: slackMm,
+      wire_count: state.wires.length,
+      net_length_m: Math.round((totalNetMm / 1000) * 100) / 100,
+      total_cable_length_m: Math.round((totalCutMm / 1000) * 100) / 100,
+      power_length_m: Math.round((powerCutMm / 1000) * 100) / 100,
+      control_length_m: Math.round((controlCutMm / 1000) * 100) / 100,
+      wire_copper_kg: Math.round(wireCopperKg * 1000) / 1000,
+      busbar_length_m: Math.round(busbarTotalM * 100) / 100,
+      busbar_copper_kg: Math.round(busbarCopperKg * 100) / 100,
+      total_copper_kg: Math.round((wireCopperKg + busbarCopperKg) * 100) / 100,
+      total_lugs_qty: ferrulesCount + heavyLugsCount,
+      ferrules_qty: ferrulesCount,
+      heavy_lugs_qty: heavyLugsCount,
+      by_size: bySize,
+      busbars: busbarsSummary
+    };
+  }
+
+  function applyMountModeToAllBreakers(mode) {
+    if (mode !== "deadfront_flush" && mode !== "din" && mode !== "plate_direct" && mode !== "auto") return 0;
+    pushUndoSnapshot();
+    var count = 0;
+    for (var i = 0; i < state.components.length; i++) {
+      var c = state.components[i];
+      if ((c.mount_plane || "plate") !== "plate") continue;
+      var s = getCompSpec(c);
+      if (!s) continue;
+      if (s.category === "mcb" || s.category === "rccb" || s.category === "mccb" || s.category === "acb" || s.category === "overload" || s.category === "contactor") {
+        c.mount_mode = (mode === "auto") ? (s.din_rail ? "din" : "plate_direct") : mode;
+        c.z_offset_mm = 0;
+        c.z_mm = getEffectiveCompZ(c, s);
+        recomputeWireRoutesForComponent(c.uid);
+        count++;
+      }
+    }
+    if (mode === "deadfront_flush") {
+      state.layers.inner_door = true;
+    }
+    state.defaultMountMode = mode;
+    emitChange("mount_mode_bulk");
+    return count;
   }
 
   function updateWireProperties(uid, patch) {
@@ -1608,13 +1787,18 @@
         moved = true;
       }
     }
-    if (patch.mount_mode === "din" || patch.mount_mode === "plate_direct") {
+    if (patch.mount_mode === "din" || patch.mount_mode === "plate_direct" || patch.mount_mode === "deadfront_flush") {
       c.mount_plane = "plate";
       c.mount_mode = patch.mount_mode;
       var snapped = snapComponentPosition(spec, c.x_mm, c.y_mm, c.uid, "plate", patch.mount_mode);
       c.x_mm = snapped.x_mm;
       c.y_mm = snapped.y_mm;
-      c.rail_id = patch.mount_mode === "din" ? snapped.rail_id : null;
+      c.rail_id = (patch.mount_mode === "din" || (patch.mount_mode === "deadfront_flush" && spec && spec.din_rail)) ? snapped.rail_id : null;
+      c.z_mm = getEffectiveCompZ(c, spec);
+      moved = true;
+    }
+    if (typeof patch.z_offset_mm === "number" && !isNaN(patch.z_offset_mm)) {
+      c.z_offset_mm = Math.max(0, Math.min(500, Math.round(patch.z_offset_mm * 10) / 10));
       c.z_mm = getEffectiveCompZ(c, spec);
       moved = true;
     }
@@ -2355,11 +2539,13 @@
     getRedoCount: function () { return redoStack.length; },
     getDefaultMountMode: function () { return state.defaultMountMode || "auto"; },
     setDefaultMountMode: function (mode) {
-      if (mode === "auto" || mode === "din" || mode === "plate_direct") {
+      if (mode === "auto" || mode === "din" || mode === "plate_direct" || mode === "deadfront_flush") {
         state.defaultMountMode = mode;
         emitChange("default_mount_mode");
       }
     },
+    applyMountModeToAllBreakers: applyMountModeToAllBreakers,
+    computeCableAndCopperBom: computeCableAndCopperBom,
     getEffectiveMountMode: getEffectiveMountMode,
     setEnvironment: setEnvironment,
     getComponentMountingHolesPlate: getComponentMountingHolesPlate,
