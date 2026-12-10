@@ -2292,8 +2292,9 @@
       }
     }
 
-    // 6. Routed 3D Wires + Ferrule Coding Tags (drawn cleanly in front/along ducts)
+    // 6. Routed 3D Wires + Ferrule Coding Tags + Door Hinge Spiral Loom ("مكرونة الباب")
     if (state.layers.wires && !blockedByOuterDoor && !blockedByInnerDoor) {
+      var doorLoomSpans = [];
       for (var wi = 0; wi < state.wires.length; wi++) {
         var wr = state.wires[wi];
         if (!wr.route_pts || wr.route_pts.length < 2) continue;
@@ -2302,20 +2303,40 @@
         var fromC = ROOT.State.findCompByUid(wr.from_uid);
         var toC = ROOT.State.findCompByUid(wr.to_uid);
         var sPts = [];
+        var loomStart3D = null;
+        var loomEnd3D = null;
+        var doorTiePads = [];
         for (var pi = 0; pi < wr.route_pts.length; pi++) {
           var rp = wr.route_pts[pi];
           var rpX = rp.x, rpY = rp.y, rpZ = rp.z;
-          if (ef.inner_door_open) {
-            if (pi === 0 && fromC && (fromC.mount_plane || "plate") === "inner_door") {
-              var tr0 = this._transformPointByHinge(rpX, rpY, rpZ, innerHinge);
-              rpX = tr0.x; rpY = tr0.y; rpZ = tr0.z;
-            } else if (pi === wr.route_pts.length - 1 && toC && (toC.mount_plane || "plate") === "inner_door") {
-              var tr1 = this._transformPointByHinge(rpX, rpY, rpZ, innerHinge);
-              rpX = tr1.x; rpY = tr1.y; rpZ = tr1.z;
-            }
+          var isOnDoorPt = !!(rp.onDoor ||
+            (pi === 0 && fromC && (fromC.mount_plane || "plate") === "inner_door") ||
+            (pi === wr.route_pts.length - 1 && toC && (toC.mount_plane || "plate") === "inner_door"));
+          if (ef.inner_door_open && isOnDoorPt) {
+            var trPt = this._transformPointByHinge(rpX, rpY, rpZ, innerHinge);
+            rpX = trPt.x; rpY = trPt.y; rpZ = trPt.z;
           }
+          if (rp.isLoomStart) loomStart3D = { x: rpX, y: rpY, z: rpZ };
+          if (rp.isLoomEnd) loomEnd3D = { x: rpX, y: rpY, z: rpZ };
           var w3 = this._plateToWorld3D(state, rpX, rpY, rpZ);
-          sPts.push(this._projectWorld(state, w3.x, w3.y, w3.z));
+          var sp = this._projectWorld(state, w3.x, w3.y, w3.z);
+          sPts.push(sp);
+          if (rp.onDoor && !rp.isLoomEnd && pi > 0 && pi < wr.route_pts.length - 1) {
+            doorTiePads.push(sp);
+          }
+        }
+        if (loomStart3D && loomEnd3D) {
+          var spanKey = Math.round(loomStart3D.y / 8) + "_" + Math.round(loomEnd3D.y / 8);
+          var existingSpan = null;
+          for (var dsi = 0; dsi < doorLoomSpans.length; dsi++) {
+            if (doorLoomSpans[dsi].key === spanKey) { existingSpan = doorLoomSpans[dsi]; break; }
+          }
+          if (!existingSpan) {
+            doorLoomSpans.push({ key: spanKey, start: loomStart3D, end: loomEnd3D, count: 1, highlighted: isSelW || (trace && isTracedW) });
+          } else {
+            existingSpan.count++;
+            if (isSelW || (trace && isTracedW)) existingSpan.highlighted = true;
+          }
         }
         this.wireHitPaths.push({ uid: wr.uid, pts: sPts });
 
@@ -2323,6 +2344,16 @@
         ctx.globalAlpha = trace ? (isTracedW ? 1.0 : 0.16) : 0.96;
         var cableW = this._getCableStrokePx(wr.size_mm2, isSelW || (trace && isTracedW));
         this._strokeSmoothWireAndCaps(ctx, sPts, cableW, wr.color_hex || "#F97316", isSelW, parseFloat(wr.size_mm2) || 4);
+
+        // Adhesive cable-tie saddle bases along door interior orthogonal run
+        for (var tpi = 0; tpi < doorTiePads.length; tpi++) {
+          var tp = doorTiePads[tpi];
+          ctx.fillStyle = "#1E293B";
+          ctx.fillRect(tp.sx - 3.5, tp.sy - 3.5, 7, 7);
+          ctx.strokeStyle = "#CBD5E1";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(tp.sx - 3.5, tp.sy - 3.5, 7, 7);
+        }
 
         if (isSelW && sPts.length >= 2) {
           var ep0 = sPts[0], ep1 = sPts[sPts.length - 1];
@@ -2368,6 +2399,93 @@
           ctx.textBaseline = "middle";
           ctx.fillText(bdgLbl, fx, fy);
         }
+        ctx.restore();
+      }
+
+      // 6a. 3D Corrugated Flexible Spiral Door Loom ("مكرونة الباب") across hinge boundary
+      for (var lsi = 0; lsi < doorLoomSpans.length; lsi++) {
+        var span = doorLoomSpans[lsi];
+        var pA = span.start;
+        var pB = span.end;
+        var ctrlPt = {
+          x: Math.min(pA.x, pB.x) - 18,
+          y: (pA.y + pB.y) * 0.5 + 24,
+          z: (pA.z + pB.z) * 0.5 + (ef.inner_door_open ? 20 : 10)
+        };
+        var loomScreenPts = [];
+        var loomSteps = 18;
+        for (var st = 0; st <= loomSteps; st++) {
+          var t = st / loomSteps;
+          var omt = 1 - t;
+          var bx = omt * omt * pA.x + 2 * omt * t * ctrlPt.x + t * t * pB.x;
+          var by = omt * omt * pA.y + 2 * omt * t * ctrlPt.y + t * t * pB.y;
+          var bz = omt * omt * pA.z + 2 * omt * t * ctrlPt.z + t * t * pB.z;
+          var lw3 = this._plateToWorld3D(state, bx, by, bz);
+          loomScreenPts.push(this._projectWorld(state, lw3.x, lw3.y, lw3.z));
+        }
+
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        // Outer shadow + corrugated sleeve body
+        ctx.beginPath();
+        for (var li = 0; li < loomScreenPts.length; li++) {
+          if (li === 0) ctx.moveTo(loomScreenPts[li].sx, loomScreenPts[li].sy);
+          else ctx.lineTo(loomScreenPts[li].sx, loomScreenPts[li].sy);
+        }
+        ctx.strokeStyle = "rgba(2, 6, 23, 0.55)";
+        ctx.lineWidth = 11.5;
+        ctx.stroke();
+
+        ctx.strokeStyle = span.highlighted ? "#334155" : "#1E293B";
+        ctx.lineWidth = 9.0;
+        ctx.stroke();
+
+        // Spiral / corrugated ribs along sleeve tangent
+        ctx.strokeStyle = span.highlighted ? "#94A3B8" : "#475569";
+        ctx.lineWidth = 2.0;
+        for (var ri = 1; ri < loomScreenPts.length - 1; ri++) {
+          var prevP = loomScreenPts[ri - 1];
+          var curP = loomScreenPts[ri];
+          var nextP = loomScreenPts[ri + 1];
+          var dx = nextP.sx - prevP.sx;
+          var dy = nextP.sy - prevP.sy;
+          var len = Math.hypot(dx, dy) || 1;
+          var nx = (-dy / len) * 4.2;
+          var ny = (dx / len) * 4.2;
+          ctx.beginPath();
+          ctx.moveTo(curP.sx - nx, curP.sy - ny);
+          ctx.lineTo(curP.sx + nx, curP.sy + ny);
+          ctx.stroke();
+        }
+
+        // Clamp saddles at duct exit (start) and door interior entry (end)
+        var clampEndpoints = [loomScreenPts[0], loomScreenPts[loomScreenPts.length - 1]];
+        for (var ci = 0; ci < clampEndpoints.length; ci++) {
+          var cp = clampEndpoints[ci];
+          ctx.fillStyle = "#0F172A";
+          ctx.strokeStyle = "#CBD5E1";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(cp.sx, cp.sy, 5.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Compact label on the spiral loom
+        var midL = loomScreenPts[Math.floor(loomScreenPts.length / 2)];
+        var loomLbl = "مكرونة الباب (" + span.count + ")";
+        ctx.font = "bold 9px Cairo, sans-serif";
+        var ltw = ctx.measureText(loomLbl).width + 10;
+        ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+        ctx.fillRect(midL.sx - ltw / 2, midL.sy - 17, ltw, 13);
+        ctx.strokeStyle = "#38BDF8";
+        ctx.lineWidth = 0.9;
+        ctx.strokeRect(midL.sx - ltw / 2, midL.sy - 17, ltw, 13);
+        ctx.fillStyle = "#E0F2FE";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(loomLbl, midL.sx, midL.sy - 10.5);
         ctx.restore();
       }
     }

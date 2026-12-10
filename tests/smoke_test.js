@@ -496,4 +496,10 @@ const maxWireY = Math.max(...adjWire.route_pts.map((pt) => pt.y));
 const fr2TopY = fr2Comp.y_mm + PS.State.getCompSpec(fr2Comp).height_mm;
 assert.ok(maxWireY > fr2TopY + 20, "Adjacent wire travels UP into upper horizontal duct instead of jumping directly");
 
+// Verify door-mounted devices (PM1) route neatly through left hinge vertical duct + flexible spiral loom (مكرونة)
+const pmDoorWire = PS.State.get().wires.find((w) => w.code === "PM-L1");
+assert.ok(pmDoorWire && pmDoorWire.route_pts.some((pt) => pt.isLoomStart) && pmDoorWire.route_pts.some((pt) => pt.isLoomEnd), "Door wire routes via hinge spiral loom");
+const cbomDoor = PS.State.computeCableAndCopperBom(60);
+assert.ok(cbomDoor.door_loom_wires >= 2 && cbomDoor.door_loom_m > 0, "Door spiral loom (مكرونة) counted in cable BOM");
+
 console.log("SMOKE_SUITE=PASSED");

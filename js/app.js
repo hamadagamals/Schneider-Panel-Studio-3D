@@ -665,7 +665,10 @@
         '<div style="background:#090e1a;border:1px solid var(--border);border-radius:5px;padding:5px;">🟠 نحاس الكابلات<br/><b style="color:#fbbf24;">' + cbom.wire_copper_kg + ' kg</b></div>' +
         '<div style="background:#090e1a;border:1px solid var(--border);border-radius:5px;padding:5px;">🟧 نحاس البارات<br/><b style="color:#f59e0b;">' + cbom.busbar_copper_kg + ' kg</b></div>' +
         '<div style="background:#090e1a;border:1px solid var(--border);border-radius:5px;padding:5px;">⚖️ إجمالي النحاس<br/><b style="color:#4ade80;">' + cbom.total_copper_kg + ' kg</b></div>' +
-        '</div>';
+        '</div>' +
+        (cbom.door_loom_wires > 0
+          ? '<div style="font-size:11px; color:#93c5fd; margin-bottom:6px;">🌀 <b>مكرونة الباب (Spiral Door Loom):</b> ' + cbom.door_loom_m + ' m (' + cbom.door_loom_wires + ' سلك على الباب)</div>'
+          : '');
       if (cbom.by_size.length > 0) {
         summaryHtml += '<table class="data-table" style="margin-bottom:4px;"><thead><tr><th>المقاس</th><th>النوع</th><th>الطول</th><th>نحاس</th><th>الترامل</th></tr></thead><tbody>';
         for (var si = 0; si < cbom.by_size.length; si++) {

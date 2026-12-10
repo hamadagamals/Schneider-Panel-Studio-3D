@@ -1246,11 +1246,14 @@
   }
 
   function computeWireLengthMm(pts) {
+    if (!pts || pts.length < 2) return 0;
     var totalLen = 0;
+    var hasDoorLoom = false;
     for (var i = 0; i < pts.length - 1; i++) {
       totalLen += Math.abs(pts[i + 1].x - pts[i].x) + Math.abs(pts[i + 1].y - pts[i].y) + Math.abs((pts[i + 1].z || 0) - (pts[i].z || 0));
+      if (pts[i].isLoomEnd || pts[i + 1].isLoomEnd) hasDoorLoom = true;
     }
-    return Math.round(totalLen + 60);
+    return Math.round(totalLen + 60 + (hasDoorLoom ? 120 : 0));
   }
 
   function simplifyOrthogonalPts(rawPts) {
@@ -1259,12 +1262,12 @@
     for (var i = 1; i < rawPts.length - 1; i++) {
       var prev = dedup[dedup.length - 1];
       var cur = rawPts[i];
-      if (Math.hypot(cur.x - prev.x, cur.y - prev.y) >= 1.5) {
+      if (cur.isLoomStart || cur.isLoomEnd || Math.hypot(cur.x - prev.x, cur.y - prev.y) >= 1.5 || Math.abs((cur.z || 0) - (prev.z || 0)) >= 4) {
         dedup.push(cur);
       }
     }
     var last = rawPts[rawPts.length - 1];
-    if (dedup.length > 1 && Math.hypot(last.x - dedup[dedup.length - 1].x, last.y - dedup[dedup.length - 1].y) < 1.5) {
+    if (dedup.length > 1 && !dedup[dedup.length - 1].isLoomEnd && Math.hypot(last.x - dedup[dedup.length - 1].x, last.y - dedup[dedup.length - 1].y) < 1.5 && Math.abs((last.z || 0) - (dedup[dedup.length - 1].z || 0)) < 4) {
       dedup.pop();
     }
     dedup.push(last);
@@ -1274,6 +1277,7 @@
       var a = clean[clean.length - 1];
       var b = dedup[j];
       var c = dedup[j + 1];
+      if (b.isLoomStart || b.isLoomEnd) { clean.push(b); continue; }
       var colX = Math.abs(a.x - b.x) < 1.0 && Math.abs(b.x - c.x) < 1.0 && Math.abs((a.z || 0) - (b.z || 0)) < 1.0 && Math.abs((b.z || 0) - (c.z || 0)) < 1.0;
       var colY = Math.abs(a.y - b.y) < 1.0 && Math.abs(b.y - c.y) < 1.0 && Math.abs((a.z || 0) - (b.z || 0)) < 1.0 && Math.abs((b.z || 0) - (c.z || 0)) < 1.0;
       if (!colX && !colY) clean.push(b);
@@ -1282,11 +1286,58 @@
     return clean;
   }
 
-  function computeDuctRoute3D(p1, p2, channelJitter, routeMode) {
+  function findLeftHingeDuctX() {
+    var bestX = 28;
+    var minX = Infinity;
+    for (var i = 0; i < state.ducts.length; i++) {
+      var d = state.ducts[i];
+      if (d.orientation !== "V") continue;
+      var vx = d.x_mm + d.width_mm / 2;
+      if (vx < minX) { minX = vx; bestX = vx; }
+    }
+    return bestX;
+  }
+
+  function computeDuctRoute3D(p1, p2, channelJitter, routeMode, comp1, comp2) {
     var jitter = (channelJitter || 0) * 3;
     var ductZ = 52;
     var zDirect = Math.max(p1.z || 24, p2.z || 24, 36);
+    var c1Door = !!(comp1 && (comp1.mount_plane || "plate") === "inner_door");
+    var c2Door = !!(comp2 && (comp2.mount_plane || "plate") === "inner_door");
     var pts = [];
+
+    if (routeMode !== "direct" && (c1Door || c2Door)) {
+      var innerZ = getInnerDoorZ();
+      var doorBackZ = Math.max(ductZ + 8, innerZ - 14);
+      if (c1Door && c2Door) {
+        var dMidY = Math.round((p1.y + p2.y) / 2) + jitter;
+        pts = [
+          { x: p1.x, y: p1.y, z: p1.z, onDoor: true },
+          { x: p1.x, y: dMidY, z: doorBackZ, onDoor: true },
+          { x: p2.x, y: dMidY, z: doorBackZ, onDoor: true },
+          { x: p2.x, y: p2.y, z: p2.z, onDoor: true }
+        ];
+      } else {
+        // Plate <-> Hinged Door via Left Vertical Duct (VD-L) & Flexible Spiral Loom (مكرونة الباب)
+        var pPlate = c1Door ? p2 : p1;
+        var pDoor = c1Door ? p1 : p2;
+        var hingeX = findLeftHingeDuctX() + jitter;
+        var doorEntryX = Math.max(8, hingeX - 6);
+        var dYPlate = findNearestHorizDuctY(pPlate.y, pPlate.isTop) + jitter;
+        var loomY = Math.max(40, Math.round(pDoor.y) + jitter);
+
+        pts.push({ x: pPlate.x, y: pPlate.y, z: pPlate.z });
+        pts.push({ x: pPlate.x, y: dYPlate, z: ductZ });
+        pts.push({ x: hingeX, y: dYPlate, z: ductZ });
+        pts.push({ x: hingeX, y: loomY, z: ductZ, isLoomStart: true });
+        pts.push({ x: doorEntryX, y: loomY, z: doorBackZ, onDoor: true, isLoomEnd: true });
+        pts.push({ x: pDoor.x, y: loomY, z: doorBackZ, onDoor: true });
+        pts.push({ x: pDoor.x, y: pDoor.y, z: pDoor.z, onDoor: true });
+        if (c1Door) pts.reverse();
+      }
+      pts = simplifyOrthogonalPts(pts);
+      return { pts: pts, length_mm: computeWireLengthMm(pts), door_harness: true };
+    }
 
     if (routeMode === "direct" || state.ducts.length === 0) {
       var midY = Math.round((p1.y + p2.y) / 2) + jitter;
@@ -1321,7 +1372,7 @@
         { x: p2.x, y: p2.y, z: p2.z }
       ];
     }
-    return { pts: pts, length_mm: computeWireLengthMm(pts) };
+    return { pts: pts, length_mm: computeWireLengthMm(pts), door_harness: false };
   }
 
   function generateNextWireCode(phase, fromTag, toTag, schemeOverride) {
@@ -1365,7 +1416,7 @@
     var p1 = getTerminalCoords3D(c1, fromTerm || "LOAD");
     var p2 = getTerminalCoords3D(c2, toTerm || "LINE");
     var mode = routeMode === "direct" ? "direct" : "duct";
-    var routed = computeDuctRoute3D(p1, p2, jitterIdx || 0, mode);
+    var routed = computeDuctRoute3D(p1, p2, jitterIdx || 0, mode, c1, c2);
     var ph = (phase || "L1").toUpperCase();
     var code = (customCode && String(customCode).trim()) ? String(customCode).trim() : generateNextWireCode(ph, c1.tag, c2.tag);
     var w = {
@@ -1433,7 +1484,7 @@
           w.route_pts[w.route_pts.length - 1] = p2;
           w.length_mm = computeWireLengthMm(w.route_pts);
         } else {
-          var r = computeDuctRoute3D(p1, p2, (i % 5) - 2, w.route_mode || "duct");
+          var r = computeDuctRoute3D(p1, p2, (i % 5) - 2, w.route_mode || "duct", c1, c2);
           w.route_pts = r.pts;
           w.length_mm = r.length_mm;
         }
@@ -1612,6 +1663,27 @@
       total_lugs_qty: ferrulesCount + heavyLugsCount,
       ferrules_qty: ferrulesCount,
       heavy_lugs_qty: heavyLugsCount,
+      door_loom_wires: state.wires.filter(function (w) {
+        return Array.isArray(w.route_pts) && w.route_pts.some(function (pt) { return pt.isLoomEnd || pt.onDoor; });
+      }).length,
+      door_loom_m: (function () {
+        var spanMm = 0;
+        var seenY = [];
+        for (var wi = 0; wi < state.wires.length; wi++) {
+          var pts = state.wires[wi].route_pts || [];
+          for (var pi = 0; pi < pts.length - 1; pi++) {
+            var a = pts[pi], b = pts[pi + 1];
+            if ((a.isLoomStart && b.isLoomEnd) || (a.isLoomEnd && b.isLoomStart)) {
+              var yBucket = Math.round(a.y / 35);
+              if (seenY.indexOf(yBucket) < 0) {
+                seenY.push(yBucket);
+                spanMm += Math.hypot(b.x - a.x, b.y - a.y, (b.z || 0) - (a.z || 0)) + 160;
+              }
+            }
+          }
+        }
+        return Math.round((spanMm / 1000) * 100) / 100;
+      })(),
       by_size: bySize,
       busbars: busbarsSummary
     };
@@ -1682,7 +1754,7 @@
       var sc2 = findCompByUid(w.to_uid);
       if (sc1 && sc2) {
         w.custom_route = false;
-        var routed = computeDuctRoute3D(getTerminalCoords3D(sc1, w.from_term), getTerminalCoords3D(sc2, w.to_term), 0, w.route_mode || "duct");
+        var routed = computeDuctRoute3D(getTerminalCoords3D(sc1, w.from_term), getTerminalCoords3D(sc2, w.to_term), 0, w.route_mode || "duct", sc1, sc2);
         w.route_pts = routed.pts;
         w.length_mm = routed.length_mm;
       }
@@ -1739,7 +1811,7 @@
       w.route_mode = routeModeOpt;
     }
     w.custom_route = false;
-    var r = computeDuctRoute3D(getTerminalCoords3D(c1, w.from_term), getTerminalCoords3D(c2, w.to_term), 0, w.route_mode || "duct");
+    var r = computeDuctRoute3D(getTerminalCoords3D(c1, w.from_term), getTerminalCoords3D(c2, w.to_term), 0, w.route_mode || "duct", c1, c2);
     w.route_pts = r.pts;
     w.length_mm = r.length_mm;
     emitChange("reset_wire_route");
@@ -1780,7 +1852,7 @@
     var c2 = findCompByUid(w.to_uid);
     if (c1 && c2) {
       w.custom_route = false;
-      var routed = computeDuctRoute3D(getTerminalCoords3D(c1, w.from_term), getTerminalCoords3D(c2, w.to_term), 0, w.route_mode || "duct");
+      var routed = computeDuctRoute3D(getTerminalCoords3D(c1, w.from_term), getTerminalCoords3D(c2, w.to_term), 0, w.route_mode || "duct", c1, c2);
       w.route_pts = routed.pts;
       w.length_mm = routed.length_mm;
     }
