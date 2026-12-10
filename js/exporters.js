@@ -18,90 +18,135 @@
     return filename;
   }
 
-  function dxfRect(layer, colorIndex, x, y, w, h) {
-    return [
-      "0", "LWPOLYLINE",
-      "8", layer,
-      "62", String(colorIndex),
-      "90", "4",
-      "70", "1",
-      "10", x.toFixed(2), "20", y.toFixed(2),
-      "10", (x + w).toFixed(2), "20", y.toFixed(2),
-      "10", (x + w).toFixed(2), "20", (y + h).toFixed(2),
-      "10", x.toFixed(2), "20", (y + h).toFixed(2)
-    ].join("\r\n");
-  }
-
-  function dxfText(layer, colorIndex, x, y, height, text) {
-    return [
-      "0", "TEXT",
-      "8", layer,
-      "62", String(colorIndex),
-      "10", x.toFixed(2), "20", y.toFixed(2), "30", "0.0",
-      "40", height.toFixed(2),
-      "1", String(text || "").replace(/\r?\n/g, " ")
-    ].join("\r\n");
+  function dxfNum(v, dec) {
+    var n = Number(v);
+    if (!isFinite(n)) n = 0;
+    return n.toFixed(dec == null ? 2 : dec);
   }
 
   function dxfPolylinePts(layer, colorIndex, pts, closed) {
-    var out = ["0", "LWPOLYLINE", "8", layer, "62", String(colorIndex), "90", String(pts.length), "70", closed ? "1" : "0"];
+    if (!pts || pts.length < 2) return "";
+    var safeLayer = String(layer || "0").replace(/[\r\n]/g, "_");
+    var col = Math.max(1, Math.min(255, parseInt(colorIndex, 10) || 7));
+    var out = [
+      "0", "POLYLINE",
+      "8", safeLayer,
+      "62", String(col),
+      "66", "1",
+      "70", closed ? "1" : "0",
+      "10", "0.0", "20", "0.0", "30", "0.0"
+    ];
     for (var i = 0; i < pts.length; i++) {
-      out.push("10", pts[i].x.toFixed(2), "20", pts[i].y.toFixed(2));
+      out.push("0", "VERTEX", "8", safeLayer, "10", dxfNum(pts[i].x), "20", dxfNum(pts[i].y), "30", "0.0");
     }
+    out.push("0", "SEQEND", "8", safeLayer);
     return out.join("\r\n");
   }
 
+  function dxfRect(layer, colorIndex, x, y, w, h) {
+    var nx = Number(x) || 0, ny = Number(y) || 0;
+    var nw = Number(w) || 0, nh = Number(h) || 0;
+    return dxfPolylinePts(layer, colorIndex, [
+      { x: nx, y: ny },
+      { x: nx + nw, y: ny },
+      { x: nx + nw, y: ny + nh },
+      { x: nx, y: ny + nh }
+    ], true);
+  }
+
+  function dxfText(layer, colorIndex, x, y, height, text) {
+    var safeLayer = String(layer || "0").replace(/[\r\n]/g, "_");
+    var col = Math.max(1, Math.min(255, parseInt(colorIndex, 10) || 7));
+    var h = Math.max(2, Number(height) || 6);
+    var txt = String(text || "").replace(/[\r\n]+/g, " ").trim() || " ";
+    return [
+      "0", "TEXT",
+      "8", safeLayer,
+      "62", String(col),
+      "10", dxfNum(x), "20", dxfNum(y), "30", "0.0",
+      "40", dxfNum(h),
+      "1", txt
+    ].join("\r\n");
+  }
+
   function buildDxfString(state) {
+    var dxfLayers = [
+      { name: "_AI_3D_00_ENCLOSURE", color: 7 },
+      { name: "_AI_3D_01_MOUNTING_PLATE", color: 8 },
+      { name: "_AI_3D_02_RAILS_INSULATORS", color: 9 },
+      { name: "_AI_3D_03_DUCTS_BODY", color: 252 },
+      { name: "_AI_3D_04_COMPONENTS", color: 3 },
+      { name: "_AI_CNC_DRILLING", color: 4 },
+      { name: "_AI_SAFETY_CLEARANCE", color: 1 },
+      { name: "_AI_3D_05_BUSBARS_COPPER", color: 30 },
+      { name: "_AI_3D_06_WIRING", color: 7 },
+      { name: "_AI_3D_07_INNER_DOOR", color: 9 },
+      { name: "_AI_INNER_DOOR_CUTOUTS", color: 4 }
+    ];
+    // Pure AutoCAD R12 (AC1009) DXF with HEADER + TABLES (LTYPE/LAYER) + POLYLINE/VERTEX/SEQEND
+    // Avoids R2000-only $INSUNITS / LWPOLYLINE group code 90 rejections in AutoCAD.
     var parts = [
       "0", "SECTION",
       "2", "HEADER",
-      "9", "$INSUNITS",
-      "70", "4", // Millimeters
+      "9", "$ACADVER", "1", "AC1009",
+      "9", "$LUNITS", "70", "2",
       "0", "ENDSEC",
       "0", "SECTION",
-      "2", "ENTITIES"
+      "2", "TABLES",
+      "0", "TABLE", "2", "LTYPE", "70", "1",
+      "0", "LTYPE", "2", "CONTINUOUS", "70", "0", "3", "Solid line", "72", "65", "73", "0", "40", "0.0",
+      "0", "ENDTAB",
+      "0", "TABLE", "2", "LAYER", "70", String(dxfLayers.length)
     ];
+    for (var li = 0; li < dxfLayers.length; li++) {
+      parts.push("0", "LAYER", "2", dxfLayers[li].name, "70", "0", "62", String(dxfLayers[li].color), "6", "CONTINUOUS");
+    }
+    parts.push("0", "ENDTAB", "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES");
 
-    var enc = state.enclosure;
-    var pl = state.plate;
+    function pushEnt(seg) {
+      if (seg) parts.push(seg);
+    }
+
+    var enc = state.enclosure || {};
+    var pl = state.plate || {};
     // Enclosure & Mounting Plate
-    parts.push(dxfRect("_AI_3D_00_ENCLOSURE", 7, -pl.offset_x_mm, -pl.offset_y_mm, enc.width_mm, enc.height_mm));
-    parts.push(dxfRect("_AI_3D_01_MOUNTING_PLATE", 8, 0, 0, pl.width_mm, pl.height_mm));
+    pushEnt(dxfRect("_AI_3D_00_ENCLOSURE", 7, -(pl.offset_x_mm || 0), -(pl.offset_y_mm || 0), enc.width_mm || 800, enc.height_mm || 1200));
+    pushEnt(dxfRect("_AI_3D_01_MOUNTING_PLATE", 8, 0, 0, pl.width_mm || 720, pl.height_mm || 1100));
 
     // DIN Rails
     for (var r = 0; r < state.rails.length; r++) {
       var rl = state.rails[r];
-      parts.push(dxfRect("_AI_3D_02_RAILS_INSULATORS", 9, rl.x_start_mm, rl.y_mm - 17.5, rl.x_end_mm - rl.x_start_mm, 35));
+      pushEnt(dxfRect("_AI_3D_02_RAILS_INSULATORS", 9, rl.x_start_mm, rl.y_mm - 17.5, rl.x_end_mm - rl.x_start_mm, 35));
     }
     // Wire Ducts
     for (var d = 0; d < state.ducts.length; d++) {
       var dk = state.ducts[d];
-      parts.push(dxfRect("_AI_3D_03_DUCTS_BODY", 252, dk.x_mm, dk.y_mm, dk.width_mm, dk.height_mm));
+      pushEnt(dxfRect("_AI_3D_03_DUCTS_BODY", 252, dk.x_mm, dk.y_mm, dk.width_mm, dk.height_mm));
     }
     // Components + Exact CNC Holes + Safety Clearances
     for (var c = 0; c < state.components.length; c++) {
       var cmp = state.components[c];
       var spec = ROOT.State.getCompSpec(cmp);
       if (!spec) continue;
-      parts.push(dxfRect("_AI_3D_04_COMPONENTS", 3, cmp.x_mm, cmp.y_mm, spec.width_mm, spec.height_mm));
-      parts.push(dxfText("_AI_3D_04_COMPONENTS", 7, cmp.x_mm + 4, cmp.y_mm + spec.height_mm / 2, Math.min(12, spec.width_mm * 0.25), cmp.tag + " [" + spec.part_number + "]"));
+      pushEnt(dxfRect("_AI_3D_04_COMPONENTS", 3, cmp.x_mm, cmp.y_mm, spec.width_mm, spec.height_mm));
+      pushEnt(dxfText("_AI_3D_04_COMPONENTS", 7, cmp.x_mm + 4, cmp.y_mm + spec.height_mm / 2, Math.max(4, Math.min(12, spec.width_mm * 0.25)), cmp.tag + " [" + spec.part_number + "]"));
       var holes = ROOT.State.getComponentMountingHolesPlate(cmp);
       for (var hi = 0; hi < holes.length; hi++) {
         var hl = holes[hi];
-        parts.push(["0", "CIRCLE", "8", "_AI_CNC_DRILLING", "62", "4", "10", hl.x.toFixed(2), "20", hl.y.toFixed(2), "30", "0.0", "40", (hl.dia_mm / 2).toFixed(2)].join("\r\n"));
+        parts.push(["0", "CIRCLE", "8", "_AI_CNC_DRILLING", "62", "4", "10", dxfNum(hl.x), "20", dxfNum(hl.y), "30", "0.0", "40", dxfNum(Math.max(0.5, (Number(hl.dia_mm) || 4) / 2))].join("\r\n"));
       }
       if (spec.safety_clearance_mm) {
         var sc = spec.safety_clearance_mm;
-        if (sc.top > 0) parts.push(dxfRect("_AI_SAFETY_CLEARANCE", 1, cmp.x_mm, cmp.y_mm + spec.height_mm, spec.width_mm, sc.top));
-        if (sc.bottom > 0) parts.push(dxfRect("_AI_SAFETY_CLEARANCE", 1, cmp.x_mm, cmp.y_mm - sc.bottom, spec.width_mm, sc.bottom));
+        if (sc.top > 0) pushEnt(dxfRect("_AI_SAFETY_CLEARANCE", 1, cmp.x_mm, cmp.y_mm + spec.height_mm, spec.width_mm, sc.top));
+        if (sc.bottom > 0) pushEnt(dxfRect("_AI_SAFETY_CLEARANCE", 1, cmp.x_mm, cmp.y_mm - sc.bottom, spec.width_mm, sc.bottom));
       }
     }
     // Copper Busbars
     for (var b = 0; b < state.busbars.length; b++) {
       var bb = state.busbars[b];
       if (bb.points && bb.points.length >= 2) {
-        parts.push(dxfPolylinePts("_AI_3D_05_BUSBARS_COPPER", 30, bb.points, false));
-        parts.push(dxfText("_AI_3D_05_BUSBARS_COPPER", 30, bb.points[0].x + 5, bb.points[0].y + 8, 9, bb.tag + " " + bb.spec_label));
+        pushEnt(dxfPolylinePts("_AI_3D_05_BUSBARS_COPPER", 30, bb.points, false));
+        pushEnt(dxfText("_AI_3D_05_BUSBARS_COPPER", 30, bb.points[0].x + 5, bb.points[0].y + 8, 9, bb.tag + " " + bb.spec_label));
       }
     }
     // Coded Wires
@@ -109,8 +154,8 @@
     for (var w = 0; w < state.wires.length; w++) {
       var wr = state.wires[w];
       if (wr.route_pts && wr.route_pts.length >= 2) {
-        parts.push(dxfPolylinePts("_AI_3D_06_WIRING", phAci[wr.phase] || 7, wr.route_pts, false));
-        parts.push(dxfText("_AI_3D_06_WIRING", 2, wr.route_pts[0].x + 2, wr.route_pts[0].y + 4, 6, wr.code));
+        pushEnt(dxfPolylinePts("_AI_3D_06_WIRING", phAci[wr.phase] || 7, wr.route_pts, false));
+        pushEnt(dxfText("_AI_3D_06_WIRING", 2, wr.route_pts[0].x + 2, wr.route_pts[0].y + 4, 6, wr.code));
       }
     }
 
@@ -119,13 +164,13 @@
       var idM = 18;
       var idW = Math.max(100, (enc.width_mm || 1000) - idM * 2);
       var idH = Math.max(100, (enc.height_mm || 2000) - idM * 2);
-      parts.push(dxfRect("_AI_3D_07_INNER_DOOR", 9, idM, idM, idW, idH));
+      pushEnt(dxfRect("_AI_3D_07_INNER_DOOR", 9, idM, idM, idW, idH));
       var cutouts = ROOT.State.getInnerDoorCutouts ? ROOT.State.getInnerDoorCutouts() : [];
       for (var k = 0; k < cutouts.length; k++) {
         var cut = cutouts[k];
         var col = cut.kind === "meter_cutout" ? 4 : 8;
-        parts.push(dxfRect("_AI_INNER_DOOR_CUTOUTS", col, cut.x_mm, cut.y_mm, cut.w_mm, cut.h_mm));
-        parts.push(dxfText("_AI_INNER_DOOR_CUTOUTS", col, cut.x_mm + 2, cut.y_mm + cut.h_mm + 3, 7,
+        pushEnt(dxfRect("_AI_INNER_DOOR_CUTOUTS", col, cut.x_mm, cut.y_mm, cut.w_mm, cut.h_mm));
+        pushEnt(dxfText("_AI_INNER_DOOR_CUTOUTS", col, cut.x_mm + 2, cut.y_mm + cut.h_mm + 3, 7,
           cut.tag + " CUTOUT " + Math.round(cut.w_mm) + "x" + Math.round(cut.h_mm)));
       }
     }

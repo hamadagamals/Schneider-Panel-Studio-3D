@@ -502,4 +502,11 @@ assert.ok(pmDoorWire && pmDoorWire.route_pts.some((pt) => pt.isLoomStart) && pmD
 const cbomDoor = PS.State.computeCableAndCopperBom(60);
 assert.ok(cbomDoor.door_loom_wires >= 2 && cbomDoor.door_loom_m > 0, "Door spiral loom (مكرونة) counted in cable BOM");
 
+// Verify exported AutoCAD R12 DXF has proper AC1009 header, TABLES/LAYER, POLYLINE/VERTEX/SEQEND, and no LWPOLYLINE/$INSUNITS
+const dxfOut = PS.Exporters.buildDxfString(PS.State.get());
+assert.ok(dxfOut.includes("$ACADVER") && dxfOut.includes("AC1009"), "DXF declares R12 AC1009 header");
+assert.ok(dxfOut.includes("TABLES") && dxfOut.includes("_AI_3D_00_ENCLOSURE"), "DXF includes LAYER table");
+assert.ok(dxfOut.includes("POLYLINE") && dxfOut.includes("VERTEX") && dxfOut.includes("SEQEND"), "DXF uses standard POLYLINE/VERTEX/SEQEND");
+assert.ok(!dxfOut.includes("LWPOLYLINE") && !dxfOut.includes("$INSUNITS") && !dxfOut.includes("NaN"), "DXF avoids unversioned LWPOLYLINE/$INSUNITS/NaN");
+
 console.log("SMOKE_SUITE=PASSED");
