@@ -452,14 +452,18 @@
         <button type="button" class="btn btn-sm enc-quick-btn" data-w="600" data-h="800" data-d="250">600×800×250</button>
         <button type="button" class="btn btn-sm enc-quick-btn" data-w="800" data-h="1000" data-d="300">800×1000×300</button>
         <button type="button" class="btn btn-sm enc-quick-btn" data-w="800" data-h="1200" data-d="400">800×1200×400</button>
+        <button type="button" class="btn btn-sm enc-quick-btn" data-w="800" data-h="2000" data-d="300">800×2000×300 (30سم)</button>
+        <button type="button" class="btn btn-sm enc-quick-btn" data-w="1000" data-h="2000" data-d="300">1000×2000×300 (30سم)</button>
         <button type="button" class="btn btn-sm enc-quick-btn" data-w="800" data-h="2000" data-d="600">800×2000×600</button>
         <button type="button" class="btn btn-sm enc-quick-btn" data-w="1000" data-h="2000" data-d="600">1000×2000×600</button>
         <button type="button" class="btn btn-sm enc-quick-btn" data-w="1200" data-h="2000" data-d="800">1200×2000×800</button>
       </div>
-      <div class="field-row"><span>العرض Width (mm):</span><input type="number" id="encW" value="800" min="350" max="2400" /></div>
-      <div class="field-row"><span>الارتفاع Height (mm):</span><input type="number" id="encH" value="1600" min="450" max="2400" /></div>
-      <div class="field-row"><span>العمق Depth (mm):</span><input type="number" id="encD" value="500" min="180" max="1200" /></div>
-      <button class="btn btn-schneider" id="btnApplyEnc" style="width:100%; justify-content:center; margin-top:8px;">✓ تطبيق المقاس وتحديث الريل والمجاري</button>
+      <div class="field-row"><span>وحدة القياس:</span><select id="encUnitSelect"><option value="mm" selected>مليمتر (mm) — مثلاً 300 = 30سم</option><option value="cm">سنتيمتر (cm) — مثلاً 30</option></select></div>
+      <div class="field-row"><span>العرض Width (<b class="enc-unit-lbl">mm</b>):</span><input type="number" id="encW" value="800" min="35" max="2400" /></div>
+      <div class="field-row"><span>الارتفاع Height (<b class="enc-unit-lbl">mm</b>):</span><input type="number" id="encH" value="1600" min="45" max="2400" /></div>
+      <div class="field-row"><span>العمق Depth (<b class="enc-unit-lbl">mm</b>):</span><input type="number" id="encD" value="500" min="18" max="1200" /></div>
+      <div id="encFitStatus" style="font-size:11px; margin:6px 0; line-height:1.45;"></div>
+      <button class="btn btn-schneider" id="btnApplyEnc" style="width:100%; justify-content:center; margin-top:6px;">✓ تطبيق المقاس وتحديث الريل والمجاري</button>
     </div>
   </div>
 

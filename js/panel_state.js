@@ -235,7 +235,7 @@
       var toggleExtra = spec && spec.toggle_depth_mm ? Math.max(0, spec.toggle_depth_mm - dMm) : 16;
       // Sit breaker body behind the steel deadfront (Z <= innerZ) so ONLY the toggle handle protrudes through the cutout
       var desiredNose = (spec && (spec.category === "mccb" || spec.category === "acb")) ? -2 : 0;
-      var maxSafeNose = (encD - 55 - 26) - innerZ - toggleExtra;
+      var maxSafeNose = (encD - 30 - 26) - innerZ - toggleExtra;
       var noseOut = Math.min(desiredNose, Math.max(-38, maxSafeNose));
       return Math.round((Math.max(12, innerZ + noseOut - dMm) + zOff) * 10) / 10;
     }
@@ -2031,7 +2031,7 @@
     var maxInternalC = (state.environment && typeof state.environment.max_internal_c === "number") ? state.environment.max_internal_c : 55.0;
     var midTempC = ambientC + deltaT * 0.5;
     var topTempC = ambientC + deltaT * 1.15;
-    var doorClearance = Math.round((enc.depth_mm - 55 - maxCompDepth) * 10) / 10;
+    var doorClearance = Math.round((enc.depth_mm - 30 - maxCompDepth) * 10) / 10;
 
     // Max wire duct fill estimation
     var wireCrossSectionSum = 0;

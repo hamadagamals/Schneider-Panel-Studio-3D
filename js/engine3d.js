@@ -231,7 +231,7 @@
     return {
       x: (pl.offset_x_mm + px) - enc.width_mm / 2,
       y: (pl.offset_y_mm + py) - enc.height_mm / 2,
-      z: (45 + pz) - enc.depth_mm / 2
+      z: (18 + pz) - enc.depth_mm / 2
     };
   };
 
@@ -965,7 +965,7 @@
     var enc = state.enclosure, pl = state.plate;
     return {
       hingeX: -pl.offset_x_mm + 4,
-      hingeZ: enc.depth_mm - 48,
+      hingeZ: enc.depth_mm - 24,
       angleDeg: ef.outer_door_open ? 108 : 0
     };
   };
@@ -1941,33 +1941,33 @@
     var innerHinge = this._getInnerDoorHinge(state);
     var outerHinge = this._getOuterDoorHinge(state);
 
-    // 0. Enclosure Box (per-side selectable Solid RAL-7035 Steel vs X-Ray Transparent)
+    // 0. Enclosure Box (per-side selectable Solid RAL-7035 Steel vs X-Ray Transparent, exact 1:1 exterior depth ed mm)
     if (state.layers.enclosure) {
       var ew = enc.width_mm, eh = enc.height_mm, ed = enc.depth_mm;
-      // Back wall
+      // Back wall (z = -18..-12, leaving realistic 10mm rear stud clearance behind mounting plate z=-2)
       prims = prims.concat(this._buildBoxFaces3DGrid(
-        state, -pl.offset_x_mm, -pl.offset_y_mm, -45, ew, eh, 12,
+        state, -pl.offset_x_mm, -pl.offset_y_mm, -18, ew, eh, 6,
         ef.back_solid ? "#94A3B8" : "#334155", "#475569",
         ef.back_solid ? 1 : 0.14, 5, null, 1,
         (ef.back_solid && Math.abs(this.cam.yawDeg) > 95) ? { zBias: 180 } : null
       ));
-      // Left steel wall
+      // Left steel wall (-12 .. ed-30)
       prims = prims.concat(this._buildBoxFaces3DGrid(
-        state, -pl.offset_x_mm, -pl.offset_y_mm, -33, 12, eh, ed - 20,
+        state, -pl.offset_x_mm, -pl.offset_y_mm, -12, 12, eh, Math.max(40, ed - 18),
         ef.left_solid ? "#C2CBD6" : "#475569", ef.left_solid ? "#475569" : "#64748B",
         ef.left_solid ? 1 : 0.12, ef.left_solid ? 5 : 1, null, ef.left_solid ? 4 : 1,
         (ef.left_solid && this.cam.yawDeg > 4) ? { zBias: 160 } : null
       ));
-      // Right steel wall
+      // Right steel wall (-12 .. ed-30)
       prims = prims.concat(this._buildBoxFaces3DGrid(
-        state, ew - pl.offset_x_mm - 12, -pl.offset_y_mm, -33, 12, eh, ed - 20,
+        state, ew - pl.offset_x_mm - 12, -pl.offset_y_mm, -12, 12, eh, Math.max(40, ed - 18),
         ef.right_solid ? "#C2CBD6" : "#475569", ef.right_solid ? "#475569" : "#64748B",
         ef.right_solid ? 1 : 0.12, ef.right_solid ? 5 : 1, null, ef.right_solid ? 4 : 1,
         (ef.right_solid && this.cam.yawDeg < -4) ? { zBias: 160 } : null
       ));
       // Top roof panel
       prims = prims.concat(this._buildBoxFaces3DGrid(
-        state, -pl.offset_x_mm, eh - pl.offset_y_mm - 12, -33, ew, 12, ed - 20,
+        state, -pl.offset_x_mm, eh - pl.offset_y_mm - 12, -12, ew, 12, Math.max(40, ed - 18),
         ef.top_solid ? "#CBD5E1" : "#64748B",
         ef.top_solid ? "#475569" : "#94A3B8",
         ef.top_solid ? 1 : 0.12, 1, null, ef.top_solid ? 4 : 1,
@@ -1975,7 +1975,7 @@
       ));
       // Bottom floor + dark plinth base
       prims = prims.concat(this._buildBoxFaces3D(
-        state, -pl.offset_x_mm, -pl.offset_y_mm, -33, ew, ef.bottom_solid ? 24 : 10, ed - 20,
+        state, -pl.offset_x_mm, -pl.offset_y_mm, -12, ew, ef.bottom_solid ? 24 : 10, Math.max(40, ed - 18),
         ef.bottom_solid ? "#1E293B" : "#475569",
         ef.bottom_solid ? "#475569" : "#64748B",
         ef.bottom_solid ? 1 : 0.16, null
@@ -2174,9 +2174,9 @@
       ));
     }
 
-    // 7. Outer Front Door Frame & Glass / Solid Steel RAL-7035 (قابل للفتح والإعتام)
+    // 7. Outer Front Door Frame & Glass / Solid Steel RAL-7035 (flush front at ed-18, rear at ed-30)
     if (state.layers.door) {
-      var doorZ = enc.depth_mm - 56;
+      var doorZ = enc.depth_mm - 30;
       prims = prims.concat(this._buildBoxFaces3DGrid(
         state, -pl.offset_x_mm + 4, -pl.offset_y_mm + 4, doorZ,
         enc.width_mm - 8, enc.height_mm - 8, 12,
@@ -2568,7 +2568,7 @@
 
     // Outer Door Realistic Details (Schneider Stripe, Swing-Handle Lock & Gasket)
     if (state.layers.door) {
-      var odZ = enc.depth_mm - 43.5;
+      var odZ = enc.depth_mm - 17.5;
       var ox0 = -pl.offset_x_mm + 4;
       var oy0 = -pl.offset_y_mm + 4;
       var ow = enc.width_mm - 8;

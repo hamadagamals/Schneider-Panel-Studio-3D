@@ -1446,26 +1446,99 @@
       $("importResultMsg").textContent = "تم مسح الموديلات المخصصة.";
     });
 
-    // Custom enclosure modal
+    // Custom enclosure modal (supports mm or cm + auto-detects cm values like 30 -> 300mm & checks breaker fit!)
+    function parseEncDimsMm() {
+      var unit = ($("encUnitSelect") && $("encUnitSelect").value) || "mm";
+      var rw = parseFloat($("encW").value) || 800;
+      var rh = parseFloat($("encH").value) || 1600;
+      var rd = parseFloat($("encD").value) || 500;
+      var autoConverted = false;
+      if (unit === "cm") {
+        rw *= 10; rh *= 10; rd *= 10;
+      } else {
+        // Guard against entering cm (e.g. 30 instead of 300) when unit=mm
+        if (rd > 0 && rd <= 120) { rd *= 10; autoConverted = true; }
+        if (rw > 0 && rw <= 240) { rw *= 10; autoConverted = true; }
+        if (rh > 0 && rh <= 240) { rh *= 10; autoConverted = true; }
+      }
+      return {
+        w: Math.max(350, Math.round(rw)),
+        h: Math.max(450, Math.round(rh)),
+        d: Math.max(180, Math.round(rd)),
+        autoConverted: autoConverted
+      };
+    }
+    function refreshEncFitPreview() {
+      var el = $("encFitStatus");
+      if (!el) return;
+      var dims = parseEncDimsMm();
+      var stNow = ROOT.State.get();
+      var maxReqZ = 0, maxTag = "";
+      for (var i = 0; i < stNow.components.length; i++) {
+        var c = stNow.components[i];
+        var s = ROOT.State.getCompSpec(c);
+        if (!s) continue;
+        var frontZ = ((c.mount_plane || "plate") === "inner_door" ? 0 : (ROOT.State.getEffectiveCompZ(c, s) + Math.max(s.depth_mm || 0, s.toggle_depth_mm || 0)));
+        if (frontZ > maxReqZ) { maxReqZ = frontZ; maxTag = c.tag + " (" + c.part_number + ")"; }
+      }
+      var clrMm = Math.round((dims.d - 30 - maxReqZ) * 10) / 10;
+      var minRecD = Math.max(200, Math.ceil((maxReqZ + 55) / 50) * 50);
+      var msg = "المقاس الفعلي: <b>" + dims.w + "×" + dims.h + "×" + dims.d + " mm</b> (" + (dims.w / 10) + "×" + (dims.h / 10) + "×" + (dims.d / 10) + " سم)";
+      if (dims.autoConverted) msg += " <span style='color:#facc15;'>(تم تفسير القيم ≤120/240 كـ سم)</span>";
+      if (maxReqZ > 0) {
+        if (clrMm < 25) {
+          el.style.color = "#f87171";
+          msg += "<br/>⚠️ غير مناسب للعمق: القاطع <b>" + escapeHtml(maxTag) + "</b> يصل لـ " + Math.round(maxReqZ) + " mm — يحتاج عمق ≥ <b>" + minRecD + " mm</b>";
+        } else {
+          el.style.color = "#4ade80";
+          msg += "<br/>✓ متناسب مع القواطع (أكبر قاطع: " + Math.round(maxReqZ) + " mm | خلوص الباب: +" + clrMm + " mm)";
+        }
+      } else {
+        el.style.color = "#38bdf8";
+      }
+      el.innerHTML = msg;
+    }
     document.querySelectorAll(".enc-quick-btn").forEach(function (qb) {
       qb.addEventListener("click", function () {
+        if ($("encUnitSelect")) $("encUnitSelect").value = "mm";
+        document.querySelectorAll(".enc-unit-lbl").forEach(function (l) { l.textContent = "mm"; });
         $("encW").value = qb.getAttribute("data-w");
         $("encH").value = qb.getAttribute("data-h");
         $("encD").value = qb.getAttribute("data-d");
+        refreshEncFitPreview();
       });
+    });
+    if ($("encUnitSelect")) {
+      $("encUnitSelect").addEventListener("change", function () {
+        var u = this.value;
+        document.querySelectorAll(".enc-unit-lbl").forEach(function (l) { l.textContent = u; });
+        var curW = parseFloat($("encW").value) || 800;
+        var curH = parseFloat($("encH").value) || 1600;
+        var curD = parseFloat($("encD").value) || 500;
+        if (u === "cm" && curW >= 300) {
+          $("encW").value = curW / 10; $("encH").value = curH / 10; $("encD").value = curD / 10;
+        } else if (u === "mm" && curW < 300) {
+          $("encW").value = curW * 10; $("encH").value = curH * 10; $("encD").value = curD * 10;
+        }
+        refreshEncFitPreview();
+      });
+    }
+    ["encW", "encH", "encD"].forEach(function (id) {
+      if ($(id)) $(id).addEventListener("input", refreshEncFitPreview);
     });
     $("btnCustomEnc").addEventListener("click", function () {
       var cur = ROOT.State.get().enclosure;
-      $("encW").value = cur.width_mm;
-      $("encH").value = cur.height_mm;
-      $("encD").value = cur.depth_mm;
+      var u = ($("encUnitSelect") && $("encUnitSelect").value) || "mm";
+      $("encW").value = u === "cm" ? (cur.width_mm / 10) : cur.width_mm;
+      $("encH").value = u === "cm" ? (cur.height_mm / 10) : cur.height_mm;
+      $("encD").value = u === "cm" ? (cur.depth_mm / 10) : cur.depth_mm;
+      refreshEncFitPreview();
       $("customEncModal").classList.add("open");
     });
     $("btnCloseEnc").addEventListener("click", function () { $("customEncModal").classList.remove("open"); });
     $("btnApplyEnc").addEventListener("click", function () {
-      var w = Math.max(350, parseFloat($("encW").value) || 800);
-      var h = Math.max(450, parseFloat($("encH").value) || 1600);
-      var d = Math.max(180, parseFloat($("encD").value) || 500);
+      var dims = parseEncDimsMm();
+      var w = dims.w, h = dims.h, d = dims.d;
       ROOT.State.changeEnclosure({
         part_number: "CUSTOM_" + w + "x" + h + "x" + d,
         manufacturer: "Custom",
