@@ -1265,10 +1265,9 @@
     var jitter = (channelJitter || 0) * 3;
     var ductZ = 52;
     var zDirect = Math.max(p1.z || 24, p2.z || 24, 36);
-    var isShortLocal = Math.abs(p1.x - p2.x) <= 45 && Math.abs(p1.y - p2.y) <= 280;
     var pts = [];
 
-    if (routeMode === "direct" || isShortLocal || state.ducts.length === 0) {
+    if (routeMode === "direct" || state.ducts.length === 0) {
       var midY = Math.round((p1.y + p2.y) / 2) + jitter;
       pts = [
         { x: p1.x, y: p1.y, z: p1.z },

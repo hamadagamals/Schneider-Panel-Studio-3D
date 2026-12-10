@@ -483,4 +483,15 @@ const cutsAfter = PS.State.getInnerDoorCutouts();
 assert.ok(cutsAfter.some((ct) => ct.uid === testComp.uid && ct.is_flush_protruding === true), "Inner door cutout marks flush breaker as protruding");
 assert.ok(PS.State.computeThermalAndStats().doorClearanceMm >= 25, "Deadfront flush keeps >=25mm outer door clearance");
 
+// Verify close adjacent devices still route through horizontal wire duct when routeMode='duct'
+PS.State.loadPreset("easypact_cvs_630a");
+const fr2Comp = PS.State.get().components.find((c) => c.tag === "FR2");
+const kpr1Comp = PS.State.get().components.find((c) => c.tag === "KPR1");
+assert.ok(fr2Comp && kpr1Comp, "Found adjacent FR2 and KPR1 in easypact_cvs_630a");
+const adjWire = PS.State.routeWire(fr2Comp.uid, "LINE-P3", kpr1Comp.uid, "LINE-P1", "L1", 4, "ADJ-DUCT");
+assert.ok(adjWire && adjWire.route_pts.length >= 4, "Adjacent wire in duct mode enters wire duct (>=4 route_pts)");
+const maxWireY = Math.max(...adjWire.route_pts.map((pt) => pt.y));
+const fr2TopY = fr2Comp.y_mm + PS.State.getCompSpec(fr2Comp).height_mm;
+assert.ok(maxWireY > fr2TopY + 20, "Adjacent wire travels UP into upper horizontal duct instead of jumping directly");
+
 console.log("SMOKE_SUITE=PASSED");
