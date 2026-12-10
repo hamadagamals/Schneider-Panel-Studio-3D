@@ -1743,35 +1743,112 @@
     ctx.restore();
   };
 
-  Engine.prototype._drawExtrudedToggle3D = function (ctx, state, comp, spec, dimFactor, hingeObj) {
+  Engine.prototype._drawDeadfrontCutoutHandleOnly = function (ctx, state, comp, spec, isSel, isCol, dimFactor, innerZ) {
+    // Draws ONLY the toggle/handle cutout aperture bezel, ON/OFF/TRIP micro-flag, and engraved tag on the closed solid deadfront door
+    var cat = spec.category;
+    var isMod = (cat === "mcb" || cat === "rccb");
+    var isRotary = (spec.visual_style || "") === "rotary_mpcb";
+    var cx, cw, cy, ch;
+    if (isMod) {
+      cx = comp.x_mm + 1.5; cw = Math.max(13, spec.width_mm - 3);
+      cy = comp.y_mm + spec.height_mm * 0.34; ch = Math.max(18, spec.height_mm * 0.30);
+    } else if (isRotary) {
+      cx = comp.x_mm + spec.width_mm * 0.18; cw = Math.max(20, spec.width_mm * 0.64);
+      cy = comp.y_mm + spec.height_mm * 0.31; ch = Math.max(22, spec.height_mm * 0.38);
+    } else if (cat === "mccb" || cat === "acb") {
+      cx = comp.x_mm + spec.width_mm * 0.22; cw = Math.max(22, spec.width_mm * 0.56);
+      cy = comp.y_mm + spec.height_mm * 0.31; ch = Math.max(24, spec.height_mm * 0.28);
+    } else {
+      cx = comp.x_mm + spec.width_mm * 0.24; cw = Math.max(18, spec.width_mm * 0.52);
+      cy = comp.y_mm + spec.height_mm * 0.36; ch = Math.max(18, spec.height_mm * 0.26);
+    }
+    var cz = innerZ + 3.4;
+    var proj = function (x, y) {
+      var wpt = this._plateToWorld3D(state, x, y, cz);
+      return this._projectWorld(state, wpt.x, wpt.y, wpt.z);
+    }.bind(this);
+    var pTL = proj(cx, cy + ch), pTR = proj(cx + cw, cy + ch);
+    var pBL = proj(cx, cy), pBR = proj(cx + cw, cy);
+    var vx = pTR.sx - pTL.sx, vy = pTR.sy - pTL.sy;
+    var ux = pBL.sx - pTL.sx, uy = pBL.sy - pTL.sy;
+    if ((vx * uy - vy * ux) <= 0) return;
+    var boxW = Math.hypot(vx, vy);
+
+    ctx.save();
+    ctx.globalAlpha = dimFactor;
+    // Recessed dark handle-only aperture
+    ctx.beginPath();
+    ctx.moveTo(pTL.sx, pTL.sy); ctx.lineTo(pTR.sx, pTR.sy); ctx.lineTo(pBR.sx, pBR.sy); ctx.lineTo(pBL.sx, pBL.sy);
+    ctx.closePath();
+    ctx.fillStyle = "#0B1220";
+    ctx.fill();
+    ctx.strokeStyle = isCol ? "#EF4444" : (isSel ? "#38BDF8" : "#475569");
+    ctx.lineWidth = isCol || isSel ? 2.0 : 1.2;
+    ctx.stroke();
+
+    // Small VisiSafe green / trip indicator inside the cutout bezel only
+    var mPt = function (u, v) { return { x: pTL.sx + u * vx + v * ux, y: pTL.sy + u * vy + v * uy }; };
+    if (isMod) {
+      var g0 = mPt(0.54, 0.10), g1 = mPt(0.84, 0.10), g2 = mPt(0.84, 0.24), g3 = mPt(0.54, 0.24);
+      ctx.beginPath(); ctx.moveTo(g0.x, g0.y); ctx.lineTo(g1.x, g1.y); ctx.lineTo(g2.x, g2.y); ctx.lineTo(g3.x, g3.y); ctx.closePath();
+      ctx.fillStyle = "#22C55E"; ctx.fill();
+    } else if (cat === "mccb" || cat === "acb") {
+      var m0 = mPt(0.32, 0.10), m1 = mPt(0.68, 0.10), m2 = mPt(0.68, 0.24), m3 = mPt(0.32, 0.24);
+      ctx.beginPath(); ctx.moveTo(m0.x, m0.y); ctx.lineTo(m1.x, m1.y); ctx.lineTo(m2.x, m2.y); ctx.lineTo(m3.x, m3.y); ctx.closePath();
+      ctx.fillStyle = "#22C55E"; ctx.fill();
+      var trC = mPt(0.84, 0.72);
+      ctx.beginPath(); ctx.arc(trC.x, trC.y, Math.max(1.8, boxW * 0.06), 0, Math.PI * 2);
+      ctx.fillStyle = "#FACC15"; ctx.fill();
+    }
+
+    // Compact engraved tag nameplate cleanly mounted below the slot on the deadfront door
+    if (boxW >= 12) {
+      var lblP = proj(cx + cw * 0.5, cy - 8);
+      var fSz = Math.max(7, Math.min(9.5, Math.round(boxW * 0.18)));
+      ctx.font = "bold " + fSz + "px Consolas,monospace";
+      var tw = ctx.measureText(comp.tag).width + 6;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      ctx.fillRect(lblP.sx - tw / 2, lblP.sy - fSz * 0.6, tw, fSz * 1.2 + 2);
+      ctx.fillStyle = "#F8FAFC";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(comp.tag, lblP.sx, lblP.sy);
+    }
+    ctx.restore();
+  };
+
+  Engine.prototype._drawExtrudedToggle3D = function (ctx, state, comp, spec, dimFactor, hingeObj, handleOnly) {
     // Draws realistic 3D extruded toggle collar, angled dolly handle, DIN clip / plate mounting bolts, and lugs
     var cat = spec.category;
     var effZ = ROOT.State.getEffectiveCompZ(comp, spec);
     var mMode = ROOT.State.getEffectiveMountMode ? ROOT.State.getEffectiveMountMode(comp, spec) : (spec.din_rail ? "din" : "plate_direct");
+    var innerDoorFrontZ = (ROOT.State.getInnerDoorZ ? ROOT.State.getInnerDoorZ(state.enclosure) : 495) + 3.0;
     var allT = [];
 
-    // Plate direct mounting hex bolts (4 corners) vs DIN rail rear release latch clip
-    if (mMode === "plate_direct" && (comp.mount_plane || "plate") === "plate") {
-      var bx = Math.min(10, Math.max(4, spec.width_mm * 0.14));
-      var by = Math.min(12, Math.max(5, spec.height_mm * 0.10));
-      var boltPts = [
-        [comp.x_mm + bx, comp.y_mm + by],
-        [comp.x_mm + spec.width_mm - bx, comp.y_mm + by],
-        [comp.x_mm + bx, comp.y_mm + spec.height_mm - by],
-        [comp.x_mm + spec.width_mm - bx, comp.y_mm + spec.height_mm - by]
-      ];
-      for (var bi = 0; bi < boltPts.length; bi++) {
-        allT = allT.concat(this._buildBoxFaces3D(state, boltPts[bi][0] - 2.5, boltPts[bi][1] - 2.5, effZ + spec.depth_mm, 5, 5, 3, "#94A3B8", "#1E293B", dimFactor, null, hingeObj));
+    // Plate direct mounting hex bolts (4 corners) vs DIN rail rear release latch clip (hidden behind closed deadfront)
+    if (!handleOnly) {
+      if (mMode === "plate_direct" && (comp.mount_plane || "plate") === "plate") {
+        var bx = Math.min(10, Math.max(4, spec.width_mm * 0.14));
+        var by = Math.min(12, Math.max(5, spec.height_mm * 0.10));
+        var boltPts = [
+          [comp.x_mm + bx, comp.y_mm + by],
+          [comp.x_mm + spec.width_mm - bx, comp.y_mm + by],
+          [comp.x_mm + bx, comp.y_mm + spec.height_mm - by],
+          [comp.x_mm + spec.width_mm - bx, comp.y_mm + spec.height_mm - by]
+        ];
+        for (var bi = 0; bi < boltPts.length; bi++) {
+          allT = allT.concat(this._buildBoxFaces3D(state, boltPts[bi][0] - 2.5, boltPts[bi][1] - 2.5, effZ + spec.depth_mm, 5, 5, 3, "#94A3B8", "#1E293B", dimFactor, null, hingeObj));
+        }
+      } else if (mMode === "din" && (comp.mount_plane || "plate") === "plate") {
+        // Bottom white/grey DIN release clip tab + top hook resting cleanly onto TS35 rail
+        var clipW = Math.min(14, Math.max(8, spec.width_mm * 0.25));
+        allT = allT.concat(this._buildBoxFaces3D(state, comp.x_mm + (spec.width_mm - clipW) * 0.5, comp.y_mm - 5, effZ - 4, clipW, 7, 10, "#CBD5E1", "#334155", dimFactor, null, hingeObj));
       }
-    } else if (mMode === "din" && (comp.mount_plane || "plate") === "plate") {
-      // Bottom white/grey DIN release clip tab + top hook resting cleanly onto TS35 rail
-      var clipW = Math.min(14, Math.max(8, spec.width_mm * 0.25));
-      allT = allT.concat(this._buildBoxFaces3D(state, comp.x_mm + (spec.width_mm - clipW) * 0.5, comp.y_mm - 5, effZ - 4, clipW, 7, 10, "#CBD5E1", "#334155", dimFactor, null, hingeObj));
     }
 
     if (cat === "overload" && (spec.visual_style || "") === "rotary_mpcb") {
       // 3D Octagonal Rotary Dial Collar + Vertical Ergonomic Selector Lever (GV2ME / MS132)
-      var tzRot = effZ + spec.depth_mm;
+      var tzRot = handleOnly ? Math.max(effZ + spec.depth_mm, innerDoorFrontZ) : (effZ + spec.depth_mm);
       var dialD = Math.min(spec.width_mm, spec.height_mm) * 0.42;
       var dialX = comp.x_mm + (spec.width_mm - dialD) * 0.5;
       var dialY = comp.y_mm + spec.height_mm * 0.51 - dialD * 0.5;
@@ -1782,7 +1859,7 @@
       // Per-pole individual 3D toggle levers + common handle tie-bar (1P..4P)
       var pToggle = Math.min(4, Math.max(1, spec.poles || 1));
       var protrudeM = Math.max(11, Math.min(20, (spec.toggle_depth_mm || (spec.depth_mm + 16)) - spec.depth_mm));
-      var tzM = effZ + spec.depth_mm;
+      var tzM = handleOnly ? Math.max(effZ + spec.depth_mm, innerDoorFrontZ) : (effZ + spec.depth_mm);
       var tyM = comp.y_mm + spec.height_mm * 0.47;
       var thM = spec.height_mm * 0.095;
       for (var tp = 0; tp < pToggle; tp++) {
@@ -1805,16 +1882,17 @@
       var th = spec.height_mm * 0.09;
       var tx = comp.x_mm + (spec.width_mm - tw) * 0.5;
       var ty = comp.y_mm + (cat === "contactor" ? spec.height_mm * 0.44 : spec.height_mm * 0.47);
-      var tz = effZ + spec.depth_mm;
+      var tz = handleOnly ? Math.max(effZ + spec.depth_mm, innerDoorFrontZ) : (effZ + spec.depth_mm);
+      var handleLen = handleOnly ? Math.min(protrude, 24) : protrude;
 
       // Escutcheon stepped bezel + angled lever shaft + ergonomic paddle cap
-      if (cat === "mccb" || cat === "acb") {
-        allT = allT.concat(this._buildBoxFaces3D(state, tx - tw * 0.16, ty - th * 0.45, tz, tw * 1.32, th * 1.9, protrude * 0.28, "#1F2937", "#475569", dimFactor, null, hingeObj));
+      if ((cat === "mccb" || cat === "acb") && !handleOnly) {
+        allT = allT.concat(this._buildBoxFaces3D(state, tx - tw * 0.16, ty - th * 0.45, tz, tw * 1.32, th * 1.9, handleLen * 0.28, "#1F2937", "#475569", dimFactor, null, hingeObj));
       }
-      allT = allT.concat(this._buildBoxFaces3D(state, tx, ty, tz, tw, th, protrude * 0.76, "#1E293B", "#475569", dimFactor, null, hingeObj));
-      allT = allT.concat(this._buildBoxFaces3D(state, tx - tw * 0.08, ty + th * 0.15, tz + protrude * 0.68, tw * 1.16, th * 1.25, protrude * 0.32, "#090D16", "#64748B", dimFactor, null, hingeObj));
-      // Copper/brass terminal lugs protruding top & bottom on MCCB
-      if (cat === "mccb" || cat === "acb") {
+      allT = allT.concat(this._buildBoxFaces3D(state, tx, ty, tz, tw, th, handleLen * 0.76, "#1E293B", "#475569", dimFactor, null, hingeObj));
+      allT = allT.concat(this._buildBoxFaces3D(state, tx - tw * 0.08, ty + th * 0.15, tz + handleLen * 0.68, tw * 1.16, th * 1.25, handleLen * 0.32, "#090D16", "#64748B", dimFactor, null, hingeObj));
+      // Copper/brass terminal lugs protruding top & bottom on MCCB (ONLY when deadfront door is open/transparent)
+      if (!handleOnly && (cat === "mccb" || cat === "acb")) {
         var lugPoles = Math.min(4, Math.max(3, spec.poles || 3));
         var lugW = Math.max(8, (spec.width_mm * 0.72) / lugPoles * 0.55);
         for (var li = 0; li < lugPoles; li++) {
@@ -2002,9 +2080,10 @@
         var dim = trace ? (trace.compUids[comp.uid] ? 1.0 : 0.25) : 1.0;
         var colors = this._getComponentVisualColors(spec);
         var effZ = ROOT.State.getEffectiveCompZ(comp, spec);
+        var effFrontToggle = effZ + Math.max(spec.depth_mm || 0, spec.toggle_depth_mm || ((spec.depth_mm || 60) + 14));
         var innerDoorZNow = ROOT.State.getInnerDoorZ ? ROOT.State.getInnerDoorZ(enc) : 495;
         var compMode = ROOT.State.getEffectiveMountMode ? ROOT.State.getEffectiveMountMode(comp, spec) : "din";
-        var protrudesInner = (comp.mount_plane || "plate") === "inner_door" || compMode === "deadfront_flush" || (effZ + (spec.depth_mm || 60) >= innerDoorZNow - 2);
+        var protrudesInner = (comp.mount_plane || "plate") === "inner_door" || compMode === "deadfront_flush" || (effFrontToggle >= innerDoorZNow + 2);
         var compHinge = (comp.mount_plane || "plate") === "inner_door" ? innerHinge : null;
         // Draw 4 metallic threaded Z-spacer standoffs from backplate when elevated forward (Z-Spacer > 26mm or Deadfront Flush)
         if (!isInteractiveDrag && (comp.mount_plane || "plate") === "plate" && effZ > 26) {
@@ -2167,15 +2246,24 @@
       ctx.restore();
     }
 
-    // Component Front Faceplates + 3D Extruded Toggle Handles (protruding deadfront_flush breakers remain visible on closed deadfront!)
+    // Component Front Faceplates + 3D Extruded Toggle Handles (when deadfront door closed, show ONLY toggle handles through cutouts!)
     if (!blockedByOuterDoor) {
+      var innerDoorZCut = ROOT.State.getInnerDoorZ(enc);
       for (var vc = 0; vc < visibleComps.length; vc++) {
         var item = visibleComps[vc];
+        var isOnDoor = (item.comp.mount_plane || "plate") === "inner_door";
         if (blockedByInnerDoor && !item.protrudesInnerDoor) continue;
-        this._drawComponentFaceplate(ctx, state, item.comp, item.spec, item.isSel, item.isCol, item.dim, item.hasRealMesh, isInteractiveDrag);
-        if (!isInteractiveDrag && !item.hasRealMesh) {
-          var tHinge = (item.comp.mount_plane || "plate") === "inner_door" ? innerHinge : null;
-          this._drawExtrudedToggle3D(ctx, state, item.comp, item.spec, item.dim, tHinge);
+        if (blockedByInnerDoor && !isOnDoor) {
+          this._drawDeadfrontCutoutHandleOnly(ctx, state, item.comp, item.spec, item.isSel, item.isCol, item.dim, innerDoorZCut);
+          if (!isInteractiveDrag) {
+            this._drawExtrudedToggle3D(ctx, state, item.comp, item.spec, item.dim, null, true);
+          }
+        } else {
+          this._drawComponentFaceplate(ctx, state, item.comp, item.spec, item.isSel, item.isCol, item.dim, item.hasRealMesh, isInteractiveDrag);
+          if (!isInteractiveDrag && !item.hasRealMesh) {
+            var tHinge = isOnDoor ? innerHinge : null;
+            this._drawExtrudedToggle3D(ctx, state, item.comp, item.spec, item.dim, tHinge, false);
+          }
         }
       }
     }

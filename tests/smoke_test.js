@@ -478,9 +478,11 @@ const bulkCnt = PS.State.applyMountModeToAllBreakers("deadfront_flush");
 assert.ok(bulkCnt >= 5, "applyMountModeToAllBreakers raises breakers flush with deadfront");
 const innerZ = PS.State.getInnerDoorZ();
 const testSpec = PS.State.getCompSpec(testComp);
-assert.ok(PS.State.getEffectiveCompZ(testComp, testSpec) + testSpec.depth_mm >= innerZ + 2, "deadfront_flush brings breaker nose through deadfront plane");
+const effToggleTip = PS.State.getEffectiveCompZ(testComp, testSpec) + (testSpec.toggle_depth_mm || (testSpec.depth_mm + 16));
+assert.ok(effToggleTip >= innerZ + 3, "deadfront_flush brings breaker toggle handle through deadfront cutout");
 const cutsAfter = PS.State.getInnerDoorCutouts();
-assert.ok(cutsAfter.some((ct) => ct.uid === testComp.uid && ct.is_flush_protruding === true), "Inner door cutout marks flush breaker as protruding");
+const compCut = cutsAfter.find((ct) => ct.uid === testComp.uid && ct.is_flush_protruding === true);
+assert.ok(compCut && compCut.h_mm <= testSpec.height_mm * 0.36, "Inner door cutout exposes ONLY compact toggle handle slot");
 assert.ok(PS.State.computeThermalAndStats().doorClearanceMm >= 25, "Deadfront flush keeps >=25mm outer door clearance");
 
 // Verify close adjacent devices still route through horizontal wire duct when routeMode='duct'

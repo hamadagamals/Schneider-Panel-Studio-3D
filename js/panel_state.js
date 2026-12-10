@@ -232,11 +232,11 @@
       var innerZ = getInnerDoorZ();
       var dMm = spec ? (spec.depth_mm || 78) : 78;
       var encD = (state.enclosure && state.enclosure.depth_mm) ? state.enclosure.depth_mm : 600;
-      var toggleExtra = spec && spec.toggle_depth_mm ? Math.max(0, spec.toggle_depth_mm - dMm) : 0;
-      // Place front escutcheon flush through deadfront while keeping >=26mm outer door clearance for deep MCCB toggles
-      var desiredNose = (spec && (spec.category === "mccb" || spec.category === "acb")) ? 8 : 5;
+      var toggleExtra = spec && spec.toggle_depth_mm ? Math.max(0, spec.toggle_depth_mm - dMm) : 16;
+      // Sit breaker body behind the steel deadfront (Z <= innerZ) so ONLY the toggle handle protrudes through the cutout
+      var desiredNose = (spec && (spec.category === "mccb" || spec.category === "acb")) ? -2 : 0;
       var maxSafeNose = (encD - 55 - 26) - innerZ - toggleExtra;
-      var noseOut = Math.min(desiredNose, Math.max(-35, maxSafeNose));
+      var noseOut = Math.min(desiredNose, Math.max(-38, maxSafeNose));
       return Math.round((Math.max(12, innerZ + noseOut - dMm) + zOff) * 10) / 10;
     }
     if (mode === "plate_direct") {
@@ -275,10 +275,31 @@
         });
       } else if (s.category === "mccb" || s.category === "acb" || s.category === "mcb" || s.category === "rccb" || (mode === "deadfront_flush")) {
         var isMod = (s.category === "mcb" || s.category === "rccb");
-        var cutY = isMod ? (c.y_mm + s.height_mm * 0.21) : (c.y_mm + s.height_mm * 0.16);
-        var cutH = isMod ? (s.height_mm * 0.58) : (s.height_mm * 0.68);
-        var cutX = isMod ? (c.x_mm + 1) : (c.x_mm + 4);
-        var cutW = isMod ? Math.max(14, s.width_mm - 2) : Math.max(20, s.width_mm - 8);
+        var isRotary = (s.visual_style || "") === "rotary_mpcb";
+        var cutX, cutW, cutY, cutH;
+        if (isMod) {
+          // Narrow handle/toggle window only (hides body shoulders & terminal screws behind steel deadfront)
+          cutX = c.x_mm + 1.5;
+          cutW = Math.max(13, s.width_mm - 3);
+          cutY = c.y_mm + s.height_mm * 0.34;
+          cutH = Math.max(18, s.height_mm * 0.30);
+        } else if (isRotary) {
+          cutX = c.x_mm + s.width_mm * 0.18;
+          cutW = Math.max(20, s.width_mm * 0.64);
+          cutY = c.y_mm + s.height_mm * 0.31;
+          cutH = Math.max(22, s.height_mm * 0.38);
+        } else if (s.category === "mccb" || s.category === "acb") {
+          // Tight central toggle & ON/OFF/Trip slot only (hides MCCB casing & copper lugs behind deadfront)
+          cutX = c.x_mm + s.width_mm * 0.22;
+          cutW = Math.max(22, s.width_mm * 0.56);
+          cutY = c.y_mm + s.height_mm * 0.31;
+          cutH = Math.max(24, s.height_mm * 0.28);
+        } else {
+          cutX = c.x_mm + s.width_mm * 0.24;
+          cutW = Math.max(18, s.width_mm * 0.52);
+          cutY = c.y_mm + s.height_mm * 0.36;
+          cutH = Math.max(18, s.height_mm * 0.26);
+        }
         cutouts.push({
           kind: "breaker_escutcheon",
           uid: c.uid,
