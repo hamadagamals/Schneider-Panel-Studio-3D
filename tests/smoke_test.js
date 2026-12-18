@@ -568,6 +568,16 @@ const extraAfterImport = PS.State.addComponent("A9F74106", 100, 100, "plate", "d
 assert.ok(extraAfterImport && reloadedProj.components.filter((c) => c.uid === extraAfterImport.uid).length === 1, "Unique UID generated safely after project JSON import");
 PS.State.loadPreset("pall_ultra_60_uf");
 
+// Verify cable totals by size (2.5mm2 & 1.5mm2 combined), accessories BOM, and forced-fan thermal calculation
+const pallCbom = PS.State.computeCableAndCopperBom(60);
+const row25 = pallCbom.totals_by_size.find((r) => r.size_mm2 === 2.5);
+const row15 = pallCbom.totals_by_size.find((r) => r.size_mm2 === 1.5);
+assert.ok(row25 && row25.total_length_m > 10 && row15 && row15.total_length_m > 20, "Totals by size combine 2.5mm2 & 1.5mm2 cleanly");
+assert.ok(pallCbom.accessories && pallCbom.accessories.din_rail_m > 4 && pallCbom.accessories.wire_duct_m > 15 && pallCbom.accessories.wire_markers_qty === pallSt.wires.length * 2, "Accessories quantities calculated");
+const pallThermal = PS.State.computeThermalAndStats();
+assert.ok(pallThermal.installedFanCount === 2 && pallThermal.installedAirflowM3h === 600, "Detected 2x 300m3/h cooling fans");
+assert.ok(pallThermal.naturalTopTempC >= 75 && pallThermal.topTempC <= 55, "Forced fans lower internal temp from ~79C to <= 55C");
+
 // Verify door visibility & separate door-parts toggles (outer_door_parts & inner_door_parts)
 const sampleOuterComp = pallSt.components.find((c) => c.mount_plane === "outer_door");
 const samplePlateComp = pallSt.components.find((c) => (c.mount_plane || "plate") === "plate");

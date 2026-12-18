@@ -320,6 +320,18 @@
       if (cbom.busbar_copper_kg > 0) {
         rows.push([idx++, "CU-BUSBAR", "DIN 43671", "Total Copper Busbars Mass", "copper_busbar", cbom.busbar_length_m + " m", "-", "-", "Cu " + cbom.busbar_copper_kg + " kg", "Total Panel Cu: " + cbom.total_copper_kg + " kg"]);
       }
+      if (cbom.accessories) {
+        var ac = cbom.accessories;
+        rows.push([idx++, "DIN-TS35", "Schneider", "TS35x7.5 Slotted DIN Rail (" + ac.din_rail_sticks_2m + "x 2m sticks)", "accessory", ac.din_rail_m + " m", "-", ac.din_rail_sticks_2m + " sticks", "-", "-"]);
+        rows.push([idx++, "DUCT-40X60", "Schneider", "Slotted PVC Wire Duct (" + ac.wire_duct_sticks_2m + "x 2m sticks)", "accessory", ac.wire_duct_m + " m", "-", ac.wire_duct_sticks_2m + " sticks", "-", "-"]);
+        rows.push([idx++, "SPIRAL-LOOM-25", "Accessory", "Flexible Spiral Door Loom", "accessory", cbom.door_loom_m + " m", "-", cbom.door_loom_wires + " door wires", "-", "-"]);
+        rows.push([idx++, "WIRE-MARKERS", "Accessory", "Pre-printed Ferrule Sleeves / Wire Markers", "accessory", ac.wire_markers_qty + " pcs", "-", "-", "-", "-"]);
+        rows.push([idx++, "TIE-KIT", "Accessory", "Adhesive Door Tie Pads + Nylon Cable Ties", "accessory", ac.cable_ties_qty + " ties", "-", ac.door_tie_pads_qty + " pads", "-", "-"]);
+        rows.push([idx++, "CABLE-GLANDS", "Accessory", "IP54 Compression Cable Glands Set", "accessory", ac.cable_glands_qty + " pcs", "-", "-", "-", "-"]);
+        if (ac.cooling_outlet_grilles_qty > 0) {
+          rows.push([idx++, "NSYCVF-OUTLET", "Schneider", "ClimaSys IP54 Exhaust Filter Grille", "accessory", ac.cooling_outlet_grilles_qty + " pcs", "-", "-", "-", "-"]);
+        }
+      }
     }
     return "\uFEFF" + rows.map(function (r) {
       return r.map(function (cell) { return '"' + String(cell).replace(/"/g, '""') + '"'; }).join(",");
@@ -345,10 +357,14 @@
     if (ROOT.State && ROOT.State.computeCableAndCopperBom) {
       var sum = ROOT.State.computeCableAndCopperBom(60);
       rows.push([]);
-      rows.push(["SUMMARY", "Power Length (m)", sum.power_length_m, "Control Length (m)", sum.control_length_m, "Wire Cu (kg)", sum.wire_copper_kg, "Busbar Cu (kg)", sum.busbar_copper_kg, "Total Panel Cu (kg)", sum.total_copper_kg, "Total Lugs/Ferrules", sum.total_lugs_qty]);
-      for (var s = 0; s < sum.by_size.length; s++) {
-        var b = sum.by_size[s];
-        rows.push(["BY_SIZE", b.size_mm2 + " mm2", b.service_type, b.wire_count + " wires", b.total_length_m + " m", "Cu: " + b.copper_kg + " kg", "Lugs: " + b.lug_qty + " x " + b.lug_name]);
+      rows.push(["SUMMARY", "Total Cable Cut (m)", sum.total_cable_length_m, "Power (m)", sum.power_length_m, "Control (m)", sum.control_length_m, "Wire Cu (kg)", sum.wire_copper_kg, "Busbar Cu (kg)", sum.busbar_copper_kg, "Total Panel Cu (kg)", sum.total_copper_kg, "Total Lugs/Ferrules", sum.total_lugs_qty]);
+      var totList = sum.totals_by_size || sum.by_size;
+      for (var ts = 0; ts < totList.length; ts++) {
+        var tRow = totList[ts];
+        rows.push(["TOTAL_BY_SIZE", tRow.size_mm2 + " mm2", "Combined Power+Control", tRow.wire_count + " wires", "Net: " + tRow.net_length_m + " m", "Cut (+60mm): " + tRow.total_length_m + " m", "Cu: " + tRow.copper_kg + " kg", "Terminals: " + tRow.lug_qty + " x " + tRow.lug_name]);
+      }
+      if (sum.accessories) {
+        rows.push(["ACCESSORIES", "DIN Rail (m)", sum.accessories.din_rail_m, "Duct (m)", sum.accessories.wire_duct_m, "Door Loom (m)", sum.door_loom_m, "Wire Markers", sum.accessories.wire_markers_qty, "Cable Ties", sum.accessories.cable_ties_qty, "Glands", sum.accessories.cable_glands_qty]);
       }
     }
     return "\uFEFF" + rows.map(function (r) {
@@ -518,15 +534,55 @@
         escapeHtmlExp(it.tags.join(", ")) + "</td></tr>";
     }
 
+    var cbomRep = ROOT.State.computeCableAndCopperBom ? ROOT.State.computeCableAndCopperBom(60) : null;
     var wireRowsHtml = "";
     for (var w = 0; w < state.wires.length; w++) {
       var wr = state.wires[w];
       var c1 = ROOT.State.findCompByUid ? ROOT.State.findCompByUid(wr.from_uid) : null;
       var c2 = ROOT.State.findCompByUid ? ROOT.State.findCompByUid(wr.to_uid) : null;
+      var cutLenM = ((parseFloat(wr.length_mm) || 0) + 60) / 1000;
       wireRowsHtml += "<tr><td>" + (w + 1) + "</td><td><b>" + escapeHtmlExp(wr.code) + "</b></td><td>" +
         escapeHtmlExp(wr.phase) + "</td><td>" + escapeHtmlExp((c1 ? c1.tag : "") + ":" + wr.from_term) +
         " &rarr; " + escapeHtmlExp((c2 ? c2.tag : "") + ":" + wr.to_term) + "</td><td>" + wr.size_mm2 +
-        " mm²</td><td>" + (wr.length_mm / 1000).toFixed(2) + " m</td></tr>";
+        " mm²</td><td>" + (wr.length_mm / 1000).toFixed(2) + " m (" + cutLenM.toFixed(2) + " m مع +60mm)</td></tr>";
+    }
+    if (cbomRep) {
+      wireRowsHtml += '<tr style="background:#e2e8f0;font-weight:700;"><td colspan="4">الإجمالي الكلي لجميع الأسلاك (' + cbomRep.wire_count + ' سلك)</td><td>كل المقاسات</td><td>صافي: ' + cbomRep.net_length_m + ' m | بالترملة: ' + cbomRep.total_cable_length_m + ' m</td></tr>';
+    }
+
+    var cableTotalsHtml = "";
+    var accRowsHtml = "";
+    if (cbomRep) {
+      var tSizes = cbomRep.totals_by_size || cbomRep.by_size || [];
+      for (var ts = 0; ts < tSizes.length; ts++) {
+        var rTs = tSizes[ts];
+        cableTotalsHtml += "<tr><td><b>" + rTs.size_mm2 + " mm²</b></td><td>" + rTs.wire_count + " سلك</td><td>" +
+          rTs.net_length_m + " m</td><td><b>" + rTs.total_length_m + " m</b></td><td>" + rTs.copper_kg + " kg</td><td><b>" +
+          rTs.lug_qty + " قطعة</b> — " + escapeHtmlExp(rTs.lug_name) + "</td><td>" + escapeHtmlExp(rTs.gland) + "</td></tr>";
+      }
+      cableTotalsHtml += '<tr style="background:#e2e8f0;font-weight:700;"><td>الإجمالي العام</td><td>' + cbomRep.wire_count + '</td><td>' +
+        cbomRep.net_length_m + ' m</td><td>' + cbomRep.total_cable_length_m + ' m</td><td>' + cbomRep.wire_copper_kg + ' kg</td><td>' +
+        cbomRep.total_lugs_qty + ' قطعة (صغيرة: ' + cbomRep.ferrules_qty + ' + كبس: ' + cbomRep.heavy_lugs_qty + ')</td><td>-</td></tr>';
+
+      var accR = cbomRep.accessories || {};
+      var accList = [
+        ["بار تثبيت أوميجا DIN Rail TS35", (accR.din_rail_m || 0) + " m (" + (accR.din_rail_sticks_2m || 0) + " عود بطول 2م)", "متر / عود"],
+        ["مجاري أسلاك مخرّمة PVC Wire Ducts", (accR.wire_duct_m || 0) + " m (" + (accR.wire_duct_sticks_2m || 0) + " عود بطول 2م)", "متر / عود"],
+        ["مكرونة باب مرنة Spiral Door Loom", (cbomRep.door_loom_m || 0) + " m (" + (cbomRep.door_loom_wires || 0) + " سلك باب)", "متر"],
+        ["بارات نحاس التوصيل Copper Busbars", (cbomRep.busbar_length_m || 0) + " m (وزن النحاس: " + (cbomRep.busbar_copper_kg || 0) + " kg)", "متر / كجم"],
+        ["ترامل سلك معزولة Bootlace Ferrules (<=10mm²)", cbomRep.ferrules_qty, "قطعة"],
+        ["ترامل كبس نحاس Heavy Cu Lugs (>=16mm²)", cbomRep.heavy_lugs_qty, "قطعة"],
+        ["أرقام ودبل ترميز الأسلاك Ferrule Markers", accR.wire_markers_qty || 0, "قطعة"],
+        ["قواعد أفيز لاصقة للباب + أفيز ربط Cable Ties", (accR.door_tie_pads_qty || 0) + " قاعدة + " + (accR.cable_ties_qty || 0) + " أفيز", "طقم"],
+        ["جلاندات دخول وخروج الكابلات Cable Glands", accR.cable_glands_qty || 0, "قطعة"]
+      ];
+      if ((accR.cooling_outlet_grilles_qty || 0) > 0) {
+        accList.push(["طقم فلاتر مخرج هواء ClimaSys IP54 Outlet Grille", accR.cooling_outlet_grilles_qty, "طقم"]);
+      }
+      for (var ai = 0; ai < accList.length; ai++) {
+        accRowsHtml += "<tr><td>" + (ai + 1) + "</td><td><b>" + escapeHtmlExp(accList[ai][0]) + "</b></td><td>" +
+          escapeHtmlExp(String(accList[ai][1])) + "</td><td>" + escapeHtmlExp(accList[ai][2]) + "</td></tr>";
+      }
     }
 
     var viewsHtml = "";
@@ -560,10 +616,13 @@
       '<div class="meta-box">الدولاب والمقاس الخارجي<b>' + escapeHtmlExp(enc.width_mm + " × " + enc.height_mm + " × " + enc.depth_mm + " mm") + '</b></div>' +
       '<div class="meta-box">البليتة والتقفيلة الداخلية<b>' + pl.width_mm + '×' + pl.height_mm + ' mm | Door Z=' + innerZ + ' mm</b></div>' +
       '<div class="meta-box">الأجهزة / البارات / الكابلات<b>' + state.components.length + ' / ' + state.busbars.length + ' / ' + state.wires.length + '</b></div>' +
-      '<div class="meta-box">الحرارة القصوى وخلوص الباب<b>' + (stats.topTempC || 0) + '°C | Clr: ' + (stats.doorClearanceMm || 0) + ' mm</b></div>' +
+      '<div class="meta-box">الحرارة القصوى وخلوص الباب<b>' + (stats.topTempC || 0) + '°C' + (stats.installedFanCount > 0 ? (' (مغلق: ' + stats.naturalTopTempC + '°C)') : '') + ' | Clr: ' + (stats.doorClearanceMm || 0) + ' mm</b></div>' +
       '</div>\n<h2>1) صور اللوحة من زوايا متعددة مع الأبعاد</h2><div class="views-grid">' + viewsHtml + '</div></div>\n' +
       '<div class="sheet"><h2>2) جدول الكميات BOM Equipment Schedule</h2><table><thead><tr><th>#</th><th>الموديل</th><th>الوصف</th><th>الكمية</th><th>التيار</th><th>الأبعاد</th><th>الرموز Tags</th></tr></thead><tbody>' + bomRowsHtml + '</tbody></table>\n' +
-      '<h2>3) جدول الكابلات والأسلاك Wire & Cable Schedule</h2><table><thead><tr><th>#</th><th>الترميز</th><th>الفازة</th><th>المسار</th><th>المقطع</th><th>الطول</th></tr></thead><tbody>' + wireRowsHtml + '</tbody></table></div>\n' +
+      '<h2>3) جدول الكابلات والأسلاك التفصيلي Wire & Cable Schedule</h2><table><thead><tr><th>#</th><th>الترميز</th><th>الفازة</th><th>المسار</th><th>المقطع</th><th>الطول</th></tr></thead><tbody>' + wireRowsHtml + '</tbody></table>' +
+      (cableTotalsHtml ? ('\n<h2>4) إجمالي أطوال الكابلات حسب المقاس والترامل Cable Totals by Size & Terminations</h2><table><thead><tr><th>المقاس</th><th>عدد الأسلاك</th><th>صافي المسار</th><th>الطول بالترملة (+60mm)</th><th>وزن النحاس</th><th>الترامل / اللقم المطلوبة</th><th>مقاس الجلاند</th></tr></thead><tbody>' + cableTotalsHtml + '</tbody></table>') : '') +
+      (accRowsHtml ? ('\n<h2>5) حصر الإكسسوارات والبيانات الميكانيكية Panel Accessories & Hardware Schedule</h2><table><thead><tr><th>#</th><th>البند / الإكسسوار</th><th>الكمية الإجمالية</th><th>الوحدة</th></tr></thead><tbody>' + accRowsHtml + '</tbody></table>') : '') +
+      '</div>\n' +
       '</body>\n</html>';
   }
 

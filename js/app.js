@@ -669,19 +669,30 @@
         (cbom.door_loom_wires > 0
           ? '<div style="font-size:11px; color:#93c5fd; margin-bottom:6px;">🌀 <b>مكرونة الباب (Spiral Door Loom):</b> ' + cbom.door_loom_m + ' m (' + cbom.door_loom_wires + ' سلك على الباب)</div>'
           : '');
-      if (cbom.by_size.length > 0) {
-        summaryHtml += '<table class="data-table" style="margin-bottom:4px;"><thead><tr><th>المقاس</th><th>النوع</th><th>الطول</th><th>نحاس</th><th>الترامل</th></tr></thead><tbody>';
-        for (var si = 0; si < cbom.by_size.length; si++) {
-          var rowS = cbom.by_size[si];
+      var totalsRows = (cbom.totals_by_size && cbom.totals_by_size.length) ? cbom.totals_by_size : cbom.by_size;
+      if (totalsRows.length > 0) {
+        summaryHtml += '<table class="data-table" style="margin-bottom:6px;"><thead><tr><th>المقاس</th><th>العدد</th><th>الطول الصافي</th><th>إجمالي (+ترامل)</th><th>نحاس</th><th>الترامل / اللقم</th></tr></thead><tbody>';
+        for (var si = 0; si < totalsRows.length; si++) {
+          var rowS = totalsRows[si];
           summaryHtml += '<tr>' +
             '<td><b>' + rowS.size_mm2 + 'mm²</b></td>' +
-            '<td>' + (rowS.service_type === "Control" ? "كنترول" : "باور") + ' (' + rowS.wire_count + ')</td>' +
-            '<td>' + rowS.total_length_m + 'm</td>' +
+            '<td>' + rowS.wire_count + '</td>' +
+            '<td>' + rowS.net_length_m + 'm</td>' +
+            '<td><b style="color:#4ade80;">' + rowS.total_length_m + 'm</b></td>' +
             '<td style="color:#fbbf24;">' + rowS.copper_kg + 'kg</td>' +
             '<td style="font-size:10px;"><b>' + rowS.lug_qty + '×</b> ' + escapeHtml(rowS.lug_name.replace("Bootlace Ferrule ", "ترملة ").replace("Cu Ring/Tubular Lug ", "كبس ").replace("Cu Compression Lug ", "كبس ")) + '</td>' +
             '</tr>';
         }
+        summaryHtml += '<tr style="background:#0f172a;font-weight:700;"><td>الإجمالي</td><td>' + cbom.wire_count + '</td><td>' + cbom.net_length_m + 'm</td><td style="color:#4ade80;">' + cbom.total_cable_length_m + 'm</td><td style="color:#fbbf24;">' + cbom.wire_copper_kg + 'kg</td><td>' + cbom.total_lugs_qty + ' قطعة</td></tr>';
         summaryHtml += '</tbody></table>';
+      }
+      if (cbom.accessories) {
+        var acc = cbom.accessories;
+        summaryHtml += '<div style="font-size:10.5px;color:#cbd5e1;background:#090e1a;border:1px solid var(--border);border-radius:5px;padding:6px;line-height:1.55;">' +
+          '🧰 <b>الإكسسوارات والترمينيشن:</b> بار DIN: <b>' + acc.din_rail_m + 'm</b> (' + acc.din_rail_sticks_2m + ' عود 2م) | مجرى: <b>' + acc.wire_duct_m + 'm</b> (' + acc.wire_duct_sticks_2m + ' عود) | ' +
+          'أرقام ترميز: <b>' + acc.wire_markers_qty + '</b> | أفيز/قواعد: <b>' + acc.cable_ties_qty + '/' + acc.door_tie_pads_qty + '</b> | جلاندات: <b>' + acc.cable_glands_qty + '</b>' +
+          (acc.cooling_outlet_grilles_qty > 0 ? ' | فلاتر خروج: <b>' + acc.cooling_outlet_grilles_qty + '</b>' : '') +
+          '</div>';
       }
       summaryHtml += '</div>';
     }
@@ -754,10 +765,12 @@
   function renderBomAndThermal(state, stats) {
     var env = state.environment || { ambient_c: 35, mounting_type: "free_standing", max_internal_c: 55 };
     var fanHtml = stats.needsCoolingUnit
-      ? ('<div style="color:#f87171; margin-top:4px; font-weight:700;">🔴 يلزم وحدة تكييف للوحة: ClimaSys CU 800-1500W</div>')
+      ? ('<div style="color:#f87171; margin-top:4px; font-weight:700;">🔴 يلزم وحدة تكييف إضافية للوحة: ClimaSys CU 800-1500W</div>')
       : (stats.recommendedFan
         ? ('<div style="color:#facc15; margin-top:4px;">💨 مروحة مقترحة (' + stats.requiredAirflowM3h + ' m³/h): <b>' + escapeHtml(stats.recommendedFan.series) + ' (' + escapeHtml(stats.recommendedFan.part_number) + ')</b></div>')
-        : '<div style="color:#4ade80; margin-top:4px;">✓ التهوية الطبيعية كافية (Natural Convection OK)</div>');
+        : (stats.installedFanCount > 0
+          ? ('<div style="color:#4ade80; margin-top:4px;">💨 تبريد قسري نشط (' + stats.installedFanCount + ' مروحة = ' + stats.installedAirflowM3h + ' m³/h): خفض الحرارة من <b>' + stats.naturalTopTempC + '°C</b> إلى <b style="color:#4ade80;">' + stats.topTempC + '°C ✅</b></div>')
+          : '<div style="color:#4ade80; margin-top:4px;">✓ التهوية الطبيعية كافية (Natural Convection OK)</div>'));
 
     var safeHtml = stats.safetyViolations && stats.safetyViolations.count > 0
       ? '<span style="color:#f87171;font-weight:700;">⚠️ ' + stats.safetyViolations.count + ' تداخل في D1/D2</span>'
@@ -778,7 +791,8 @@
       '<input type="number" id="envMaxTempInput" min="40" max="70" step="1" value="' + env.max_internal_c + '" /></div>' +
       '<div style="font-size:11.5px; line-height:1.58; margin-top:4px;">' +
       'سطح التبريد الفعّال Ae: <b>' + stats.effectiveSurfaceM2 + ' m²</b><br/>' +
-      'الفقد الكلي: <b>' + stats.totalWatts + ' W</b> / حد التبريد الطبيعي: <b>' + stats.maxDissipationW + ' W</b><br/>' +
+      'الفقد الكلي: <b>' + stats.totalWatts + ' W</b> / حد التبريد الطبيعي: <b>' + stats.maxDissipationW + ' W</b>' +
+      (stats.installedFanCount > 0 ? (' (مغلق بدون مراوح: <b style="color:#f87171;">' + stats.naturalTopTempC + '°C</b>)') : '') + '<br/>' +
       'الارتفاع ΔT: <b>+' + stats.deltaT + '°C</b> | منتصف: <b>' + stats.midTempC + '°C</b> | سقف: <b style="color:' + (stats.topTempC > env.max_internal_c ? "#ef4444" : "#4ade80") + ';">' + stats.topTempC + '°C</b><br/>' +
       'خلوص الباب (مع المقبض C3): <b style="color:' + (stats.doorClearanceMm < 25 ? "#ef4444" : "#4ade80") + ';">' + stats.doorClearanceMm + ' mm</b> | امتلاء المجاري: <b>' + stats.ductFillPct + '%</b><br/>' +
       'خلوص القوس والأمان: ' + safeHtml + '<br/>' +
@@ -829,11 +843,15 @@
     var cbom2 = ROOT.State.computeCableAndCopperBom ? ROOT.State.computeCableAndCopperBom(wireSlackMm) : null;
     var cuBoxHtml = "";
     if (cbom2) {
+      var bySzChips = (cbom2.totals_by_size || []).map(function (t) {
+        return '<span style="display:inline-block;margin:1px 3px 1px 0;padding:1px 5px;border-radius:4px;background:#0f172a;border:1px solid #334155;"><b>' + t.size_mm2 + 'mm²:</b> <span style="color:#4ade80;">' + t.total_length_m + 'm</span> (' + t.lug_qty + ' ترملة)</span>';
+      }).join("");
       cuBoxHtml = '<div class="form-box"><h4>⚖️ إجمالي النحاس والكابلات والترامل</h4>' +
         '<div style="font-size:11.5px;line-height:1.6;">' +
-        'كابلات الباور: <b>' + cbom2.power_length_m + ' m</b> | الكنترول: <b>' + cbom2.control_length_m + ' m</b><br/>' +
+        'إجمالي الكابلات: <b style="color:#4ade80;">' + cbom2.total_cable_length_m + ' m</b> (باور: <b>' + cbom2.power_length_m + ' m</b> | كنترول: <b>' + cbom2.control_length_m + ' m</b>)<br/>' +
         'نحاس الأسلاك: <b style="color:#fbbf24;">' + cbom2.wire_copper_kg + ' kg</b> | نحاس البارات: <b style="color:#f59e0b;">' + cbom2.busbar_copper_kg + ' kg</b> | الإجمالي: <b style="color:#4ade80;">' + cbom2.total_copper_kg + ' kg</b><br/>' +
         'الترامل والـ Ferrules: <b style="color:#38bdf8;">' + cbom2.total_lugs_qty + ' قطعة</b> (صغيرة: ' + cbom2.ferrules_qty + ' + كبس: ' + cbom2.heavy_lugs_qty + ')' +
+        (bySzChips ? '<div style="margin-top:4px;font-size:10.5px;">' + bySzChips + '</div>' : '') +
         '</div></div>';
     }
 

@@ -1743,6 +1743,87 @@
       return a.service_type.localeCompare(b.service_type);
     });
 
+    // Combined totals strictly grouped by wire cross-section (e.g. ALL 2.5mm2 together, ALL 1.5mm2 together)
+    var totalsMap = {};
+    var glandTotalsMap = {};
+    for (var tsIdx = 0; tsIdx < bySize.length; tsIdx++) {
+      var bs = bySize[tsIdx];
+      var sKey = String(bs.size_mm2);
+      if (!totalsMap[sKey]) {
+        totalsMap[sKey] = {
+          size_mm2: bs.size_mm2,
+          wire_count: 0,
+          net_length_m: 0,
+          total_length_m: 0,
+          copper_kg: 0,
+          lug_name: bs.lug_name,
+          lug_qty: 0,
+          gland: bs.gland
+        };
+      }
+      totalsMap[sKey].wire_count += bs.wire_count;
+      totalsMap[sKey].net_length_m += bs.net_length_m;
+      totalsMap[sKey].total_length_m += bs.total_length_m;
+      totalsMap[sKey].copper_kg += bs.copper_kg;
+      totalsMap[sKey].lug_qty += bs.lug_qty;
+      glandTotalsMap[bs.gland] = (glandTotalsMap[bs.gland] || 0) + bs.wire_count;
+    }
+    var totalsBySize = Object.keys(totalsMap).map(function (k) {
+      var t = totalsMap[k];
+      return {
+        size_mm2: t.size_mm2,
+        wire_count: t.wire_count,
+        net_length_m: Math.round(t.net_length_m * 100) / 100,
+        total_length_m: Math.round(t.total_length_m * 100) / 100,
+        copper_kg: Math.round(t.copper_kg * 1000) / 1000,
+        lug_name: t.lug_name,
+        lug_qty: t.lug_qty,
+        gland: t.gland
+      };
+    }).sort(function (a, b) { return b.size_mm2 - a.size_mm2; });
+
+    // Panel mechanical & termination accessories derived directly from rails, ducts, doors & fans
+    var railTotalMm = 0;
+    for (var ri = 0; ri < state.rails.length; ri++) {
+      railTotalMm += Math.max(0, (state.rails[ri].x_end_mm || 0) - (state.rails[ri].x_start_mm || 0));
+    }
+    var ductTotalMm = 0;
+    for (var di = 0; di < state.ducts.length; di++) {
+      var dk = state.ducts[di];
+      ductTotalMm += (dk.orientation === "H") ? (dk.width_mm || 0) : (dk.height_mm || 0);
+    }
+    var fanQty = 0;
+    var fieldOutgoingGlands = 0;
+    for (var ci = 0; ci < state.components.length; ci++) {
+      var cmpA = state.components[ci];
+      var spA = getCompSpec(cmpA);
+      if (spA && (spA.airflow_m3h > 0 || (spA.visual_style || "") === "filter_louver")) fanQty++;
+      if ((cmpA.tag || "").indexOf("XT-") === 0 || cmpA.tag === "QFMAIN") fieldOutgoingGlands++;
+    }
+    var doorLoomWiresCount = state.wires.filter(function (w) {
+      return Array.isArray(w.route_pts) && w.route_pts.some(function (pt) { return pt.isLoomEnd || pt.onDoor; });
+    }).length;
+    var doorLoomMeters = (function () {
+      var spanMm = 0;
+      var seenY = [];
+      for (var wi = 0; wi < state.wires.length; wi++) {
+        var pts = state.wires[wi].route_pts || [];
+        for (var pi = 0; pi < pts.length - 1; pi++) {
+          var a = pts[pi], b = pts[pi + 1];
+          if ((a.isLoomStart && b.isLoomEnd) || (a.isLoomEnd && b.isLoomStart)) {
+            var yBucket = Math.round(a.y / 35);
+            if (seenY.indexOf(yBucket) < 0) {
+              seenY.push(yBucket);
+              spanMm += Math.hypot(b.x - a.x, b.y - a.y, (b.z || 0) - (a.z || 0)) + 160;
+            }
+          }
+        }
+      }
+      return Math.round((spanMm / 1000) * 100) / 100;
+    })();
+    var dinRailM = Math.round((railTotalMm / 1000) * 100) / 100;
+    var wireDuctM = Math.round((ductTotalMm / 1000) * 100) / 100;
+
     return {
       slack_per_wire_mm: slackMm,
       wire_count: state.wires.length,
@@ -1757,28 +1838,22 @@
       total_lugs_qty: ferrulesCount + heavyLugsCount,
       ferrules_qty: ferrulesCount,
       heavy_lugs_qty: heavyLugsCount,
-      door_loom_wires: state.wires.filter(function (w) {
-        return Array.isArray(w.route_pts) && w.route_pts.some(function (pt) { return pt.isLoomEnd || pt.onDoor; });
-      }).length,
-      door_loom_m: (function () {
-        var spanMm = 0;
-        var seenY = [];
-        for (var wi = 0; wi < state.wires.length; wi++) {
-          var pts = state.wires[wi].route_pts || [];
-          for (var pi = 0; pi < pts.length - 1; pi++) {
-            var a = pts[pi], b = pts[pi + 1];
-            if ((a.isLoomStart && b.isLoomEnd) || (a.isLoomEnd && b.isLoomStart)) {
-              var yBucket = Math.round(a.y / 35);
-              if (seenY.indexOf(yBucket) < 0) {
-                seenY.push(yBucket);
-                spanMm += Math.hypot(b.x - a.x, b.y - a.y, (b.z || 0) - (a.z || 0)) + 160;
-              }
-            }
-          }
-        }
-        return Math.round((spanMm / 1000) * 100) / 100;
-      })(),
+      door_loom_wires: doorLoomWiresCount,
+      door_loom_m: doorLoomMeters,
       by_size: bySize,
+      totals_by_size: totalsBySize,
+      accessories: {
+        din_rail_m: dinRailM,
+        din_rail_sticks_2m: Math.ceil(dinRailM / 2),
+        wire_duct_m: wireDuctM,
+        wire_duct_sticks_2m: Math.ceil(wireDuctM / 2),
+        wire_markers_qty: state.wires.length * 2,
+        door_tie_pads_qty: doorLoomWiresCount * 2 + Math.max(8, Math.round(wireDuctM * 3)),
+        cable_ties_qty: Math.max(50, Math.ceil((state.wires.length * 2.5) / 10) * 10),
+        cable_glands_qty: Math.max(fieldOutgoingGlands + 1, totalsBySize.length * 2),
+        cooling_outlet_grilles_qty: fanQty,
+        gland_breakdown: glandTotalsMap
+      },
       busbars: busbarsSummary
     };
   }
@@ -2195,9 +2270,25 @@
     }
 
     var kCoeff = 5.5;
-    var deltaT = ae > 0.1 ? (totalWatts / (kCoeff * ae)) : 0;
+    var naturalDeltaT = ae > 0.1 ? (totalWatts / (kCoeff * ae)) : 0;
     var ambientC = (state.environment && typeof state.environment.ambient_c === "number") ? state.environment.ambient_c : 35.0;
     var maxInternalC = (state.environment && typeof state.environment.max_internal_c === "number") ? state.environment.max_internal_c : 55.0;
+    var naturalTopTempC = ambientC + naturalDeltaT * 1.15;
+
+    // Account for forced-ventilation filter fans already installed on doors (ClimaSys NSYCVF*, ~0.72 filter/grille factor)
+    var installedFanCount = 0;
+    var installedAirflowM3h = 0;
+    for (var fi = 0; fi < state.components.length; fi++) {
+      var spF = getCompSpec(state.components[fi]);
+      if (!spF) continue;
+      if (spF.airflow_m3h > 0 || (spF.visual_style || "") === "filter_louver") {
+        installedFanCount++;
+        installedAirflowM3h += (spF.airflow_m3h || 300);
+      }
+    }
+    var effectiveAirflowM3h = Math.round(installedAirflowM3h * 0.72);
+    var effectiveCoolingK = (kCoeff * ae) + (0.335 * effectiveAirflowM3h);
+    var deltaT = effectiveCoolingK > 0.1 ? (totalWatts / effectiveCoolingK) : 0;
     var midTempC = ambientC + deltaT * 0.5;
     var topTempC = ambientC + deltaT * 1.15;
     var doorClearance = Math.round((enc.depth_mm - 30 - maxCompDepth) * 10) / 10;
@@ -2214,11 +2305,12 @@
     // Cooling airflow / cooling unit sizing (IEC 60890 forced ventilation)
     var maxAllowedRise = Math.max(2, maxInternalC - ambientC);
     var naturalCapW = Math.round(kCoeff * ae * (maxAllowedRise / 1.15));
-    var excessW = Math.max(0, totalWatts - naturalCapW);
+    var effectiveCapW = Math.round(effectiveCoolingK * (maxAllowedRise / 1.15));
+    var excessW = Math.max(0, totalWatts - effectiveCapW);
     var requiredAirflowM3h = 0;
     var recFan = null;
     var needsCoolingUnit = false;
-    if (topTempC > maxInternalC || totalWatts > naturalCapW) {
+    if (topTempC > maxInternalC || totalWatts > effectiveCapW) {
       if (ambientC >= maxInternalC - 3) {
         needsCoolingUnit = true;
         requiredAirflowM3h = 999;
@@ -2266,6 +2358,7 @@
     return {
       totalWatts: Math.round(totalWatts * 10) / 10,
       maxDissipationW: naturalCapW,
+      effectiveDissipationW: effectiveCapW,
       effectiveSurfaceM2: Math.round(ae * 100) / 100,
       ambientC: ambientC,
       maxInternalC: maxInternalC,
@@ -2273,6 +2366,10 @@
       deltaT: Math.round(deltaT * 10) / 10,
       midTempC: Math.round(midTempC * 10) / 10,
       topTempC: Math.round(topTempC * 10) / 10,
+      naturalTopTempC: Math.round(naturalTopTempC * 10) / 10,
+      installedFanCount: installedFanCount,
+      installedAirflowM3h: installedAirflowM3h,
+      effectiveAirflowM3h: effectiveAirflowM3h,
       doorClearanceMm: doorClearance,
       ductFillPct: ductFillPct,
       plateAreaCm2: Math.round(plateAreaMm2 / 100),
