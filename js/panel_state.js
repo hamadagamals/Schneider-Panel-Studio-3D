@@ -3404,27 +3404,105 @@
   }
 
   function importProjectJson(rawOrObj) {
-    var data = (typeof rawOrObj === "string") ? JSON.parse(rawOrObj) : cloneJson(rawOrObj);
+    var cleanRaw = (typeof rawOrObj === "string") ? rawOrObj.replace(/^\uFEFF/, "").trim() : rawOrObj;
+    var data = (typeof cleanRaw === "string") ? JSON.parse(cleanRaw) : cloneJson(cleanRaw);
+    if (data && typeof data === "object" && !Array.isArray(data) && !data.enclosure && !Array.isArray(data.components)) {
+      data = data.project || data.state || data.snapshot || data.panel || data.data || data;
+    }
+    if (data && typeof data === "object" && Array.isArray(data.enclosures) && !data.enclosure && Array.isArray(data.components)) {
+      throw new Error("هذا ملف مكتبة مكونات (Catalog JSON) وليس ملف مشروع لوحة محفوظ (.sps3d.json). لاستيراده استخدم زر (+ استيراد / موديول)، أو اختر النموذج من قائمة (نموذج جاهز) بالأعلى.");
+    }
+    if (data && typeof data === "object" && typeof data.enclosure === "string" && ROOT.Catalog && ROOT.Catalog.ENCLOSURES) {
+      var encByStr = ROOT.Catalog.ENCLOSURES.filter(function (e) { return e.part_number === data.enclosure; })[0];
+      if (encByStr) data.enclosure = cloneJson(encByStr);
+    }
     if (!data || typeof data !== "object" || !data.enclosure || !Array.isArray(data.components)) {
-      throw new Error("ملف المشروع غير صالح أو لا يحتوي على بيانات لوحة Schneider Panel Studio 3D.");
+      throw new Error("ملف المشروع غير صالح أو لا يحتوي على بيانات لوحة Schneider Panel Studio 3D (استخدم ملف .sps3d.json من زر حفظ مشروع أو ملف *_aiengpanel.json).");
     }
     pushUndoSnapshot();
-    if (Array.isArray(data.customSpecs) && ROOT.Catalog && ROOT.Catalog.addOrUpdateCustomComponent) {
-      for (var cs = 0; cs < data.customSpecs.length; cs++) {
-        try { ROOT.Catalog.addOrUpdateCustomComponent(data.customSpecs[cs]); } catch (e) {}
+    var catalogExtras = Array.isArray(data.customSpecs) ? data.customSpecs : (Array.isArray(data.custom_catalog) ? data.custom_catalog : []);
+    if (catalogExtras.length > 0 && ROOT.Catalog && ROOT.Catalog.addOrUpdateCustomComponent) {
+      for (var cs = 0; cs < catalogExtras.length; cs++) {
+        try { ROOT.Catalog.addOrUpdateCustomComponent(catalogExtras[cs]); } catch (e) {}
       }
     }
+    var resolvedEnc = cloneJson(data.enclosure);
+    if (resolvedEnc.part_number && ROOT.Catalog && ROOT.Catalog.ENCLOSURES) {
+      var catEnc = ROOT.Catalog.ENCLOSURES.filter(function (e) { return e.part_number === resolvedEnc.part_number; })[0];
+      if (catEnc) {
+        resolvedEnc = Object.assign(cloneJson(catEnc), resolvedEnc);
+      }
+    }
+    var normComps = [];
+    var tagToUid = {};
+    for (var ci = 0; ci < data.components.length; ci++) {
+      var srcC = cloneJson(data.components[ci]);
+      if (!srcC || typeof srcC !== "object") continue;
+      if (!srcC.uid) srcC.uid = nextUid("cmp");
+      if (srcC.part_number && ROOT.Catalog && !ROOT.Catalog.findComponent(srcC.part_number) && ROOT.Catalog.addOrUpdateCustomComponent && (srcC.width_mm || srcC.height_mm)) {
+        try {
+          ROOT.Catalog.addOrUpdateCustomComponent({
+            part_number: srcC.part_number,
+            manufacturer: srcC.manufacturer || "Schneider Electric",
+            series: srcC.series || "Imported",
+            category: srcC.category || "mcb",
+            poles: srcC.poles || 3,
+            rated_amps: srcC.rated_amps || 32,
+            width_mm: srcC.width_mm || 54,
+            height_mm: srcC.height_mm || 85,
+            depth_mm: srcC.depth_mm || 78,
+            din_rail: srcC.din_rail !== false
+          });
+        } catch (e) {}
+      }
+      if (!srcC.mount_plane) {
+        var encD = resolvedEnc.depth_mm || 600;
+        if (typeof srcC.z_mm === "number" && srcC.z_mm >= encD - 60) srcC.mount_plane = "outer_door";
+        else srcC.mount_plane = "plate";
+      }
+      if (srcC.tag) tagToUid[srcC.tag] = srcC.uid;
+      normComps.push(srcC);
+    }
+    var normBars = [];
+    var srcBars = Array.isArray(data.busbars) ? data.busbars : [];
+    for (var bi = 0; bi < srcBars.length; bi++) {
+      var sb = cloneJson(srcBars[bi]);
+      if (!sb || typeof sb !== "object") continue;
+      if (!sb.uid) sb.uid = nextUid("bb");
+      if (!sb.spec_label && sb.spec) sb.spec_label = sb.spec;
+      if (!Array.isArray(sb.points) && Array.isArray(sb.points_mm)) sb.points = sb.points_mm;
+      if (!Array.isArray(sb.points)) sb.points = [];
+      if (typeof sb.z_mm !== "number") sb.z_mm = (sb.points[0] && typeof sb.points[0].z === "number") ? sb.points[0].z : 48;
+      if (typeof sb.is_comb !== "boolean") sb.is_comb = false;
+      normBars.push(sb);
+    }
+    var normWires = [];
+    var srcWires = Array.isArray(data.wires) ? data.wires : [];
+    for (var wi = 0; wi < srcWires.length; wi++) {
+      var sw = cloneJson(srcWires[wi]);
+      if (!sw || typeof sw !== "object") continue;
+      if (!sw.uid) sw.uid = nextUid("wr");
+      if (!sw.code && sw.ferrule_code) sw.code = sw.ferrule_code;
+      if (!sw.from_uid && sw.from_tag && tagToUid[sw.from_tag]) sw.from_uid = tagToUid[sw.from_tag];
+      if (!sw.to_uid && sw.to_tag && tagToUid[sw.to_tag]) sw.to_uid = tagToUid[sw.to_tag];
+      if (!sw.from_term && sw.from_terminal) sw.from_term = sw.from_terminal;
+      if (!sw.to_term && sw.to_terminal) sw.to_term = sw.to_terminal;
+      if (!Array.isArray(sw.route_pts) && Array.isArray(sw.route_pts_mm)) sw.route_pts = sw.route_pts_mm;
+      var phKey = String(sw.phase || "L1").toUpperCase();
+      if (!sw.color_hex) sw.color_hex = PHASE_COLORS[phKey] || "#F97316";
+      normWires.push(sw);
+    }
     var snap = {
-      panelName: data.panelName || "LOADED-PANEL",
+      panelName: data.panelName || data.panel_name || "LOADED-PANEL",
       codingScheme: data.codingScheme || "IEC",
       numericStart: data.numericStart || 100,
-      enclosure: data.enclosure,
-      plate: data.plate || { width_mm: Math.max(280, (data.enclosure.width_mm || 800) - 80), height_mm: Math.max(360, (data.enclosure.height_mm || 1000) - 120), offset_x_mm: 40, offset_y_mm: 60 },
+      enclosure: resolvedEnc,
+      plate: data.plate || { width_mm: Math.max(280, (resolvedEnc.width_mm || 800) - 80), height_mm: Math.max(360, (resolvedEnc.height_mm || 1000) - 120), offset_x_mm: 40, offset_y_mm: 60 },
       rails: Array.isArray(data.rails) ? data.rails : [],
       ducts: Array.isArray(data.ducts) ? data.ducts : [],
-      components: Array.isArray(data.components) ? data.components : [],
-      busbars: Array.isArray(data.busbars) ? data.busbars : [],
-      wires: Array.isArray(data.wires) ? data.wires : [],
+      components: normComps,
+      busbars: normBars,
+      wires: normWires,
       layers: data.layers || cloneJson(state.layers),
       enclosureFaces: data.enclosureFaces,
       environment: data.environment,

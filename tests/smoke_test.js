@@ -616,4 +616,18 @@ PS.State.setLayerVisible("inner_door_parts", false);
 assert.strictEqual(PS.State.get().layers.inner_door, true, "Unchecking inner_door_parts keeps inner door sheet visible");
 assert.strictEqual(PS.State.isComponentVisibleInLayers(sampleInnerComp), false, "Inner door parts can be hidden separately");
 
+// Verify project JSON round-trip (.sps3d.json with BOM/wrapper + *_aiengpanel.json + catalog diagnostic)
+PS.State.loadPreset("pall_ultra_60_uf");
+const spsJson = JSON.stringify({ project: PS.State.exportProjectJson() });
+PS.State.loadPreset("fe_mn_water_plant");
+const restoredSps = PS.State.importProjectJson("\uFEFF" + spsJson);
+assert.strictEqual(restoredSps.panelName, "PALL-ULTRA-60-UF-PLANT", "Restored .sps3d.json with BOM and project wrapper");
+assert.strictEqual(restoredSps.components.length, pallSt.components.length, "Restored exact component count from .sps3d.json");
+const aiEngJson = PS.Exporters.buildAiEngPanelJson(restoredSps);
+PS.State.loadPreset("fe_mn_water_plant");
+const restoredAiEng = PS.State.importProjectJson(aiEngJson);
+assert.strictEqual(restoredAiEng.panelName, "PALL-ULTRA-60-UF-PLANT", "Restored *_aiengpanel.json cleanly");
+assert.ok(restoredAiEng.wires.length > 50 && restoredAiEng.wires[0].from_uid && restoredAiEng.busbars.length > 0, "Normalized wires & busbars from aiengpanel JSON");
+assert.throws(() => PS.State.importProjectJson(PS.Exporters.buildUnifiedCatalogJson()), /Catalog JSON/, "Catalog JSON gives explicit guidance");
+
 console.log("SMOKE_SUITE=PASSED");
