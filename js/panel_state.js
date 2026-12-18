@@ -3457,7 +3457,7 @@
       }
       if (!srcC.mount_plane) {
         var encD = resolvedEnc.depth_mm || 600;
-        if (typeof srcC.z_mm === "number" && srcC.z_mm >= encD - 60) srcC.mount_plane = "outer_door";
+        if (typeof srcC.z_mm === "number" && srcC.z_mm >= encD - 110) srcC.mount_plane = "outer_door";
         else srcC.mount_plane = "plate";
       }
       if (srcC.tag) tagToUid[srcC.tag] = srcC.uid;

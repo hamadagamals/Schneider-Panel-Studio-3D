@@ -1340,6 +1340,7 @@
         reader.onload = function () {
           try {
             var loaded = ROOT.State.importProjectJson(String(reader.result || ""));
+            if (engine) engine.fitView();
             setStatus("📂 تم فتح المشروع بنجاح: " + loaded.panelName + " (" + loaded.components.length + " قطعة، " + loaded.wires.length + " سلك)");
           } catch (err) {
             setStatus("تعذر فتح ملف المشروع: " + (err && err.message ? err.message : err), true);

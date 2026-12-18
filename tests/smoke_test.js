@@ -623,11 +623,13 @@ PS.State.loadPreset("fe_mn_water_plant");
 const restoredSps = PS.State.importProjectJson("\uFEFF" + spsJson);
 assert.strictEqual(restoredSps.panelName, "PALL-ULTRA-60-UF-PLANT", "Restored .sps3d.json with BOM and project wrapper");
 assert.strictEqual(restoredSps.components.length, pallSt.components.length, "Restored exact component count from .sps3d.json");
+assert.strictEqual(PS.State.detectCollisions().count, 0, "Restored .sps3d.json has 0 collisions");
 const aiEngJson = PS.Exporters.buildAiEngPanelJson(restoredSps);
 PS.State.loadPreset("fe_mn_water_plant");
 const restoredAiEng = PS.State.importProjectJson(aiEngJson);
 assert.strictEqual(restoredAiEng.panelName, "PALL-ULTRA-60-UF-PLANT", "Restored *_aiengpanel.json cleanly");
 assert.ok(restoredAiEng.wires.length > 50 && restoredAiEng.wires[0].from_uid && restoredAiEng.busbars.length > 0, "Normalized wires & busbars from aiengpanel JSON");
+assert.strictEqual(PS.State.detectCollisions().count, 0, "Restored *_aiengpanel.json has 0 collisions");
 assert.throws(() => PS.State.importProjectJson(PS.Exporters.buildUnifiedCatalogJson()), /Catalog JSON/, "Catalog JSON gives explicit guidance");
 
 console.log("SMOKE_SUITE=PASSED");
