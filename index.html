@@ -95,74 +95,116 @@
         <div class="view-toolbar">
           <div class="toolbar-group">
             <button class="btn btn-sm active" id="btnView3D" data-view="3d">🧊 3D</button>
-            <button class="btn btn-sm" id="btnView2D" data-view="2d">📐 2D CAD</button>
+            <button class="btn btn-sm" id="btnView2D" data-view="2d">📐 2D</button>
             <button class="btn btn-sm" id="btnViewSLD" data-view="sld">⚡ SLD</button>
-            <button class="btn btn-sm btn-schneider" id="btnViewAR" title="عرض اللوحة بالواقع المعزز AR على الكاميرا أو صورة الحائط بمقياس 1:1">📷 AR كاميرا</button>
-            <button class="btn btn-sm" id="btnStudioLight" title="تبديل خلفية الاستوديو الفاتحة للوضوح العالي">☀️ استوديو فاتح</button>
+            <button class="btn btn-sm btn-schneider" id="btnViewAR" title="عرض اللوحة بالواقع المعزز AR على الكاميرا أو صورة الحائط بمقياس 1:1">📷 AR</button>
+            <button class="btn btn-sm" id="btnStudioLight" title="تبديل خلفية الاستوديو الفاتحة للوضوح العالي">☀️</button>
             <span style="color:var(--border);">|</span>
-            <button class="btn btn-sm active" id="btnToolSelect" data-tool="select">🖱️ تحديد / نقل</button>
-            <button class="btn btn-sm" id="btnToolOrbit" data-tool="orbit">🔄 تدوير 360°</button>
-            <button class="btn btn-sm" id="btnToolPan" data-tool="pan" title="تحريك اللوحة لأعلى وأسفل ويمين ويسار (أو مسافة Space + سحب)">✋ تحريك</button>
-            <button class="btn btn-sm" id="btnToolWire" data-tool="wire">🔌 سلك + ترميز</button>
-            <button class="btn btn-sm" id="btnToolWire3P" data-tool="wire3p">🔌 3 فازات</button>
-            <button class="btn btn-sm btn-copper" id="btnToolBusbar" data-tool="busbar">🟧 سحب بارة</button>
-            <button class="btn btn-sm" id="btnToolRail" data-tool="rail" title="اضغط على اللوحة لإضافة DIN Rail (Esc للإلغاء)">📏 + DIN Rail</button>
-            <button class="btn btn-sm" id="btnToolDuct" data-tool="duct" title="اضغط نقطتين لرسم مجرى أسلاك أفقي أو رأسي (Esc للإلغاء)">🗂 + مجرى أسلاك</button>
-            <button class="btn btn-sm" id="btnToolTrace" data-tool="trace">🔍 تتبع السلك</button>
-            <button class="btn btn-sm btn-danger" id="btnDeleteSelected" title="حذف العنصر أو البارة المحددة (Delete)">🗑 حذف</button>
-            <select id="defaultMountSelect" title="طريقة تثبيت القواطع عند إضافتها: تلقائي / DIN / على البليتة / على وش المراية المقصوصة" style="max-width:190px;">
-              <option value="auto" selected>🔩 التثبيت: تلقائي</option>
-              <option value="din">📏 على بارة DIN Rail</option>
-              <option value="plate_direct">🪧 على البليتة مباشرة</option>
-              <option value="deadfront_flush">📐 وش المراية (تقفيلة مقصوصة)</option>
-            </select>
+            <button class="btn btn-sm active" id="btnToolSelect" data-tool="select">🖱️ تحديد</button>
+            <button class="btn btn-sm" id="btnToolOrbit" data-tool="orbit">🔄 تدوير</button>
+            <button class="btn btn-sm" id="btnToolPan" data-tool="pan" title="تحريك اللوحة (أو مسافة Space + سحب)">✋ تحريك</button>
+            <button class="btn btn-sm" id="btnToolWire" data-tool="wire">🔌 سلك</button>
+            <button class="btn btn-sm btn-copper" id="btnToolBusbar" data-tool="busbar">🟧 بارة</button>
+            <button class="btn btn-sm btn-danger" id="btnDeleteSelected" title="حذف العنصر المحدد (Delete)">🗑</button>
           </div>
 
           <div class="toolbar-group">
-            <button class="btn btn-sm" id="btnZoomIn" title="تكبير نحو المركز">➕</button>
-            <button class="btn btn-sm" id="btnZoomOut" title="تصغير">➖</button>
+            <!-- Collapsible Draw & Mount Tools -->
+            <div class="menu-dropdown" id="menuDrawWrap">
+              <button type="button" class="btn btn-sm menu-trigger" id="btnMenuDraw">➕ أدوات الرسم ▾</button>
+              <div class="menu-popover">
+                <div class="menu-pop-title">🛠️ أدوات التوصيل والهندسة</div>
+                <div class="menu-pop-grid-btns">
+                  <button class="btn btn-sm" id="btnToolWire3P" data-tool="wire3p">🔌 3 فازات</button>
+                  <button class="btn btn-sm" id="btnToolRail" data-tool="rail">📏 + DIN Rail</button>
+                  <button class="btn btn-sm" id="btnToolDuct" data-tool="duct">🗂 + مجرى أسلاك</button>
+                  <button class="btn btn-sm" id="btnToolTrace" data-tool="trace">🔍 تتبع السلك</button>
+                </div>
+                <div class="menu-pop-title" style="margin-top:8px;">🔩 طريقة تثبيت القواطع</div>
+                <select id="defaultMountSelect" style="width:100%;">
+                  <option value="auto" selected>🔩 التثبيت: تلقائي</option>
+                  <option value="din">📏 على بارة DIN Rail</option>
+                  <option value="plate_direct">🪧 على البليتة مباشرة</option>
+                  <option value="deadfront_flush">📐 وش المراية (تقفيلة مقصوصة)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Collapsible Camera & Zoom -->
+            <div class="menu-dropdown" id="menuCamWrap">
+              <button type="button" class="btn btn-sm menu-trigger" id="btnMenuCam">📷 الكاميرا ▾</button>
+              <div class="menu-popover" style="min-width:250px;">
+                <div class="menu-pop-title">🎥 زوايا العرض والتكبير</div>
+                <div class="menu-pop-grid-btns">
+                  <button class="btn btn-sm" data-cam="iso">Iso 3D</button>
+                  <button class="btn btn-sm" data-cam="front">أمامي</button>
+                  <button class="btn btn-sm" data-cam="side">جانبي Side</button>
+                  <button class="btn btn-sm" data-cam="top">علوي</button>
+                  <button class="btn btn-sm" data-cam="back">خلفي</button>
+                  <button class="btn btn-sm" id="btnZoomIn">➕ تكبير</button>
+                  <button class="btn btn-sm" id="btnZoomOut">➖ تصغير</button>
+                </div>
+              </div>
+            </div>
             <button class="btn btn-sm" id="btnZoomFit" title="احتواء كامل اللوحة في الشاشة">⛶ احتواء</button>
-            <span style="color:var(--border);">|</span>
-            <button class="btn btn-sm" data-cam="iso">Iso 3D</button>
-            <button class="btn btn-sm" data-cam="front">أمامي</button>
-            <button class="btn btn-sm" data-cam="side">جانبي Side</button>
-            <button class="btn btn-sm" data-cam="top">علوي</button>
-            <button class="btn btn-sm" data-cam="back">خلفي</button>
+
+            <!-- Collapsible Depth Layers Checkboxes -->
+            <div class="menu-dropdown" id="menuLayersWrap">
+              <button type="button" class="btn btn-sm menu-trigger" id="btnMenuLayers">👁️ الطبقات <span class="menu-badge" id="lblLayersCount">10/13</span> ▾</button>
+              <div class="menu-popover" id="layerStrip">
+                <div class="menu-pop-title" style="color:var(--schneider);">🚪 الأبواب وأجزاؤها</div>
+                <div class="menu-pop-checks">
+                  <label title="إظهار أو إخفاء الباب الخارجي مع أجزائه"><input type="checkbox" data-layer="door" checked /> الباب الخارجي</label>
+                  <label title="إظهار أو إخفاء أجهزة الباب الخارجي فقط"><input type="checkbox" data-layer="outer_door_parts" checked /> أجزاء الخارجي</label>
+                  <label title="إظهار أو إخفاء الباب الداخلي مع أجزائه"><input type="checkbox" data-layer="inner_door" checked /> الباب الداخلي</label>
+                  <label title="إظهار أو إخفاء أجهزة الباب الداخلي فقط"><input type="checkbox" data-layer="inner_door_parts" checked /> أجزاء الداخلي</label>
+                </div>
+                <div class="menu-pop-title" style="margin-top:8px; color:var(--accent-blue);">⚡ المكونات والتفاصيل</div>
+                <div class="menu-pop-checks">
+                  <label><input type="checkbox" data-layer="components" checked /> القواطع والأجهزة</label>
+                  <label><input type="checkbox" data-layer="busbars" checked /> البارات النحاس</label>
+                  <label><input type="checkbox" data-layer="wires" checked /> الأسلاك والترميز</label>
+                  <label><input type="checkbox" data-layer="ducts_cover" checked /> غطاء المجاري</label>
+                  <label><input type="checkbox" data-layer="rails" checked /> DIN Rails</label>
+                  <label><input type="checkbox" data-layer="plate" checked /> البليتة</label>
+                  <label><input type="checkbox" data-layer="cnc_holes" /> تخريم CNC</label>
+                  <label><input type="checkbox" data-layer="safety_zones" /> خلوص الأمان</label>
+                  <label style="grid-column:span 2;"><input type="checkbox" data-layer="real_meshes" /> مجسمات STL الحقيقية</label>
+                </div>
+                <div class="menu-pop-actions">
+                  <button type="button" class="btn btn-sm btn-schneider" id="btnLayersAll">✓ إظهار الكل</button>
+                  <button type="button" class="btn btn-sm" id="btnLayersInterior">📦 الداخل بدون أبواب</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Collapsible Enclosure Faces & Doors Checkboxes -->
+            <div class="menu-dropdown" id="menuEncWrap">
+              <button type="button" class="btn btn-sm menu-trigger" id="btnMenuEnc">🚪 الدولاب والأبواب <span class="menu-badge" id="lblEncCount">شفاف</span> ▾</button>
+              <div class="menu-popover" id="enclosureFacesStrip">
+                <div class="menu-pop-title" style="color:#4ADE80;">🔓 فتح وإغلاق الأبواب</div>
+                <div class="menu-pop-checks">
+                  <label style="color:#4ADE80; font-weight:600;"><input type="checkbox" data-enc-face="outer_door_open" /> فتح الباب الخارجي</label>
+                  <label style="color:#38BDF8; font-weight:600;"><input type="checkbox" data-enc-face="inner_door_open" /> فتح الباب الداخلي</label>
+                  <label><input type="checkbox" data-enc-face="outer_door_solid" /> باب خارجي صاج</label>
+                  <label><input type="checkbox" data-enc-face="inner_door_solid" /> تقفيلة صاج</label>
+                </div>
+                <div class="menu-pop-title" style="margin-top:8px; color:var(--accent-blue);">🧱 أوجه الهيكل المعدني</div>
+                <div class="menu-pop-checks">
+                  <label><input type="checkbox" data-enc-face="left_solid" /> جنب أيسر</label>
+                  <label><input type="checkbox" data-enc-face="right_solid" /> جنب أيمن</label>
+                  <label><input type="checkbox" data-enc-face="top_solid" /> سقف</label>
+                  <label><input type="checkbox" data-enc-face="bottom_solid" checked /> قاع</label>
+                  <label><input type="checkbox" data-enc-face="back_solid" checked /> ظهر</label>
+                </div>
+                <div class="menu-pop-actions">
+                  <button class="btn btn-sm btn-schneider" id="btnEncRealistic" type="button">🏭 واقعي صلب</button>
+                  <button class="btn btn-sm" id="btnEncXray" type="button">🧊 شفاف</button>
+                  <button class="btn btn-sm" id="btnDeadfrontAll" type="button" style="grid-column:span 2;">📐 كل القواطع ← وش المراية</button>
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
-
-        <div class="layer-strip" id="layerStrip">
-          <strong style="color:var(--schneider);">طبقات العمق (Layers):</strong>
-          <label title="إظهار أو إخفاء الباب الخارجي مع أجزائه ومكوناته"><input type="checkbox" data-layer="door" checked /> الباب الخارجي</label>
-          <label title="إظهار أو إخفاء المكونات والأجهزة المركبة على الباب الخارجي فقط"><input type="checkbox" data-layer="outer_door_parts" checked /> أجزاء الباب الخارجي</label>
-          <label title="إظهار أو إخفاء الباب الداخلي (التقفيلة) مع أجزائه ومكوناته"><input type="checkbox" data-layer="inner_door" checked /> الباب الداخلي (التقفيلة)</label>
-          <label title="إظهار أو إخفاء المكونات والأجهزة المركبة على الباب الداخلي فقط"><input type="checkbox" data-layer="inner_door_parts" checked /> أجزاء الباب الداخلي</label>
-          <label><input type="checkbox" data-layer="ducts_cover" checked /> غطاء المجاري</label>
-          <label><input type="checkbox" data-layer="wires" checked /> الأسلاك والترميز</label>
-          <label><input type="checkbox" data-layer="busbars" checked /> البارات النحاس</label>
-          <label><input type="checkbox" data-layer="components" checked /> القواطع والأجهزة</label>
-          <label><input type="checkbox" data-layer="rails" checked /> DIN Rails</label>
-          <label><input type="checkbox" data-layer="plate" checked /> البليتة</label>
-          <label><input type="checkbox" data-layer="cnc_holes" /> تخريم CNC</label>
-          <label><input type="checkbox" data-layer="safety_zones" /> خلوص الأمان (Arc Zones)</label>
-          <label title="استخدام ملفات STL الحقيقية من Schneider عند عرض المجسمات"><input type="checkbox" data-layer="real_meshes" /> مجسمات STL الحقيقية</label>
-        </div>
-
-        <div class="layer-strip" id="enclosureFacesStrip" style="border-top:none; background:#0b1322;">
-          <strong style="color:var(--accent-blue);">هيكل الدولاب والأبواب:</strong>
-          <label title="إظهار الجنب الأيسر معدن صلب حقيقي أو شفاف"><input type="checkbox" data-enc-face="left_solid" /> جنب أيسر</label>
-          <label title="إظهار الجنب الأيمن معدن صلب حقيقي أو شفاف"><input type="checkbox" data-enc-face="right_solid" /> جنب أيمن</label>
-          <label title="إظهار السقف معدن صلب حقيقي أو شفاف"><input type="checkbox" data-enc-face="top_solid" /> سقف</label>
-          <label title="إظهار القاع والبلينث صلب أو شفاف"><input type="checkbox" data-enc-face="bottom_solid" checked /> قاع</label>
-          <label title="إظهار الظهر الخلفي صلب أو شفاف"><input type="checkbox" data-enc-face="back_solid" checked /> ظهر</label>
-          <label title="جعل الباب الخارجي صاج RAL-7035 معتم أو زجاج شفاف"><input type="checkbox" data-enc-face="outer_door_solid" /> باب خارجي صاج</label>
-          <label title="جعل التقفيلة الداخلية صاج معتم أو شبه شفاف"><input type="checkbox" data-enc-face="inner_door_solid" /> تقفيلة صاج</label>
-          <span style="color:var(--border);">|</span>
-          <label style="color:#4ADE80; font-weight:600;"><input type="checkbox" data-enc-face="outer_door_open" /> 🔓 فتح الباب الخارجي</label>
-          <label style="color:#38BDF8; font-weight:600;"><input type="checkbox" data-enc-face="inner_door_open" /> 🔓 فتح الباب الداخلي</label>
-          <button class="btn btn-sm btn-schneider" id="btnEncRealistic" type="button" title="تحويل كل جوانب اللوحة لمعدن حقيقي صلب">🏭 واقعي صلب</button>
-          <button class="btn btn-sm" id="btnEncXray" type="button" title="تحويل الجوانب والأبواب إلى الوضع الهندسي الشفاف">🧊 شفاف</button>
-          <button class="btn btn-sm" id="btnDeadfrontAll" type="button" title="رفع القواطع قياسياً على وش المراية الداخلية المقصوصة (للـ ON/OFF والـ Trip)">📐 كل القواطع ← وش المراية</button>
         </div>
 
         <div class="canvas-wrap">

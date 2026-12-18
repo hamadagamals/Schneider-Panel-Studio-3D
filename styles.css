@@ -214,14 +214,98 @@ select:focus, input:focus, textarea:focus {
   background: #090e1a;
 }
 .view-toolbar {
-  padding: 6px 10px;
+  padding: 5px 8px;
   background: #10192d;
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
+}
+.menu-dropdown {
+  position: relative;
+  display: inline-flex;
+}
+.menu-badge {
+  background: rgba(15, 23, 42, 0.75);
+  color: #38bdf8;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  padding: 0 5px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.menu-popover {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  inset-inline-end: 0;
+  z-index: 80;
+  min-width: 280px;
+  max-width: 350px;
+  background: #0d1629;
+  border: 1px solid #334155;
+  border-top: 2px solid var(--schneider);
+  border-radius: 8px;
+  padding: 10px;
+  box-shadow: 0 14px 36px rgba(2, 6, 23, 0.85);
+}
+.menu-dropdown.open .menu-popover {
+  display: block;
+}
+.menu-dropdown.open > .menu-trigger {
+  background: #14532d;
+  border-color: var(--schneider);
+  color: #fff;
+}
+.menu-pop-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 6px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid #1e293b;
+}
+.menu-pop-checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 8px;
+  font-size: 11.5px;
+}
+.menu-pop-checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  color: #e2e8f0;
+  padding: 3px 5px;
+  border-radius: 4px;
+  background: #09101f;
+  border: 1px solid #1e293b;
+}
+.menu-pop-checks label:hover {
+  border-color: #475569;
+  background: #111c33;
+}
+.menu-pop-grid-btns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.menu-pop-grid-btns .btn {
+  justify-content: center;
+}
+.menu-pop-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid #1e293b;
+}
+.menu-pop-actions .btn {
+  justify-content: center;
 }
 .layer-strip {
   padding: 4px 10px;

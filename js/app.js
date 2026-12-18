@@ -919,15 +919,23 @@
     $("btnRedo").disabled = !ROOT.State.canRedo();
     $("btnUndo").textContent = "↶ تراجع" + (uCnt > 0 ? " (" + uCnt + ")" : "");
     $("btnRedo").textContent = "↷ إعادة" + (rCnt > 0 ? " (" + rCnt + ")" : "");
-    document.querySelectorAll("[data-layer]").forEach(function (chk) {
+    var visibleLayersCnt = 0;
+    var layerChks = document.querySelectorAll("[data-layer]");
+    layerChks.forEach(function (chk) {
       var k = chk.getAttribute("data-layer");
       if (state.layers.hasOwnProperty(k)) chk.checked = !!state.layers[k];
+      if (chk.checked) visibleLayersCnt++;
     });
+    if ($("lblLayersCount")) $("lblLayersCount").textContent = visibleLayersCnt + "/" + layerChks.length;
     if (state.enclosureFaces) {
       document.querySelectorAll("[data-enc-face]").forEach(function (chk) {
         var fk = chk.getAttribute("data-enc-face");
         if (state.enclosureFaces.hasOwnProperty(fk)) chk.checked = !!state.enclosureFaces[fk];
       });
+      if ($("lblEncCount")) {
+        var doorsOpenTxt = (state.enclosureFaces.outer_door_open || state.enclosureFaces.inner_door_open) ? "مفتوح" : (state.enclosureFaces.outer_door_solid || state.enclosureFaces.inner_door_solid ? "صاج" : "شفاف");
+        $("lblEncCount").textContent = doorsOpenTxt;
+      }
     }
 
     renderInspector(state);
@@ -1077,7 +1085,50 @@
       });
     });
 
-    // 9 Layer checkboxes
+    // 13 Layer checkboxes + Collapsible Menu Popovers
+    document.querySelectorAll(".menu-trigger").forEach(function (trig) {
+      trig.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        var wrap = trig.closest(".menu-dropdown");
+        if (!wrap) return;
+        var willOpen = !wrap.classList.contains("open");
+        document.querySelectorAll(".menu-dropdown.open").forEach(function (d) { d.classList.remove("open"); });
+        if (willOpen) wrap.classList.add("open");
+      });
+    });
+    document.querySelectorAll(".menu-popover").forEach(function (pop) {
+      pop.addEventListener("click", function (ev) {
+        if (ev.target && ev.target.closest && ev.target.closest("[data-tool],[data-cam]")) {
+          document.querySelectorAll(".menu-dropdown.open").forEach(function (d) { d.classList.remove("open"); });
+          return;
+        }
+        ev.stopPropagation();
+      });
+    });
+    document.addEventListener("click", function () {
+      document.querySelectorAll(".menu-dropdown.open").forEach(function (d) { d.classList.remove("open"); });
+    });
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape") {
+        document.querySelectorAll(".menu-dropdown.open").forEach(function (d) { d.classList.remove("open"); });
+      }
+    });
+    if ($("btnLayersAll")) {
+      $("btnLayersAll").addEventListener("click", function () {
+        ["door", "outer_door_parts", "inner_door", "inner_door_parts", "components", "busbars", "wires", "ducts_cover", "rails", "plate"].forEach(function (lk) {
+          ROOT.State.setLayerVisible(lk, true);
+        });
+      });
+    }
+    if ($("btnLayersInterior")) {
+      $("btnLayersInterior").addEventListener("click", function () {
+        ROOT.State.setLayerVisible("door", false);
+        ROOT.State.setLayerVisible("inner_door", false);
+        ["components", "busbars", "wires", "rails", "plate"].forEach(function (lk) {
+          ROOT.State.setLayerVisible(lk, true);
+        });
+      });
+    }
     document.querySelectorAll("[data-layer]").forEach(function (chk) {
       chk.addEventListener("change", function () {
         ROOT.State.setLayerVisible(chk.getAttribute("data-layer"), chk.checked);
