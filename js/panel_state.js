@@ -2569,7 +2569,7 @@
         { kIdx: 8, lbl: "DOS3" }, { kIdx: 12, lbl: "CTW1" }, { kIdx: 13, lbl: "CTW2" }, { kIdx: 14, lbl: "CTWF" },
         { kIdx: 15, lbl: "OUT1" }, { kIdx: 16, lbl: "OUT2" }, { kIdx: 17, lbl: "SPR1" }, { kIdx: 18, lbl: "SPR2" }
       ];
-      var doorRunLamps = [], doorTripLamps = [], doorStartPbs = [];
+      var doorRunLamps = [], doorTripLamps = [], doorStartPbs = [], doorStopPbs = [];
       for (var dmi = 0; dmi < doorMotorReps.length; dmi++) {
         var dm = doorMotorReps[dmi];
         var col = dmi % 4;
@@ -2579,7 +2579,7 @@
         doorRunLamps.push(addDirectPresetComp("RUN-" + dm.lbl, "XB4BVB3", dx, dy, null, "outer_door"));
         doorTripLamps.push(addDirectPresetComp("TRP-" + dm.lbl, "XB4BVB4", dx + 45, dy, null, "outer_door"));
         doorStartPbs.push(addDirectPresetComp("S1-" + dm.lbl, "XB4BA31", dx, dy - 52, null, "outer_door"));
-        addDirectPresetComp("S2-" + dm.lbl, "XB4BA42", dx + 45, dy - 52, null, "outer_door");
+        doorStopPbs.push(addDirectPresetComp("S2-" + dm.lbl, "XB4BA42", dx + 45, dy - 52, null, "outer_door"));
       }
 
       // ===== CORRECTED POWER + CONTROL WIRING (ZERO OVER-FACE CROSSINGS, DIRECT SK->K JUMPERS) =====
@@ -2597,7 +2597,7 @@
       addWireInternal(ctFe2.uid, "LOAD", dpmFe.uid, "LINE-P2", "L2", 2.5, "CT-DPM2", 0);
       addWireInternal(ctFe3.uid, "LOAD", dpmFe.uid, "LINE-P3", "L3", 2.5, "CT-DPM3", 1);
 
-      // Phase Seq, 24VDC Safe Float Supply & Safety Stop K20 (exit TOP of DIST-MAIN into HD-5, never crossing CTs/Q1!)
+      // Phase Seq, 24VDC Safe Float Supply, Grouped Control MCBs & Safety Stop K20/R5 (exit TOP of DIST-MAIN into HD-5)
       wire3PFe(distFe, pfrFe, 1.5, "PFR", "duct", "LINE", "LINE");
       addWireInternal(distFe.uid, "LINE-P1", fGrpComps[0].uid, "LINE", "L1", 2.5, "CTRL-L1", 0);
       addWireInternal(fGrpComps[0].uid, "LOAD", h1Fe.uid, "LINE", "L1", 1.5, "H1-L1", -1);
@@ -2614,6 +2614,84 @@
       addWireInternal(k20Fe.uid, "LOAD", r1Fe.uid, "LOAD", "CTRL", 1.5, "K20-ALM", 0);
       addWireInternal(r1Fe.uid, "LOAD", sirenFe.uid, "LINE", "CTRL", 1.5, "ALM-SRN", 0);
       addWireInternal(muteFe.uid, "LOAD", r1Fe.uid, "LINE", "CTRL", 1.0, "ALM-MUT", 0);
+
+      // Control Feeder Bus across Grouped MCBs F-T1..F-SPR -> Sub-system Relays R5..R36
+      for (var fg = 4; fg < fGrpComps.length; fg++) {
+        addWireInternal(fGrpComps[fg - 1].uid, "LINE", fGrpComps[fg].uid, "LINE", "L1", 1.5, "BUS-F" + fg, 0);
+      }
+      addWireInternal(k20Fe.uid, "LINE", rRelays.R5.uid, "LINE", "CTRL", 1.0, "K20-R5", 0);
+      addWireInternal(rRelays.R5.uid, "LOAD", selFeList[0].uid, "LINE", "CTRL", 1.0, "R5-SELT1", 0);
+
+      // Sheet 5 — Tank 1 Well Pumps Logic & Trip Relays (R6..R13, R35, T1)
+      addWireInternal(fGrpComps[4].uid, "LOAD", rRelays.R10.uid, "LINE", "CTRL", 1.0, "FT1-R10", 0);
+      addWireInternal(skComps[0].uid, "LINE-P1", rRelays.R6.uid, "LOAD", "CTRL", 1.0, "SK1-R6", -1);
+      addWireInternal(kComps[0].uid, "LOAD-P1", rRelays.R7.uid, "LOAD", "CTRL", 1.0, "K1-R7", 0);
+      addWireInternal(skComps[1].uid, "LINE-P1", rRelays.R8.uid, "LOAD", "CTRL", 1.0, "SK2-R8", 1);
+      addWireInternal(kComps[1].uid, "LOAD-P1", rRelays.R9.uid, "LOAD", "CTRL", 1.0, "K2-R9", 0);
+      addWireInternal(rRelays.R6.uid, "LINE", rRelays.R7.uid, "LINE", "CTRL", 1.0, "T1-TRP1", -1);
+      addWireInternal(rRelays.R8.uid, "LINE", rRelays.R9.uid, "LINE", "CTRL", 1.0, "T1-TRP2", 1);
+      addWireInternal(rRelays.R10.uid, "LOAD", kComps[0].uid, "LOAD-P1", "CTRL", 1.0, "R10-K1", -1);
+      addWireInternal(rRelays.R10.uid, "LOAD", kComps[1].uid, "LOAD-P1", "CTRL", 1.0, "R10-K2", 1);
+      addWireInternal(kComps[0].uid, "LOAD-P1", rRelays.R11.uid, "LOAD", "CTRL", 1.0, "K1-R11", -1);
+      addWireInternal(kComps[1].uid, "LOAD-P1", rRelays.R12.uid, "LOAD", "CTRL", 1.0, "K2-R12", 1);
+      addWireInternal(rRelays.R11.uid, "LINE", rRelays.R35.uid, "LINE", "CTRL", 1.0, "R11-R35", -1);
+      addWireInternal(rRelays.R12.uid, "LINE", rRelays.R35.uid, "LINE", "CTRL", 1.0, "R12-R35", 1);
+      addWireInternal(tTimers[0].uid, "LOAD", rRelays.R13.uid, "LOAD", "CTRL", 1.0, "T1-R13", 0);
+      addWireInternal(rRelays.R13.uid, "LINE", kComps[1].uid, "LOAD-P1", "CTRL", 1.0, "R13-K2", 0);
+
+      // Sheet 6 — Tank 1 Air Blowers Logic & Trip Relays (R14..R19, T2)
+      addWireInternal(fGrpComps[5].uid, "LOAD", rRelays.R18.uid, "LINE", "CTRL", 1.0, "FBLW-R18", 0);
+      addWireInternal(skComps[2].uid, "LINE-P1", rRelays.R14.uid, "LOAD", "CTRL", 1.0, "SK3-R14", -1);
+      addWireInternal(kComps[2].uid, "LOAD-P1", rRelays.R15.uid, "LOAD", "CTRL", 1.0, "K3-R15", 0);
+      addWireInternal(skComps[3].uid, "LINE-P1", rRelays.R16.uid, "LOAD", "CTRL", 1.0, "SK4-R16", 1);
+      addWireInternal(kComps[3].uid, "LOAD-P1", rRelays.R17.uid, "LOAD", "CTRL", 1.0, "K4-R17", 0);
+      addWireInternal(rRelays.R14.uid, "LINE", rRelays.R15.uid, "LINE", "CTRL", 1.0, "BLW-TRP1", -1);
+      addWireInternal(rRelays.R16.uid, "LINE", rRelays.R17.uid, "LINE", "CTRL", 1.0, "BLW-TRP2", 1);
+      addWireInternal(rRelays.R18.uid, "LOAD", kComps[2].uid, "LOAD-P1", "CTRL", 1.0, "R18-K3", 0);
+      addWireInternal(rRelays.R35.uid, "LOAD", rRelays.R19.uid, "LOAD", "CTRL", 1.0, "R35-R19", 0);
+      addWireInternal(tTimers[1].uid, "LOAD", rRelays.R19.uid, "LINE", "CTRL", 1.0, "T2-R19", -1);
+      addWireInternal(rRelays.R19.uid, "LINE", kComps[3].uid, "LOAD-P1", "CTRL", 1.0, "R19-K4", 1);
+
+      // Sheets 7 & 8 — Chem Mixers & Dosing Auto Interlocks (R20..R22, R36)
+      addWireInternal(fGrpComps[6].uid, "LOAD", rRelays.R20.uid, "LINE", "CTRL", 1.0, "FMIX-R20", 0);
+      addWireInternal(fGrpComps[7].uid, "LOAD", rRelays.R22.uid, "LINE", "CTRL", 1.0, "FDOS-R22", 0);
+      addWireInternal(rRelays.R11.uid, "LOAD", rRelays.R20.uid, "LOAD", "CTRL", 1.0, "R11-R20", -1);
+      addWireInternal(rRelays.R12.uid, "LOAD", rRelays.R21.uid, "LOAD", "CTRL", 1.0, "R12-R21", 1);
+      addWireInternal(rRelays.R20.uid, "LINE", kComps[6].uid, "LOAD-P1", "CTRL", 1.0, "R20-K7", -1);
+      addWireInternal(rRelays.R20.uid, "LINE", kComps[7].uid, "LOAD-P1", "CTRL", 1.0, "R20-K8", 0);
+      addWireInternal(rRelays.R21.uid, "LINE", kComps[8].uid, "LOAD-P1", "CTRL", 1.0, "R21-K9", -1);
+      addWireInternal(rRelays.R21.uid, "LINE", kComps[9].uid, "LOAD-P1", "CTRL", 1.0, "R21-K10", 0);
+      addWireInternal(rRelays.R21.uid, "LINE", kComps[10].uid, "LOAD-P1", "CTRL", 1.0, "R21-K11", 1);
+      addWireInternal(tTimers[1].uid, "LINE", rRelays.R22.uid, "LOAD", "CTRL", 1.0, "T2-R22", 0);
+      addWireInternal(rRelays.R22.uid, "LOAD", rRelays.R36.uid, "LOAD", "CTRL", 1.0, "R22-R36", 0);
+      addWireInternal(rRelays.R36.uid, "LINE", kComps[11].uid, "LOAD-P1", "CTRL", 1.0, "R36-K12", 0);
+
+      // Sheet 13 — Tank 2 Cooling Tower Pumps Logic & Trip Relays (R23..R28, T3)
+      addWireInternal(fGrpComps[8].uid, "LOAD", rRelays.R27.uid, "LINE", "CTRL", 1.0, "FT2-R27", 0);
+      addWireInternal(fGrpComps[9].uid, "LOAD", tTimers[2].uid, "LINE", "CTRL", 1.0, "FCTW-T3", 0);
+      addWireInternal(skComps[12].uid, "LINE-P1", rRelays.R23.uid, "LOAD", "CTRL", 1.0, "SK13-R23", -1);
+      addWireInternal(kComps[12].uid, "LOAD-P1", rRelays.R24.uid, "LOAD", "CTRL", 1.0, "K13-R24", 0);
+      addWireInternal(skComps[13].uid, "LINE-P1", rRelays.R25.uid, "LOAD", "CTRL", 1.0, "SK14-R25", 1);
+      addWireInternal(kComps[13].uid, "LOAD-P1", rRelays.R26.uid, "LOAD", "CTRL", 1.0, "K14-R26", 0);
+      addWireInternal(rRelays.R23.uid, "LINE", rRelays.R24.uid, "LINE", "CTRL", 1.0, "CTW-TRP1", -1);
+      addWireInternal(rRelays.R25.uid, "LINE", rRelays.R26.uid, "LINE", "CTRL", 1.0, "CTW-TRP2", 1);
+      addWireInternal(rRelays.R3.uid, "LINE", rRelays.R27.uid, "LOAD", "CTRL", 1.0, "R3-R27", 0);
+      addWireInternal(tTimers[2].uid, "LOAD", rRelays.R28.uid, "LOAD", "CTRL", 1.0, "T3-R28", 0);
+      addWireInternal(rRelays.R28.uid, "LINE", kComps[13].uid, "LOAD-P1", "CTRL", 1.0, "R28-K14", 0);
+
+      // Sheet 15 — Tank 3 Fe/Mn Outlet Pumps Logic & Trip Relays (R29..R34, T4)
+      addWireInternal(fGrpComps[10].uid, "LOAD", rRelays.R33.uid, "LINE", "CTRL", 1.0, "FT3-R33", 0);
+      addWireInternal(fGrpComps[11].uid, "LOAD", kComps[17].uid, "LOAD-P1", "CTRL", 1.0, "FSPR-K18", 0);
+      addWireInternal(skComps[15].uid, "LINE-P1", rRelays.R29.uid, "LOAD", "CTRL", 1.0, "SK16-R29", -1);
+      addWireInternal(kComps[15].uid, "LOAD-P1", rRelays.R30.uid, "LOAD", "CTRL", 1.0, "K16-R30", 0);
+      addWireInternal(skComps[16].uid, "LINE-P1", rRelays.R31.uid, "LOAD", "CTRL", 1.0, "SK17-R31", 1);
+      addWireInternal(kComps[16].uid, "LOAD-P1", rRelays.R32.uid, "LOAD", "CTRL", 1.0, "K17-R32", 0);
+      addWireInternal(rRelays.R29.uid, "LINE", rRelays.R30.uid, "LINE", "CTRL", 1.0, "OUT-TRP1", -1);
+      addWireInternal(rRelays.R31.uid, "LINE", rRelays.R32.uid, "LINE", "CTRL", 1.0, "OUT-TRP2", 1);
+      addWireInternal(rRelays.R4.uid, "LINE", rRelays.R33.uid, "LOAD", "CTRL", 1.0, "R4-R33", 0);
+      addWireInternal(tTimers[3].uid, "LINE", rRelays.R34.uid, "LINE", "CTRL", 1.0, "T4-R34", -1);
+      addWireInternal(rRelays.R35.uid, "LOAD", rRelays.R34.uid, "LOAD", "CTRL", 1.0, "R35-R34", 1);
+      addWireInternal(rRelays.R34.uid, "LINE", kComps[16].uid, "LOAD-P1", "CTRL", 1.0, "R34-K17", 0);
 
       // All 19 Corrected Motor Feeders:
       // 1) DIST-MAIN (TOP LINE -> HD-5) -> SKn (TOP LINE -> HD-2/HD-3) [inside ducts ONLY!]
@@ -2646,12 +2724,13 @@
       addWireInternal(rRelays.R2.uid, "LOAD", dryLamp.uid, "LINE", "CTRL", 1.0, "LP-DRY1", 0);
       addWireInternal(rRelays.R4.uid, "LOAD", fullLamp.uid, "LINE", "CTRL", 1.0, "LP-FULL3", 0);
       addWireInternal(rRelays.R4.uid, "LOAD", ovfLamp.uid, "LINE", "CTRL", 1.0, "LP-OVF3", 1);
-      // Key Motor Door Lamps + Pushbuttons matched 1:1 (bottom-exit K, top-exit SK)
-      for (var dl = 0; dl < 6; dl++) {
+      // All 16 Motor Door Lamps + Start/Stop Pushbuttons matched 1:1 (bottom-exit K, top-exit SK)
+      for (var dl = 0; dl < doorMotorReps.length; dl++) {
         var mIdx = doorMotorReps[dl].kIdx;
         addWireInternal(kComps[mIdx].uid, "LOAD-P1", doorRunLamps[dl].uid, "LINE", "CTRL", 1.0, "RUN-M" + (mIdx + 1), 0);
         addWireInternal(skComps[mIdx].uid, "LINE-P1", doorTripLamps[dl].uid, "LINE", "CTRL", 1.0, "TRP-M" + (mIdx + 1), 1);
-        addWireInternal(doorStartPbs[dl].uid, "LOAD", kComps[mIdx].uid, "LOAD-P1", "CTRL", 1.0, "PB-M" + (mIdx + 1), -1);
+        addWireInternal(doorStartPbs[dl].uid, "LOAD", kComps[mIdx].uid, "LOAD-P1", "CTRL", 1.0, "PB1-M" + (mIdx + 1), -1);
+        addWireInternal(doorStopPbs[dl].uid, "LOAD", doorStartPbs[dl].uid, "LINE", "CTRL", 1.0, "PB2-M" + (mIdx + 1), 0);
       }
       addWireInternal(peFe.uid, "LOAD", xtWell.uid, "LINE-P1", "PE", 6, "PE-GND", 0);
     } else if (presetName === "pall_ultra_60_uf") {
