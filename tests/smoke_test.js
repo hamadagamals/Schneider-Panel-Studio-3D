@@ -587,7 +587,9 @@ assert.strictEqual(PS.State.detectCollisions().count, 0, "Fe/Mn panel zero colli
 assert.strictEqual(PS.State.detectSafetyClearanceViolations().count, 0, "Fe/Mn panel zero clearance violations");
 assert.strictEqual(feSt.components.filter((c) => /^SK\d+$/.test(c.tag)).length, 19, "19x Type-2 MPCBs SK1..SK19");
 assert.strictEqual(feSt.components.filter((c) => c.part_number === "LC1E09M7").length, 19, "19x Contactors K1..K19");
-assert.ok(feSt.components.some((c) => c.tag === "Q1" && c.mount_mode === "deadfront_flush"), "Main 100A Q1 flush toggle through inner door");
+assert.ok(feSt.components.some((c) => c.tag === "Q1" && c.mount_mode === "deadfront_flush" && c.y_mm <= 400), "Bottom-fed Q1 100A flush toggle through inner door");
+const q1FeCut = PS.State.getInnerDoorCutouts().find((ct) => ct.tag === "Q1");
+assert.ok(q1FeCut && q1FeCut.is_flush_protruding === true && feSt.busbars.some((b) => b.tag === "RISER-P1"), "Q1 toggle cutout on inner door + compact copper risers through CTs into DIST-MAIN");
 assert.ok(feSt.components.some((c) => c.tag === "PSU-24V") && feSt.components.some((c) => c.tag === "DIST-MAIN"), "Safe 24VDC float PSU + Linergy DS distribution block");
 assert.strictEqual(PS.State.getFeMnAuditFindings().length, 6, "6 schematic audit comparison findings available");
 

@@ -398,21 +398,25 @@
     }
 
     if (enc && enc.part_number === "NSYSF20840") {
-      // Fe/Mn Well Water Treatment 800x2000x400 (plate: 720x1880mm, 19 starters + 35 relays + 24V safety)
+      // Fe/Mn Well Water Treatment 800x2000x400 (Bottom-Fed Q1 Incomer -> CTs -> Linergy DS -> 19 Starters -> Terminals)
       ducts.push({ id: "VD-L", orientation: "V", x_mm: 12, y_mm: 24, width_mm: 40, height_mm: plateH - 48, depth_mm: 60 });
       ducts.push({ id: "VD-R", orientation: "V", x_mm: plateW - 52, y_mm: 24, width_mm: 40, height_mm: plateH - 48, depth_mm: 60 });
-      [1825, 1480, 1175, 870, 555, 215].forEach(function (yy, idx) {
+      [1825, 1495, 1195, 900, 735].forEach(function (yy, idx) {
         ducts.push({ id: "HD-" + (idx + 1), orientation: "H", x_mm: 56, y_mm: yy, width_mm: 608, height_mm: 36, depth_mm: 60 });
       });
-      rails.push({ id: "RAIL-1", label: "Zone 1 Control MCBs + PFR + 24VDC PSU", y_mm: 1600, x_start_mm: 210, x_end_mm: 656 });
-      rails.push({ id: "RAIL-SK1", label: "Motor Breakers SK1..SK10 (Well, Blower, Mixers, Dosing)", y_mm: 1405, x_start_mm: 62, x_end_mm: 656 });
-      rails.push({ id: "RAIL-K1", label: "Motor Contactors K1..K10", y_mm: 1280, x_start_mm: 62, x_end_mm: 656 });
-      rails.push({ id: "RAIL-SK2", label: "Motor Breakers SK11..SK19 (Chem Mix, CTW, Outlet, Spare)", y_mm: 1100, x_start_mm: 62, x_end_mm: 656 });
-      rails.push({ id: "RAIL-K2", label: "Motor Contactors K11..K19", y_mm: 975, x_start_mm: 62, x_end_mm: 656 });
-      rails.push({ id: "RAIL-RLY1", label: "Logic Relays R2..R19 + Timers T1..T4", y_mm: 795, x_start_mm: 62, x_end_mm: 656 });
-      rails.push({ id: "RAIL-RLY2", label: "Logic & Alternation Relays R20..R36", y_mm: 665, x_start_mm: 62, x_end_mm: 656 });
-      rails.push({ id: "RAIL-XT1", label: "Field Motor Terminals XT1..XT4 (Well/Blower/Mix/Dosing)", y_mm: 435, x_start_mm: 62, x_end_mm: 656 });
-      rails.push({ id: "RAIL-XT2", label: "Field Terminals XT5..XT7 + 24VDC Float Bank", y_mm: 295, x_start_mm: 62, x_end_mm: 656 });
+      // Bottom-Right Terminal Marshalling Duct (leaves Bottom-Left x=56..236 open for Bottom Cable Entry -> Q1!)
+      ducts.push({ id: "HD-6", orientation: "H", x_mm: 240, y_mm: 195, width_mm: 424, height_mm: 36, depth_mm: 60 });
+
+      rails.push({ id: "RAIL-1", label: "Zone 1 Control MCBs + PFR + Master K20 + 24VDC PSU", y_mm: 1715, x_start_mm: 62, x_end_mm: 656 });
+      rails.push({ id: "RAIL-RLY1", label: "Timers T1..T4 + Logic Relays R2..R19", y_mm: 1585, x_start_mm: 62, x_end_mm: 656 });
+      rails.push({ id: "RAIL-SK1", label: "Motor Breakers SK1..SK10 (Well, Blower, Mixers, Dosing)", y_mm: 1425, x_start_mm: 62, x_end_mm: 656 });
+      rails.push({ id: "RAIL-K1", label: "Motor Contactors K1..K10", y_mm: 1300, x_start_mm: 62, x_end_mm: 656 });
+      rails.push({ id: "RAIL-SK2", label: "Motor Breakers SK11..SK19 (Chem Mix, CTW, Outlet, Spare)", y_mm: 1125, x_start_mm: 62, x_end_mm: 656 });
+      rails.push({ id: "RAIL-K2", label: "Motor Contactors K11..K19", y_mm: 1000, x_start_mm: 62, x_end_mm: 656 });
+      rails.push({ id: "RAIL-RLY2", label: "Alternation & Trip Relays R20..R36", y_mm: 830, x_start_mm: 62, x_end_mm: 656 });
+      rails.push({ id: "RAIL-XT1", label: "Field Motor Terminals XT-WELL / BLW / MIX", y_mm: 585, x_start_mm: 240, x_end_mm: 656 });
+      rails.push({ id: "RAIL-XT2", label: "Field Motor Terminals XT-DOS / CTW / OUT", y_mm: 435, x_start_mm: 240, x_end_mm: 656 });
+      rails.push({ id: "RAIL-XT3", label: "Field Terminals XT-SPR + 24VDC Float Bank", y_mm: 285, x_start_mm: 240, x_end_mm: 656 });
       state.ducts = ducts;
       state.rails = rails;
       return;
@@ -2429,29 +2433,17 @@
       state.enclosure = cloneJson(encFeMn);
       buildChassisGeometry(state.enclosure);
 
-      // ===== ZONE 1: INCOMER Q1 (100A 50kA), 3x CTs (100/5), LINERGY DS 250A, PFR, 24VDC SAFETY PSU, GROUPED MCBs =====
-      var q1Main = addDirectPresetComp("Q1", "LV510477", 72, 1625, null);
-      q1Main.mount_mode = "deadfront_flush";
-      q1Main.z_mm = getEffectiveCompZ(q1Main, getCompSpec(q1Main));
-      addPresetBusbar("BB-IN-L1", "L1", "20x5 Cu", [{ x: 89.5, y: 1525, z: 58 }, { x: 89.5, y: 1635, z: 58 }, { x: 89.5, y: 1635, z: 228 }], 58);
-      addPresetBusbar("BB-IN-L2", "L2", "20x5 Cu", [{ x: 124.5, y: 1525, z: 48 }, { x: 124.5, y: 1635, z: 48 }, { x: 124.5, y: 1635, z: 228 }], 48);
-      addPresetBusbar("BB-IN-L3", "L3", "20x5 Cu", [{ x: 159.5, y: 1525, z: 38 }, { x: 159.5, y: 1635, z: 38 }, { x: 159.5, y: 1635, z: 228 }], 38);
-
-      var ctFe1 = addDirectPresetComp("CT1", "METSECT5CC010", 62, 1520, null, "plate");
-      var ctFe2 = addDirectPresetComp("CT2", "METSECT5CC010", 108, 1520, null, "plate");
-      var ctFe3 = addDirectPresetComp("CT3", "METSECT5CC010", 154, 1520, null, "plate");
-      var distFe = addDirectPresetComp("DIST-MAIN", "LGY425048", 215, 1685, null, "plate");
-
+      // ===== ZONE 1 (TOP): PFR1, 12x GROUPED CONTROL MCBs, MASTER SAFETY K20/R1 & 24VDC PSU + TIMERS/RELAYS =====
       var rZ1 = state.rails[0];
-      var pfrFe = addDirectPresetComp("PFR1", "RM22TR33", 218, rZ1.y_mm - 45, rZ1.id);
+      var pfrFe = addDirectPresetComp("PFR1", "RM22TR33", 70, rZ1.y_mm - 45, rZ1.id);
       var fGrpTags = ["CB-PH", "F-MET", "F-24V", "F-FLT", "F-T1", "F-BLW", "F-MIX", "F-DOS", "F-T2", "F-CTW", "F-T3", "F-SPR"];
       var fGrpComps = [];
       for (var fi = 0; fi < fGrpTags.length; fi++) {
-        fGrpComps.push(addDirectPresetComp(fGrpTags[fi], "A9F74106", 248 + fi * 20, rZ1.y_mm - 42.5, rZ1.id));
+        fGrpComps.push(addDirectPresetComp(fGrpTags[fi], "A9F74106", 110 + fi * 22, rZ1.y_mm - 42.5, rZ1.id));
       }
-      var k20Fe = addDirectPresetComp("K20", "RSB2A080BD", 495, rZ1.y_mm - 39.5, rZ1.id);
-      var r1Fe = addDirectPresetComp("R1", "RSB2A080BD", 518, rZ1.y_mm - 39.5, rZ1.id);
-      var psuFe = addDirectPresetComp("PSU-24V", "ABLS1A24050", 595, rZ1.y_mm - 62, rZ1.id);
+      var k20Fe = addDirectPresetComp("K20", "RSB2A080BD", 415, rZ1.y_mm - 39.5, rZ1.id);
+      var r1Fe = addDirectPresetComp("R1", "RSB2A080BD", 445, rZ1.y_mm - 39.5, rZ1.id);
+      var psuFe = addDirectPresetComp("PSU-24V", "ABLS1A24050", 585, rZ1.y_mm - 62, rZ1.id);
 
       // ===== 19 MOTOR FEEDERS (Type-2 GV2ME + LC1E09M7, NO redundant external O.L, corrected tags 1:1) =====
       var feMotors = [
@@ -2475,7 +2467,7 @@
         { n: 18, sk: "SK18", k: "K18", sku: "GV2ME14", lbl: "Pump Spare 1", grp: "SPR", sz: 2.5 },
         { n: 19, sk: "SK19", k: "K19", sku: "GV2ME14", lbl: "Pump Spare 2", grp: "SPR", sz: 2.5 }
       ];
-      var rSk1 = state.rails[1], rK1 = state.rails[2], rSk2 = state.rails[3], rK2 = state.rails[4];
+      var rRly1 = state.rails[1], rSk1 = state.rails[2], rK1 = state.rails[3], rSk2 = state.rails[4], rK2 = state.rails[5], rRly2 = state.rails[6];
       var skComps = [], kComps = [];
       for (var mi = 0; mi < feMotors.length; mi++) {
         var m = feMotors[mi];
@@ -2487,8 +2479,7 @@
         kComps.push(addDirectPresetComp(m.k, "LC1E09M7", mx, rK.y_mm - 37, rK.id));
       }
 
-      // ===== ROW 6: TIMERS T1..T4 + INTERPOSING / LOGIC RELAYS R2..R36 =====
-      var rRly1 = state.rails[5], rRly2 = state.rails[6];
+      // ===== TIMERS T1..T4 + LOGIC RELAYS R2..R36 =====
       var tTimers = [];
       for (var ti = 0; ti < 4; ti++) {
         tTimers.push(addDirectPresetComp("T" + (ti + 1), "RE17RMMW", 70 + ti * 22, rRly1.y_mm - 45, rRly1.id));
@@ -2501,20 +2492,37 @@
         rRelays["R" + ri2] = addDirectPresetComp("R" + ri2, "RSB2A080BD", 70 + (ri2 - 20) * 28, rRly2.y_mm - 39.5, rRly2.id);
       }
 
-      // ===== ROW 7: FIELD MOTOR TERMINALS, 24VDC SAFE FLOAT TERMINALS & PE/N BARS =====
-      var rXt1 = state.rails[7], rXt2 = state.rails[8];
-      var xtWell = addDirectPresetComp("XT-WELL", "NSYTRV22-25W", 70, rXt1.y_mm - 24, rXt1.id);
-      var xtBlw = addDirectPresetComp("XT-BLW", "NSYTRV22-25W", 215, rXt1.y_mm - 24, rXt1.id);
-      var xtMix = addDirectPresetComp("XT-MIX", "NSYTRV22-25W", 360, rXt1.y_mm - 24, rXt1.id);
-      var xtDos = addDirectPresetComp("XT-DOS", "NSYTRV22-25W", 505, rXt1.y_mm - 24, rXt1.id);
-      var xtCtw = addDirectPresetComp("XT-CTW", "NSYTRV22-25W", 70, rXt2.y_mm - 24, rXt2.id);
-      var xtOut = addDirectPresetComp("XT-OUT", "NSYTRV22-25W", 215, rXt2.y_mm - 24, rXt2.id);
-      var xtSpr = addDirectPresetComp("XT-SPR", "NSYTRV22-25W", 360, rXt2.y_mm - 24, rXt2.id);
-      var xtFlt24 = addDirectPresetComp("XT-FLT-24V", "NSYTRV22-25W", 505, rXt2.y_mm - 24, rXt2.id);
+      // ===== BOTTOM-LEFT INCOMER BAY: BOTTOM-FED Q1 (deadfront_flush -> toggle through inner door!) -> CT1..3 -> DIST-MAIN =====
+      var q1Main = addDirectPresetComp("Q1", "LV510477", 76, 290, null);
+      q1Main.mount_mode = "deadfront_flush";
+      q1Main.z_mm = getEffectiveCompZ(q1Main, getCompSpec(q1Main));
+      addPresetBusbar("BB-IN-L1", "L1", "20x5 Cu", [{ x: 93.5, y: 140, z: 58 }, { x: 93.5, y: 300, z: 58 }, { x: 93.5, y: 300, z: 228 }], 58);
+      addPresetBusbar("BB-IN-L2", "L2", "20x5 Cu", [{ x: 128.5, y: 140, z: 48 }, { x: 128.5, y: 300, z: 48 }, { x: 128.5, y: 300, z: 228 }], 48);
+      addPresetBusbar("BB-IN-L3", "L3", "20x5 Cu", [{ x: 163.5, y: 140, z: 38 }, { x: 163.5, y: 300, z: 38 }, { x: 163.5, y: 300, z: 228 }], 38);
 
-      var peFe = addDirectPresetComp("PE-BAR", "LGYT-PE-12", 90, 140, null);
-      var nFe = addDirectPresetComp("N-BAR", "LGYT-N-12", 460, 140, null);
-      addPresetBusbar("BB-PE-MAIN", "PE", "30x5 Cu", [{ x: 75, y: 85 }, { x: 645, y: 85 }], 24);
+      var ctFe1 = addDirectPresetComp("CT1", "METSECT5CC010", 64, 515, null, "plate");
+      var ctFe2 = addDirectPresetComp("CT2", "METSECT5CC010", 110, 515, null, "plate");
+      var ctFe3 = addDirectPresetComp("CT3", "METSECT5CC010", 156, 515, null, "plate");
+      var distFe = addDirectPresetComp("DIST-MAIN", "LGY425048", 64, 620, null, "plate");
+
+      addPresetBusbar("RISER-P1", "L1", "20x5 Cu", [{ x: 93.5, y: 440, z: 228 }, { x: 93.5, y: 440, z: 58 }, { x: 93.5, y: 485, z: 58 }, { x: 86, y: 485, z: 58 }, { x: 86, y: 630, z: 58 }], 58);
+      addPresetBusbar("RISER-P2", "L2", "20x5 Cu", [{ x: 128.5, y: 440, z: 228 }, { x: 128.5, y: 440, z: 48 }, { x: 128.5, y: 485, z: 48 }, { x: 132, y: 485, z: 48 }, { x: 132, y: 630, z: 48 }], 48);
+      addPresetBusbar("RISER-P3", "L3", "20x5 Cu", [{ x: 163.5, y: 440, z: 228 }, { x: 163.5, y: 440, z: 38 }, { x: 163.5, y: 485, z: 38 }, { x: 178, y: 485, z: 38 }, { x: 178, y: 630, z: 38 }], 38);
+
+      // ===== BOTTOM-RIGHT FIELD TERMINALS & PE/N BARS =====
+      var rXt1 = state.rails[7], rXt2 = state.rails[8], rXt3 = state.rails[9];
+      var xtWell = addDirectPresetComp("XT-WELL", "NSYTRV22-25W", 242, rXt1.y_mm - 24, rXt1.id);
+      var xtBlw = addDirectPresetComp("XT-BLW", "NSYTRV22-25W", 380, rXt1.y_mm - 24, rXt1.id);
+      var xtMix = addDirectPresetComp("XT-MIX", "NSYTRV22-25W", 518, rXt1.y_mm - 24, rXt1.id);
+      var xtDos = addDirectPresetComp("XT-DOS", "NSYTRV22-25W", 242, rXt2.y_mm - 24, rXt2.id);
+      var xtCtw = addDirectPresetComp("XT-CTW", "NSYTRV22-25W", 380, rXt2.y_mm - 24, rXt2.id);
+      var xtOut = addDirectPresetComp("XT-OUT", "NSYTRV22-25W", 518, rXt2.y_mm - 24, rXt2.id);
+      var xtSpr = addDirectPresetComp("XT-SPR", "NSYTRV22-25W", 242, rXt3.y_mm - 24, rXt3.id);
+      var xtFlt24 = addDirectPresetComp("XT-FLT-24V", "NSYTRV22-25W", 380, rXt3.y_mm - 24, rXt3.id);
+
+      var peFe = addDirectPresetComp("PE-BAR", "LGYT-PE-12", 242, 125, null);
+      var nFe = addDirectPresetComp("N-BAR", "LGYT-N-12", 460, 125, null);
+      addPresetBusbar("BB-PE-MAIN", "PE", "30x5 Cu", [{ x: 240, y: 75 }, { x: 645, y: 75 }], 24);
 
       // ===== FRONT DOOR CONTROLS (800 x 2000mm outer_door) =====
       var dpmFe = addDirectPresetComp("DPM-1", "METSEPM2120", 95, 1660, null, "outer_door");
@@ -2561,13 +2569,7 @@
         addWireInternal(fromC.uid, "LOAD-P3", toC.uid, "LINE-P3", "L3", sizeMm2, codePref + "-L3", 1);
       }
 
-      // Q1 -> CT1..3 -> DIST-MAIN + Meter
-      addWireInternal(q1Main.uid, "LOAD-P1", ctFe1.uid, "LINE", "L1", 25, "Q1-CT1", -1);
-      addWireInternal(q1Main.uid, "LOAD-P2", ctFe2.uid, "LINE", "L2", 25, "Q1-CT2", 0);
-      addWireInternal(q1Main.uid, "LOAD-P3", ctFe3.uid, "LINE", "L3", 25, "Q1-CT3", 1);
-      addWireInternal(ctFe1.uid, "LOAD", distFe.uid, "LINE-P1", "L1", 25, "MAIN-L1", -1);
-      addWireInternal(ctFe2.uid, "LOAD", distFe.uid, "LINE-P2", "L2", 25, "MAIN-L2", 0);
-      addWireInternal(ctFe3.uid, "LOAD", distFe.uid, "LINE-P3", "L3", 25, "MAIN-L3", 1);
+      // Bottom-Fed Copper Risers pass through CT1..3 -> DIST-MAIN; CT signals -> Door Meter
       addWireInternal(nFe.uid, "LINE", distFe.uid, "LOAD-P4", "N", 16, "MAIN-N", 0);
       addWireInternal(ctFe1.uid, "LOAD", dpmFe.uid, "LINE-P1", "L1", 2.5, "CT-DPM1", -1);
       addWireInternal(ctFe2.uid, "LOAD", dpmFe.uid, "LINE-P2", "L2", 2.5, "CT-DPM2", 0);
@@ -2578,6 +2580,7 @@
       addWireInternal(distFe.uid, "LOAD-P1", fGrpComps[0].uid, "LINE", "L1", 2.5, "CTRL-L1", 0);
       addWireInternal(fGrpComps[0].uid, "LOAD", h1Fe.uid, "LINE", "L1", 1.5, "H1-L1", -1);
       addWireInternal(fGrpComps[1].uid, "LOAD", h2Fe.uid, "LINE", "L2", 1.5, "H2-L2", 0);
+      addWireInternal(fGrpComps[1].uid, "LOAD", h3Fe.uid, "LINE", "L3", 1.5, "H3-L3", 1);
       addWireInternal(fGrpComps[2].uid, "LOAD", psuFe.uid, "LINE", "CTRL", 2.5, "24V-IN", 0);
       addWireInternal(psuFe.uid, "LOAD", fGrpComps[3].uid, "LINE", "CTRL", 2.5, "24V-FLT", 0);
       addWireInternal(fGrpComps[3].uid, "LOAD", xtFlt24.uid, "LINE-P1", "CTRL", 1.5, "FLT-24V", 0);
