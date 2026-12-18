@@ -57,7 +57,8 @@ for (const rel of [
 
 const PS = sandbox.PanelStudio;
 const all = PS.Catalog.getAllComponents();
-assert.strictEqual(all.length, 166, "Expected 166 catalog components");
+assert.strictEqual(all.length, 168, "Expected 168 catalog components");
+assert.ok(PS.Catalog.findComponent("NSYSF20840") || PS.Catalog.ENCLOSURES.some((e) => e.part_number === "NSYSF20840"), "NSYSF20840 800x2000x400 enclosure in catalog");
 assert.ok(PS.Catalog.findComponent("LGY425048"), "Linergy DS 250A 4P Distribution Block in catalog");
 for (const sku of ["VPR-2P-80A", "LGYT-N-12", "LGYT-PE-12", "A9XPH312", "WAGO-221-413", "FLEX-CONDUIT-25", "MS132-16"]) {
   const item = PS.Catalog.findComponent(sku);
@@ -99,7 +100,7 @@ assert.strictEqual(`${nsx630Lcd.width_mm}x${nsx630Lcd.height_mm}x${nsx630Lcd.dep
 assert.ok(PS.Catalog.generateComponentSvgDataUri(xmVigi).includes("Vigi"), "NSXm Vigi SVG");
 assert.ok(PS.Catalog.generateComponentSvgDataUri(nsx630Lcd).includes("630A"), "NSX630 LCD SVG");
 
-for (const preset of ["pall_ultra_60_uf", "easypact_cvs_630a", "compact_nsx_630a", "mcc_400a", "smdb_250a", "blank_600x800"]) {
+for (const preset of ["fe_mn_water_plant", "pall_ultra_60_uf", "easypact_cvs_630a", "compact_nsx_630a", "mcc_400a", "smdb_250a", "blank_600x800"]) {
   PS.State.loadPreset(preset);
   const cols = PS.State.detectCollisions();
   const clr = PS.State.detectSafetyClearanceViolations();
@@ -124,7 +125,7 @@ assert.ok(PS.Exporters.buildBomCsv(st).length > 100, "BOM CSV check");
 assert.ok(PS.Exporters.buildWireCutListCsv(st).length > 100, "WireCutList CSV check");
 assert.ok(PS.Exporters.buildCncDrillingCsv(st).length > 100, "CNC CSV check");
 assert.strictEqual(JSON.parse(PS.Exporters.buildAiEngPanelJson(st)).components.length, 32, "AIENGPANEL JSON count");
-assert.strictEqual(JSON.parse(PS.Exporters.buildUnifiedCatalogJson()).components.length, 166, "Unified catalog count");
+assert.strictEqual(JSON.parse(PS.Exporters.buildUnifiedCatalogJson()).components.length, 168, "Unified catalog count");
 
 // AI Copilot NSXm matching test
 const addXm = PS.AICopilot.executeLocalCommand("أضف قاطع NSXm160F");
@@ -577,6 +578,18 @@ assert.ok(pallCbom.accessories && pallCbom.accessories.din_rail_m > 4 && pallCbo
 const pallThermal = PS.State.computeThermalAndStats();
 assert.ok(pallThermal.installedFanCount === 2 && pallThermal.installedAirflowM3h === 600, "Detected 2x 300m3/h cooling fans");
 assert.ok(pallThermal.naturalTopTempC >= 75 && pallThermal.topTempC <= 55, "Forced fans lower internal temp from ~79C to <= 55C");
+
+// Verify Fe/Mn Well Water Treatment Plant 800x2000x400 corrected panel & audit findings
+PS.State.loadPreset("fe_mn_water_plant");
+const feSt = PS.State.get();
+assert.strictEqual(`${feSt.enclosure.width_mm}x${feSt.enclosure.height_mm}x${feSt.enclosure.depth_mm}`, "800x2000x400", "Fe/Mn panel enclosure 800x2000x400");
+assert.strictEqual(PS.State.detectCollisions().count, 0, "Fe/Mn panel zero collisions");
+assert.strictEqual(PS.State.detectSafetyClearanceViolations().count, 0, "Fe/Mn panel zero clearance violations");
+assert.strictEqual(feSt.components.filter((c) => /^SK\d+$/.test(c.tag)).length, 19, "19x Type-2 MPCBs SK1..SK19");
+assert.strictEqual(feSt.components.filter((c) => c.part_number === "LC1E09M7").length, 19, "19x Contactors K1..K19");
+assert.ok(feSt.components.some((c) => c.tag === "Q1" && c.mount_mode === "deadfront_flush"), "Main 100A Q1 flush toggle through inner door");
+assert.ok(feSt.components.some((c) => c.tag === "PSU-24V") && feSt.components.some((c) => c.tag === "DIST-MAIN"), "Safe 24VDC float PSU + Linergy DS distribution block");
+assert.strictEqual(PS.State.getFeMnAuditFindings().length, 6, "6 schematic audit comparison findings available");
 
 // Verify door visibility & separate door-parts toggles (outer_door_parts & inner_door_parts)
 const sampleOuterComp = pallSt.components.find((c) => c.mount_plane === "outer_door");

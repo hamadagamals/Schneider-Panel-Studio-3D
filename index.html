@@ -28,7 +28,8 @@
       <div class="toolbar-group">
         <label for="presetSelect" id="lblPreset">نموذج جاهز:</label>
         <select id="presetSelect">
-          <option value="pall_ultra_60_uf" selected>Pall Ultra 60 UF Plant — 3-Bay (2600x2000x600)</option>
+          <option value="fe_mn_water_plant" selected>Fe/Mn Well Water Treatment — 19 Motors (800×2000×400)</option>
+          <option value="pall_ultra_60_uf">Pall Ultra 60 UF Plant — 3-Bay (2600x2000x600)</option>
           <option value="easypact_cvs_630a">EasyPact CVS 2024 MDB 630A (Spacial SF 1000x2000x600)</option>
           <option value="compact_nsx_630a">ComPact NSX & NSXm MDB 630A (Spacial SF 1000x2000x600)</option>
           <option value="mcc_400a">MCC 400A Schneider (Spacial 800x2000x600)</option>
@@ -63,6 +64,7 @@
         </select>
 
         <button class="btn btn-sm btn-schneider" id="btnOpenSubmittal" title="استخراج صور متعددة الزوايا ولوحة أبعاد وتقرير اعتماد للمشروع">📑 استخراج للمشروع</button>
+        <button class="btn btn-sm" id="btnAuditCompare" style="border-color:var(--warn); color:#fef08a;" title="مخطط مقارنة الأخطاء والتناقضات في الرسم القديم مقابل التصميم الهندسي المصحح">⚠️ مقارنة الأخطاء والمخطط</button>
         <button class="btn btn-sm" id="btnLang">EN</button>
       </div>
     </header>
@@ -429,6 +431,17 @@
           </div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EXTERNAL SCHEMATIC AUDIT & OLD VS CORRECTED COMPARISON -->
+  <div class="modal-backdrop" id="auditCompareModal">
+    <div class="modal-card" style="width:min(980px, 96vw); max-height:90vh;">
+      <div class="modal-header">
+        <strong style="font-size:14px; color:var(--warn);">⚠️ مراجعة أخطاء المخطط القديم (Fe/Mn 21-Sheet PDF) مقابل التصميم الهندسي المصحح</strong>
+        <button class="btn btn-sm" id="btnCloseAuditCompare">✕</button>
+      </div>
+      <div id="auditCompareBody" style="overflow:auto; max-height:76vh; padding:4px 2px;"></div>
     </div>
   </div>
 

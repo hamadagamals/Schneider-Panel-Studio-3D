@@ -1215,6 +1215,88 @@
     });
     $("btnLang").addEventListener("click", function () { applyLanguage(uiState.lang === "ar" ? "en" : "ar"); });
 
+    function renderAuditCompareModal() {
+      var body = $("auditCompareBody");
+      if (!body) return;
+      var findings = ROOT.State.getFeMnAuditFindings ? ROOT.State.getFeMnAuditFindings() : [];
+      var rowsHtml = findings.map(function (f) {
+        return '<tr>' +
+          '<td><b>' + escapeHtml(f.id) + '</b><br/><span style="color:#94a3b8;font-size:10px;">' + escapeHtml(f.sheets) + '</span></td>' +
+          '<td><span style="display:inline-block;padding:2px 6px;border-radius:4px;background:#7f1d1d;color:#fecaca;font-size:10.5px;font-weight:700;">' + escapeHtml(f.severity) + '</span><br/><b style="color:#f8fafc;">' + escapeHtml(f.title) + '</b></td>' +
+          '<td style="color:#fca5a5;">❌ ' + escapeHtml(f.oldDesign) + '</td>' +
+          '<td style="color:#86efac;">✅ ' + escapeHtml(f.newDesign) + '</td>' +
+          '<td><button type="button" class="btn btn-sm btn-schneider btn-audit-locate" data-tag="' + escapeHtml(f.highlightTag) + '">🔍 حدد بالـ 3D</button></td>' +
+          '</tr>';
+      }).join("");
+
+      body.innerHTML =
+        '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;">' +
+        '<div class="form-box" style="margin:0;border-color:#ef4444;"><h4>❌ المخطط القديم (PDF الأصلي)</h4><div style="font-size:11.5px;color:#fca5a5;">• 6 أخطاء ربط وحمايات متضاربة (Sheets 3,4,7,9–15)<br/>• 86 قاطع فيوز لللمبات + تكرار F6/F17/F18/F48/F49<br/>• عوامات الخزانات على 220V AC مباشر</div></div>' +
+        '<div class="form-box" style="margin:0;border-color:#3dcd58;"><h4>✅ التصميم الاحترافي المصحح (800×2000×400)</h4><div style="font-size:11.5px;color:#86efac;">• 19 بادئ حركة Type-2 (GV2ME + LC1E) بربط 1:1 سليم<br/>• بلوك توزيع Linergy DS 250A + 12 قاطع كنترول مجمّع<br/>• عزل أمان 24VDC للعوامات + برج التبريد مربوط بمضخاته</div></div>' +
+        '<div class="form-box" style="margin:0;border-color:#38bdf8;"><h4>📐 إثبات المقاس الهندسي (80 × 200 × 40 cm)</h4><div style="font-size:11.5px;color:#bae6fd;">• العرض 800mm (صافي سكة DIN 610mm): 10 بوادئ بالصف<br/>• العمق 400mm (أقصى عمق قطع 105mm + باب 68mm): كافي<br/>• الارتفاع 2000mm + قاعدة 100mm: يستوعب 7 صفوف + ~100 قطعة باب</div></div>' +
+        '</div>' +
+        '<div class="form-box" style="margin-bottom:10px;">' +
+        '<h4>🗺️ مخطط مقارنة التوصيلات (القديم المتضارب ❌ مقابل التعديل الصحيح ✅)</h4>' +
+        '<svg viewBox="0 0 900 220" style="width:100%;height:auto;background:#070b14;border:1px solid #28354f;border-radius:6px;">' +
+        '<text x="450" y="18" fill="#facc15" font-size="11" font-weight="bold" text-anchor="middle">مقارنة المسارات الحرجة: ترحيل الحمايات + مروحة برج التبريد + عزل 24VDC للعوامات</text>' +
+        '<rect x="18" y="32" width="415" height="175" rx="6" fill="#1b0f14" stroke="#ef4444" stroke-width="1.4"/>' +
+        '<text x="225" y="48" fill="#fca5a5" font-size="11" font-weight="bold" text-anchor="middle">❌ الربط القديم في الـ PDF (يسبب أعطال وحريق/تريب خطأ)</text>' +
+        '<rect x="30" y="60" width="120" height="26" rx="4" fill="#0f172a" stroke="#ef4444"/><text x="90" y="77" fill="#f8fafc" font-size="9.5" text-anchor="middle">O.L3 / SK3 (Blower)</text>' +
+        '<line x1="150" y1="73" x2="255" y2="73" stroke="#ef4444" stroke-width="2" stroke-dasharray="4 3"/>' +
+        '<rect x="255" y="60" width="160" height="26" rx="4" fill="#0f172a" stroke="#ef4444"/><text x="335" y="77" fill="#fca5a5" font-size="9.5" text-anchor="middle">K5 Mixer Slow (شيت 7)</text>' +
+        '<rect x="30" y="98" width="120" height="26" rx="4" fill="#0f172a" stroke="#ef4444"/><text x="90" y="115" fill="#f8fafc" font-size="9.5" text-anchor="middle">K11/K12 (Mixers)</text>' +
+        '<line x1="150" y1="111" x2="255" y2="111" stroke="#ef4444" stroke-width="2" stroke-dasharray="4 3"/>' +
+        '<rect x="255" y="98" width="160" height="26" rx="4" fill="#0f172a" stroke="#ef4444"/><text x="335" y="115" fill="#fca5a5" font-size="9.5" text-anchor="middle">K15 Cooling Fan (شيت 14)</text>' +
+        '<rect x="30" y="136" width="120" height="26" rx="4" fill="#0f172a" stroke="#ef4444"/><text x="90" y="153" fill="#f8fafc" font-size="9.5" text-anchor="middle">L1 220V AC مباشر</text>' +
+        '<line x1="150" y1="149" x2="255" y2="149" stroke="#ef4444" stroke-width="2" stroke-dasharray="4 3"/>' +
+        '<rect x="255" y="136" width="160" height="26" rx="4" fill="#0f172a" stroke="#ef4444"/><text x="335" y="153" fill="#fca5a5" font-size="9.5" text-anchor="middle">عوامات الخزانات (شيت 4)</text>' +
+        '<text x="225" y="192" fill="#f87171" font-size="9.5" text-anchor="middle">+ لمبات K3↔K5↔K8 متداخلة + 86 فيوز + Shunt يفصل Q1 مع الفازات</text>' +
+        '<rect x="467" y="32" width="415" height="175" rx="6" fill="#091a12" stroke="#3dcd58" stroke-width="1.4"/>' +
+        '<text x="675" y="48" fill="#86efac" font-size="11" font-weight="bold" text-anchor="middle">✅ التصميم المصحح في اللوحة الـ 3D (IEC Type-2)</text>' +
+        '<rect x="480" y="60" width="125" height="26" rx="4" fill="#0f172a" stroke="#3dcd58"/><text x="542" y="77" fill="#f8fafc" font-size="9.5" text-anchor="middle">SK5 (GV2ME06)</text>' +
+        '<line x1="605" y1="73" x2="705" y2="73" stroke="#3dcd58" stroke-width="2.2"/>' +
+        '<rect x="705" y="60" width="160" height="26" rx="4" fill="#0f172a" stroke="#3dcd58"/><text x="785" y="77" fill="#86efac" font-size="9.5" text-anchor="middle">K5 Mixer Slow (1:1)</text>' +
+        '<rect x="480" y="98" width="125" height="26" rx="4" fill="#0f172a" stroke="#3dcd58"/><text x="542" y="115" fill="#f8fafc" font-size="9.5" text-anchor="middle">K13 / K14 CTW Pumps</text>' +
+        '<line x1="605" y1="111" x2="705" y2="111" stroke="#3dcd58" stroke-width="2.2"/>' +
+        '<rect x="705" y="98" width="160" height="26" rx="4" fill="#0f172a" stroke="#3dcd58"/><text x="785" y="115" fill="#86efac" font-size="9.5" text-anchor="middle">K15 Cooling Fan</text>' +
+        '<rect x="480" y="136" width="125" height="26" rx="4" fill="#0f172a" stroke="#38bdf8"/><text x="542" y="153" fill="#bae6fd" font-size="9.5" text-anchor="middle">PSU-24V (24VDC)</text>' +
+        '<line x1="605" y1="149" x2="705" y2="149" stroke="#38bdf8" stroke-width="2.2"/>' +
+        '<rect x="705" y="136" width="160" height="26" rx="4" fill="#0f172a" stroke="#38bdf8"/><text x="785" y="153" fill="#bae6fd" font-size="9.5" text-anchor="middle">XT-FLT-24V → R2/R3/R4</text>' +
+        '<text x="675" y="192" fill="#4ade80" font-size="9.5" text-anchor="middle">+ Linergy DS 250A + 12 قاطع مجمّع + K20 تحكم فقط + قص ذراع Q1</text>' +
+        '</svg></div>' +
+        '<table class="data-table"><thead><tr><th>البند / الصفحات</th><th>التشخيص</th><th>المخطط القديم ❌</th><th>التعديل الهندسي المعتمد ✅</th><th>معاينة</th></tr></thead><tbody>' +
+        rowsHtml +
+        '</tbody></table>';
+
+      body.querySelectorAll(".btn-audit-locate").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var tag = btn.getAttribute("data-tag");
+          if (ROOT.State.get().panelName !== "FE-MN-WATER-TREATMENT-100A") {
+            ROOT.State.loadPreset("fe_mn_water_plant");
+          }
+          var cmp = ROOT.State.get().components.filter(function (c) { return c.tag === tag; })[0];
+          if (cmp) {
+            ROOT.State.traceSelection(cmp.uid, null);
+            ROOT.State.setSelection({ type: "component", uid: cmp.uid });
+            if ($("auditCompareModal")) $("auditCompareModal").classList.remove("open");
+            setStatus("🔍 تم تحديد وتتبع " + cmp.tag + " (" + cmp.part_number + ") داخل اللوحة المصححة.");
+          }
+        });
+      });
+    }
+
+    if ($("btnAuditCompare") && $("auditCompareModal")) {
+      $("btnAuditCompare").addEventListener("click", function () {
+        renderAuditCompareModal();
+        $("auditCompareModal").classList.add("open");
+      });
+    }
+    if ($("btnCloseAuditCompare") && $("auditCompareModal")) {
+      $("btnCloseAuditCompare").addEventListener("click", function () {
+        $("auditCompareModal").classList.remove("open");
+      });
+    }
+
     if ($("btnSaveProject")) {
       $("btnSaveProject").addEventListener("click", async function () {
         var projObj = ROOT.State.exportProjectJson();
