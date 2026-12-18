@@ -398,25 +398,27 @@
     }
 
     if (enc && enc.part_number === "NSYSF20840") {
-      // Fe/Mn Well Water Treatment 800x2000x400 (Bottom-Fed Q1 Incomer -> CTs -> Linergy DS -> 19 Starters -> Terminals)
+      // Fe/Mn Well Water Treatment 800x2000x400 (Clean Per-Row Ducts + Direct Inline SK->K Jumpers + Bottom-Fed Q1)
       ducts.push({ id: "VD-L", orientation: "V", x_mm: 12, y_mm: 24, width_mm: 40, height_mm: plateH - 48, depth_mm: 60 });
       ducts.push({ id: "VD-R", orientation: "V", x_mm: plateW - 52, y_mm: 24, width_mm: 40, height_mm: plateH - 48, depth_mm: 60 });
-      [1825, 1495, 1195, 900, 735].forEach(function (yy, idx) {
-        ducts.push({ id: "HD-" + (idx + 1), orientation: "H", x_mm: 56, y_mm: yy, width_mm: 608, height_mm: 36, depth_mm: 60 });
+      [1832, 1640, 1485, 1215, 940, 775].forEach(function (yy, idx) {
+        ducts.push({ id: "HD-" + (idx + 1), orientation: "H", x_mm: 56, y_mm: yy, width_mm: 608, height_mm: 30, depth_mm: 60 });
       });
-      // Bottom-Right Terminal Marshalling Duct (leaves Bottom-Left x=56..236 open for Bottom Cable Entry -> Q1!)
-      ducts.push({ id: "HD-6", orientation: "H", x_mm: 240, y_mm: 195, width_mm: 424, height_mm: 36, depth_mm: 60 });
+      // Bottom-Right Terminal Marshalling Ducts (leave Bottom-Left x=56..236 open for Bottom Cable Entry -> Q1!)
+      ducts.push({ id: "HD-XT1", orientation: "H", x_mm: 240, y_mm: 525, width_mm: 424, height_mm: 30, depth_mm: 60 });
+      ducts.push({ id: "HD-XT2", orientation: "H", x_mm: 240, y_mm: 375, width_mm: 424, height_mm: 30, depth_mm: 60 });
+      ducts.push({ id: "HD-BOT", orientation: "H", x_mm: 240, y_mm: 215, width_mm: 424, height_mm: 30, depth_mm: 60 });
 
-      rails.push({ id: "RAIL-1", label: "Zone 1 Control MCBs + PFR + Master K20 + 24VDC PSU", y_mm: 1715, x_start_mm: 62, x_end_mm: 656 });
-      rails.push({ id: "RAIL-RLY1", label: "Timers T1..T4 + Logic Relays R2..R19", y_mm: 1585, x_start_mm: 62, x_end_mm: 656 });
+      rails.push({ id: "RAIL-1", label: "Zone 1 Control MCBs + PFR + Master K20 + 24VDC PSU", y_mm: 1750, x_start_mm: 62, x_end_mm: 656 });
+      rails.push({ id: "RAIL-RLY1", label: "Timers T1..T4 + Logic Relays R2..R19", y_mm: 1575, x_start_mm: 62, x_end_mm: 656 });
       rails.push({ id: "RAIL-SK1", label: "Motor Breakers SK1..SK10 (Well, Blower, Mixers, Dosing)", y_mm: 1425, x_start_mm: 62, x_end_mm: 656 });
       rails.push({ id: "RAIL-K1", label: "Motor Contactors K1..K10", y_mm: 1300, x_start_mm: 62, x_end_mm: 656 });
-      rails.push({ id: "RAIL-SK2", label: "Motor Breakers SK11..SK19 (Chem Mix, CTW, Outlet, Spare)", y_mm: 1125, x_start_mm: 62, x_end_mm: 656 });
-      rails.push({ id: "RAIL-K2", label: "Motor Contactors K11..K19", y_mm: 1000, x_start_mm: 62, x_end_mm: 656 });
-      rails.push({ id: "RAIL-RLY2", label: "Alternation & Trip Relays R20..R36", y_mm: 830, x_start_mm: 62, x_end_mm: 656 });
-      rails.push({ id: "RAIL-XT1", label: "Field Motor Terminals XT-WELL / BLW / MIX", y_mm: 585, x_start_mm: 240, x_end_mm: 656 });
-      rails.push({ id: "RAIL-XT2", label: "Field Motor Terminals XT-DOS / CTW / OUT", y_mm: 435, x_start_mm: 240, x_end_mm: 656 });
-      rails.push({ id: "RAIL-XT3", label: "Field Terminals XT-SPR + 24VDC Float Bank", y_mm: 285, x_start_mm: 240, x_end_mm: 656 });
+      rails.push({ id: "RAIL-SK2", label: "Motor Breakers SK11..SK19 (Chem Mix, CTW, Outlet, Spare)", y_mm: 1155, x_start_mm: 62, x_end_mm: 656 });
+      rails.push({ id: "RAIL-K2", label: "Motor Contactors K11..K19", y_mm: 1030, x_start_mm: 62, x_end_mm: 656 });
+      rails.push({ id: "RAIL-RLY2", label: "Alternation & Trip Relays R20..R36", y_mm: 880, x_start_mm: 62, x_end_mm: 656 });
+      rails.push({ id: "RAIL-XT1", label: "Field Motor Terminals XT-WELL / BLW / MIX", y_mm: 615, x_start_mm: 240, x_end_mm: 656 });
+      rails.push({ id: "RAIL-XT2", label: "Field Motor Terminals XT-DOS / CTW / OUT", y_mm: 465, x_start_mm: 240, x_end_mm: 656 });
+      rails.push({ id: "RAIL-XT3", label: "Field Terminals XT-SPR + 24VDC Float Bank", y_mm: 315, x_start_mm: 240, x_end_mm: 656 });
       state.ducts = ducts;
       state.rails = rails;
       return;
@@ -1297,36 +1299,44 @@
     return { x: Math.round(tx * 10) / 10, y: Math.round(ty * 10) / 10, z: Math.round(tz * 10) / 10, isTop: isTop };
   }
 
-  function findNearestHorizDuctY(y, preferAbove) {
+  function findNearestHorizDuct(y, preferAbove, x) {
     var best = null;
     var bestDist = Infinity;
-    for (var i = 0; i < state.ducts.length; i++) {
-      var d = state.ducts[i];
-      if (d.orientation !== "H") continue;
-      var cy = d.y_mm + d.height_mm / 2;
-      var diff = cy - y;
-      if (preferAbove && diff < -15) continue;
-      if (!preferAbove && diff > 15) continue;
-      var absD = Math.abs(diff);
-      if (absD < bestDist) { bestDist = absD; best = d; }
-    }
-    if (!best) {
-      for (var j = 0; j < state.ducts.length; j++) {
-        if (state.ducts[j].orientation !== "H") continue;
-        var abs2 = Math.abs((state.ducts[j].y_mm + state.ducts[j].height_mm / 2) - y);
-        if (abs2 < bestDist) { bestDist = abs2; best = state.ducts[j]; }
+    for (var pass = 0; pass < 2 && !best; pass++) {
+      for (var i = 0; i < state.ducts.length; i++) {
+        var d = state.ducts[i];
+        if (d.orientation !== "H") continue;
+        if (pass === 0 && typeof x === "number" && (x < d.x_mm - 35 || x > d.x_mm + d.width_mm + 35)) continue;
+        var cy = d.y_mm + d.height_mm / 2;
+        var diff = cy - y;
+        if (pass === 0) {
+          if (preferAbove && diff < -15) continue;
+          if (!preferAbove && diff > 15) continue;
+        }
+        var absD = Math.abs(diff);
+        if (absD < bestDist) { bestDist = absD; best = d; }
       }
     }
-    return best ? (best.y_mm + best.height_mm / 2) : y;
+    return best;
   }
 
-  function findNearestVertDuctX(x1, x2) {
+  function findNearestHorizDuctY(y, preferAbove, x) {
+    var d = findNearestHorizDuct(y, preferAbove, x);
+    return d ? (d.y_mm + d.height_mm / 2) : y;
+  }
+
+  function findNearestVertDuctX(x1, x2, hd1, hd2) {
     var bestX = (x1 + x2) / 2;
     var bestDist = Infinity;
+    function reachesDuct(hd, vx) {
+      if (!hd) return true;
+      return vx >= hd.x_mm - 35 && vx <= hd.x_mm + hd.width_mm + 35;
+    }
     for (var i = 0; i < state.ducts.length; i++) {
       if (state.ducts[i].orientation !== "V") continue;
       var vx = state.ducts[i].x_mm + state.ducts[i].width_mm / 2;
-      var cost = Math.abs(x1 - vx) + Math.abs(x2 - vx);
+      var penalty = (reachesDuct(hd1, vx) ? 0 : 10000) + (reachesDuct(hd2, vx) ? 0 : 10000);
+      var cost = Math.abs(x1 - vx) + Math.abs(x2 - vx) + penalty;
       if (cost < bestDist) {
         bestDist = cost;
         bestX = vx;
@@ -1462,23 +1472,33 @@
     }
 
     if (routeMode === "direct" || state.ducts.length === 0) {
-      var midY = Math.round((p1.y + p2.y) / 2) + jitter;
-      pts = [
-        { x: p1.x, y: p1.y, z: p1.z },
-        { x: p1.x, y: midY, z: zDirect },
-        { x: p2.x, y: midY, z: zDirect },
-        { x: p2.x, y: p2.y, z: p2.z }
-      ];
+      var midY = Math.round((p1.y + p2.y) / 2) + jitter * 0.4;
+      if (Math.abs(p1.x - p2.x) <= 2.5) {
+        pts = [
+          { x: p1.x, y: p1.y, z: p1.z },
+          { x: p1.x, y: midY, z: zDirect },
+          { x: p2.x, y: p2.y, z: p2.z }
+        ];
+      } else {
+        pts = [
+          { x: p1.x, y: p1.y, z: p1.z },
+          { x: p1.x, y: midY, z: zDirect },
+          { x: p2.x, y: midY, z: zDirect },
+          { x: p2.x, y: p2.y, z: p2.z }
+        ];
+      }
     } else {
-      var dY1 = findNearestHorizDuctY(p1.y, p1.isTop) + jitter;
-      var dY2 = findNearestHorizDuctY(p2.y, p2.isTop) + jitter;
+      var hd1 = findNearestHorizDuct(p1.y, p1.isTop, p1.x);
+      var hd2 = findNearestHorizDuct(p2.y, p2.isTop, p2.x);
+      var dY1 = (hd1 ? (hd1.y_mm + hd1.height_mm / 2) : p1.y) + jitter;
+      var dY2 = (hd2 ? (hd2.y_mm + hd2.height_mm / 2) : p2.y) + jitter;
       pts.push({ x: p1.x, y: p1.y, z: p1.z });
       pts.push({ x: p1.x, y: dY1, z: ductZ });
 
       if (Math.abs(dY1 - dY2) < 18) {
         pts.push({ x: p2.x, y: dY1, z: ductZ });
       } else {
-        var vX = findNearestVertDuctX(p1.x, p2.x) + jitter;
+        var vX = findNearestVertDuctX(p1.x, p2.x, hd1, hd2) + jitter;
         pts.push({ x: vX, y: dY1, z: ductZ });
         pts.push({ x: vX, y: dY2, z: ductZ });
         pts.push({ x: p2.x, y: dY2, z: ductZ });
@@ -2493,21 +2513,21 @@
       }
 
       // ===== BOTTOM-LEFT INCOMER BAY: BOTTOM-FED Q1 (deadfront_flush -> toggle through inner door!) -> CT1..3 -> DIST-MAIN =====
-      var q1Main = addDirectPresetComp("Q1", "LV510477", 76, 290, null);
+      var q1Main = addDirectPresetComp("Q1", "LV510477", 76, 310, null);
       q1Main.mount_mode = "deadfront_flush";
       q1Main.z_mm = getEffectiveCompZ(q1Main, getCompSpec(q1Main));
-      addPresetBusbar("BB-IN-L1", "L1", "20x5 Cu", [{ x: 93.5, y: 140, z: 58 }, { x: 93.5, y: 300, z: 58 }, { x: 93.5, y: 300, z: 228 }], 58);
-      addPresetBusbar("BB-IN-L2", "L2", "20x5 Cu", [{ x: 128.5, y: 140, z: 48 }, { x: 128.5, y: 300, z: 48 }, { x: 128.5, y: 300, z: 228 }], 48);
-      addPresetBusbar("BB-IN-L3", "L3", "20x5 Cu", [{ x: 163.5, y: 140, z: 38 }, { x: 163.5, y: 300, z: 38 }, { x: 163.5, y: 300, z: 228 }], 38);
+      addPresetBusbar("BB-IN-L1", "L1", "20x5 Cu", [{ x: 93.5, y: 140, z: 58 }, { x: 93.5, y: 320, z: 58 }, { x: 93.5, y: 320, z: 228 }], 58);
+      addPresetBusbar("BB-IN-L2", "L2", "20x5 Cu", [{ x: 128.5, y: 140, z: 48 }, { x: 128.5, y: 320, z: 48 }, { x: 128.5, y: 320, z: 228 }], 48);
+      addPresetBusbar("BB-IN-L3", "L3", "20x5 Cu", [{ x: 163.5, y: 140, z: 38 }, { x: 163.5, y: 320, z: 38 }, { x: 163.5, y: 320, z: 228 }], 38);
 
-      var ctFe1 = addDirectPresetComp("CT1", "METSECT5CC010", 64, 515, null, "plate");
-      var ctFe2 = addDirectPresetComp("CT2", "METSECT5CC010", 110, 515, null, "plate");
-      var ctFe3 = addDirectPresetComp("CT3", "METSECT5CC010", 156, 515, null, "plate");
-      var distFe = addDirectPresetComp("DIST-MAIN", "LGY425048", 64, 620, null, "plate");
+      var ctFe1 = addDirectPresetComp("CT1", "METSECT5CC010", 64, 540, null, "plate");
+      var ctFe2 = addDirectPresetComp("CT2", "METSECT5CC010", 110, 540, null, "plate");
+      var ctFe3 = addDirectPresetComp("CT3", "METSECT5CC010", 156, 540, null, "plate");
+      var distFe = addDirectPresetComp("DIST-MAIN", "LGY425048", 64, 650, null, "plate");
 
-      addPresetBusbar("RISER-P1", "L1", "20x5 Cu", [{ x: 93.5, y: 440, z: 228 }, { x: 93.5, y: 440, z: 58 }, { x: 93.5, y: 485, z: 58 }, { x: 86, y: 485, z: 58 }, { x: 86, y: 630, z: 58 }], 58);
-      addPresetBusbar("RISER-P2", "L2", "20x5 Cu", [{ x: 128.5, y: 440, z: 228 }, { x: 128.5, y: 440, z: 48 }, { x: 128.5, y: 485, z: 48 }, { x: 132, y: 485, z: 48 }, { x: 132, y: 630, z: 48 }], 48);
-      addPresetBusbar("RISER-P3", "L3", "20x5 Cu", [{ x: 163.5, y: 440, z: 228 }, { x: 163.5, y: 440, z: 38 }, { x: 163.5, y: 485, z: 38 }, { x: 178, y: 485, z: 38 }, { x: 178, y: 630, z: 38 }], 38);
+      addPresetBusbar("RISER-P1", "L1", "20x5 Cu", [{ x: 93.5, y: 460, z: 228 }, { x: 93.5, y: 460, z: 58 }, { x: 93.5, y: 510, z: 58 }, { x: 86, y: 510, z: 58 }, { x: 86, y: 660, z: 58 }], 58);
+      addPresetBusbar("RISER-P2", "L2", "20x5 Cu", [{ x: 128.5, y: 460, z: 228 }, { x: 128.5, y: 460, z: 48 }, { x: 128.5, y: 510, z: 48 }, { x: 132, y: 510, z: 48 }, { x: 132, y: 660, z: 48 }], 48);
+      addPresetBusbar("RISER-P3", "L3", "20x5 Cu", [{ x: 163.5, y: 460, z: 228 }, { x: 163.5, y: 460, z: 38 }, { x: 163.5, y: 510, z: 38 }, { x: 178, y: 510, z: 38 }, { x: 178, y: 660, z: 38 }], 38);
 
       // ===== BOTTOM-RIGHT FIELD TERMINALS & PE/N BARS =====
       var rXt1 = state.rails[7], rXt2 = state.rails[8], rXt3 = state.rails[9];
@@ -2520,9 +2540,9 @@
       var xtSpr = addDirectPresetComp("XT-SPR", "NSYTRV22-25W", 242, rXt3.y_mm - 24, rXt3.id);
       var xtFlt24 = addDirectPresetComp("XT-FLT-24V", "NSYTRV22-25W", 380, rXt3.y_mm - 24, rXt3.id);
 
-      var peFe = addDirectPresetComp("PE-BAR", "LGYT-PE-12", 242, 125, null);
-      var nFe = addDirectPresetComp("N-BAR", "LGYT-N-12", 460, 125, null);
-      addPresetBusbar("BB-PE-MAIN", "PE", "30x5 Cu", [{ x: 240, y: 75 }, { x: 645, y: 75 }], 24);
+      var peFe = addDirectPresetComp("PE-BAR", "LGYT-PE-12", 242, 135, null);
+      var nFe = addDirectPresetComp("N-BAR", "LGYT-N-12", 460, 135, null);
+      addPresetBusbar("BB-PE-MAIN", "PE", "30x5 Cu", [{ x: 240, y: 80 }, { x: 645, y: 80 }], 24);
 
       // ===== FRONT DOOR CONTROLS (800 x 2000mm outer_door) =====
       var dpmFe = addDirectPresetComp("DPM-1", "METSEPM2120", 95, 1660, null, "outer_door");
@@ -2562,75 +2582,76 @@
         addDirectPresetComp("S2-" + dm.lbl, "XB4BA42", dx + 45, dy - 52, null, "outer_door");
       }
 
-      // ===== CORRECTED POWER + CONTROL WIRING (ZERO MISWIRED TAGS, SAFE 24VDC FLOATS) =====
-      function wire3PFe(fromC, toC, sizeMm2, codePref) {
-        addWireInternal(fromC.uid, "LOAD-P1", toC.uid, "LINE-P1", "L1", sizeMm2, codePref + "-L1", -1);
-        addWireInternal(fromC.uid, "LOAD-P2", toC.uid, "LINE-P2", "L2", sizeMm2, codePref + "-L2", 0);
-        addWireInternal(fromC.uid, "LOAD-P3", toC.uid, "LINE-P3", "L3", sizeMm2, codePref + "-L3", 1);
+      // ===== CORRECTED POWER + CONTROL WIRING (ZERO OVER-FACE CROSSINGS, DIRECT SK->K JUMPERS) =====
+      function wire3PFe(fromC, toC, sizeMm2, codePref, rMode, fromSideOpt, toSideOpt) {
+        var fS = fromSideOpt || "LOAD";
+        var tS = toSideOpt || "LINE";
+        addWireInternal(fromC.uid, fS + "-P1", toC.uid, tS + "-P1", "L1", sizeMm2, codePref + "-L1", -1, rMode);
+        addWireInternal(fromC.uid, fS + "-P2", toC.uid, tS + "-P2", "L2", sizeMm2, codePref + "-L2", 0, rMode);
+        addWireInternal(fromC.uid, fS + "-P3", toC.uid, tS + "-P3", "L3", sizeMm2, codePref + "-L3", 1, rMode);
       }
 
-      // Bottom-Fed Copper Risers pass through CT1..3 -> DIST-MAIN; CT signals -> Door Meter
+      // Bottom-Fed Copper Risers pass through CT1..3 -> DIST-MAIN; CT signals exit top into HD-5 -> Door Meter
       addWireInternal(nFe.uid, "LINE", distFe.uid, "LOAD-P4", "N", 16, "MAIN-N", 0);
       addWireInternal(ctFe1.uid, "LOAD", dpmFe.uid, "LINE-P1", "L1", 2.5, "CT-DPM1", -1);
       addWireInternal(ctFe2.uid, "LOAD", dpmFe.uid, "LINE-P2", "L2", 2.5, "CT-DPM2", 0);
       addWireInternal(ctFe3.uid, "LOAD", dpmFe.uid, "LINE-P3", "L3", 2.5, "CT-DPM3", 1);
 
-      // Phase Seq, 24VDC Safe Float Supply & Safety Stop K20 (without nuisance Shunt Trip on utility dip)
-      wire3PFe(distFe, pfrFe, 1.5, "PFR");
-      addWireInternal(distFe.uid, "LOAD-P1", fGrpComps[0].uid, "LINE", "L1", 2.5, "CTRL-L1", 0);
+      // Phase Seq, 24VDC Safe Float Supply & Safety Stop K20 (exit TOP of DIST-MAIN into HD-5, never crossing CTs/Q1!)
+      wire3PFe(distFe, pfrFe, 1.5, "PFR", "duct", "LINE", "LINE");
+      addWireInternal(distFe.uid, "LINE-P1", fGrpComps[0].uid, "LINE", "L1", 2.5, "CTRL-L1", 0);
       addWireInternal(fGrpComps[0].uid, "LOAD", h1Fe.uid, "LINE", "L1", 1.5, "H1-L1", -1);
       addWireInternal(fGrpComps[1].uid, "LOAD", h2Fe.uid, "LINE", "L2", 1.5, "H2-L2", 0);
       addWireInternal(fGrpComps[1].uid, "LOAD", h3Fe.uid, "LINE", "L3", 1.5, "H3-L3", 1);
       addWireInternal(fGrpComps[2].uid, "LOAD", psuFe.uid, "LINE", "CTRL", 2.5, "24V-IN", 0);
       addWireInternal(psuFe.uid, "LOAD", fGrpComps[3].uid, "LINE", "CTRL", 2.5, "24V-FLT", 0);
       addWireInternal(fGrpComps[3].uid, "LOAD", xtFlt24.uid, "LINE-P1", "CTRL", 1.5, "FLT-24V", 0);
-      addWireInternal(xtFlt24.uid, "LOAD-P1", rRelays.R2.uid, "LINE", "CTRL", 1.0, "T1-FLT", -1);
-      addWireInternal(xtFlt24.uid, "LOAD-P2", rRelays.R3.uid, "LINE", "CTRL", 1.0, "T2-FLT", 0);
-      addWireInternal(xtFlt24.uid, "LOAD-P3", rRelays.R4.uid, "LINE", "CTRL", 1.0, "T3-FLT", 1);
-      addWireInternal(pfrFe.uid, "LOAD", k20Fe.uid, "LINE", "CTRL", 1.5, "PFR-K20", 0);
+      addWireInternal(xtFlt24.uid, "LINE-P1", rRelays.R2.uid, "LOAD", "CTRL", 1.0, "T1-FLT", -1);
+      addWireInternal(xtFlt24.uid, "LINE-P2", rRelays.R3.uid, "LOAD", "CTRL", 1.0, "T2-FLT", 0);
+      addWireInternal(xtFlt24.uid, "LINE-P3", rRelays.R4.uid, "LOAD", "CTRL", 1.0, "T3-FLT", 1);
+      addWireInternal(pfrFe.uid, "LOAD", k20Fe.uid, "LOAD", "CTRL", 1.5, "PFR-K20", 0);
       addWireInternal(estopFe.uid, "LOAD", k20Fe.uid, "LINE", "CTRL", 1.5, "ESTOP-K20", 1);
-      addWireInternal(k20Fe.uid, "LOAD", r1Fe.uid, "LINE", "CTRL", 1.5, "K20-ALM", 0);
+      addWireInternal(k20Fe.uid, "LOAD", r1Fe.uid, "LOAD", "CTRL", 1.5, "K20-ALM", 0);
       addWireInternal(r1Fe.uid, "LOAD", sirenFe.uid, "LINE", "CTRL", 1.5, "ALM-SRN", 0);
       addWireInternal(muteFe.uid, "LOAD", r1Fe.uid, "LINE", "CTRL", 1.0, "ALM-MUT", 0);
 
-      // All 19 Corrected Motor Feeders: DIST-MAIN -> SKn -> Kn -> Field Terminal Bank
+      // All 19 Corrected Motor Feeders:
+      // 1) DIST-MAIN (TOP LINE -> HD-5) -> SKn (TOP LINE -> HD-2/HD-3) [inside ducts ONLY!]
+      // 2) SKn (BOTTOM LOAD) -> Kn (TOP LINE) [DIRECT inline vertical jumper in 43mm slot!]
+      // 3) Kn (BOTTOM LOAD -> HD-3/HD-4) -> Field Terminal Bank [inside ducts ONLY!]
       var grpTermMap = { T1: xtWell, BLW: xtBlw, MIX: xtMix, DOS: xtDos, T2: xtMix, CTW: xtCtw, T3: xtOut, SPR: xtSpr };
       for (var wmi = 0; wmi < feMotors.length; wmi++) {
         var wm = feMotors[wmi];
         var xtTgt = grpTermMap[wm.grp] || xtSpr;
-        wire3PFe(distFe, skComps[wmi], wm.sz, "IN-" + wm.sk);
-        wire3PFe(skComps[wmi], kComps[wmi], wm.sz, wm.sk + "-" + wm.k);
-        wire3PFe(kComps[wmi], xtTgt, wm.sz, "OUT-M" + wm.n);
+        wire3PFe(distFe, skComps[wmi], wm.sz, "IN-" + wm.sk, "duct", "LINE", "LINE");
+        wire3PFe(skComps[wmi], kComps[wmi], wm.sz, wm.sk + "-" + wm.k, "direct", "LOAD", "LINE");
+        wire3PFe(kComps[wmi], xtTgt, wm.sz, "OUT-M" + wm.n, "duct", "LOAD", "LINE");
       }
 
-      // Corrected Control Links Highlighted vs Old PDF Errors:
-      // - Sheet 7 Mixers K5/K6 protected by own SK5/SK6 (not SK3/SK4 Blower!)
-      addWireInternal(skComps[4].uid, "LOAD-P1", kComps[4].uid, "LINE-P1", "CTRL", 1.0, "SK5-K5", 0);
-      addWireInternal(skComps[5].uid, "LOAD-P1", kComps[5].uid, "LINE-P1", "CTRL", 1.0, "SK6-K6", 0);
-      // - Sheet 14 Cooling Tower Fan K15 triggered by Cooling Pumps K13/K14 (not K11/K12 Mixers!)
-      addWireInternal(kComps[12].uid, "LOAD-P1", kComps[14].uid, "LINE-P1", "CTRL", 1.0, "CTW-K13-15", -1);
-      addWireInternal(kComps[13].uid, "LOAD-P1", kComps[14].uid, "LINE-P1", "CTRL", 1.0, "CTW-K14-15", 1);
-      // - Sheet 15 Tank 3 Outlet K16/K17 linked to own SK16/SK17 (not SK13/SK14!)
-      addWireInternal(skComps[15].uid, "LOAD-P1", tTimers[3].uid, "LINE", "CTRL", 1.0, "T4-ALT", 0);
-      addWireInternal(tTimers[3].uid, "LOAD", kComps[15].uid, "LINE-P1", "CTRL", 1.0, "T4-K16", -1);
-      addWireInternal(tTimers[3].uid, "LOAD", kComps[16].uid, "LINE-P1", "CTRL", 1.0, "T4-K17", 1);
-      // - Alternation Timers T1..T3 & Door Group Selectors + Corrected Pilot Lamps
-      addWireInternal(tTimers[0].uid, "LOAD", kComps[0].uid, "LINE-P1", "CTRL", 1.0, "T1-K1", 0);
-      addWireInternal(tTimers[1].uid, "LOAD", kComps[2].uid, "LINE-P1", "CTRL", 1.0, "T2-K3", 0);
-      addWireInternal(selFeList[0].uid, "LOAD", kComps[0].uid, "LINE-P1", "CTRL", 1.0, "SEL-T1", 0);
-      addWireInternal(selFeList[1].uid, "LOAD", kComps[2].uid, "LINE-P1", "CTRL", 1.0, "SEL-BLW", 0);
-      addWireInternal(selFeList[2].uid, "LOAD", kComps[4].uid, "LINE-P1", "CTRL", 1.0, "SEL-CHM", 0);
-      addWireInternal(selFeList[3].uid, "LOAD", kComps[10].uid, "LINE-P1", "CTRL", 1.0, "SEL-T2", 0);
-      addWireInternal(selFeList[4].uid, "LOAD", kComps[15].uid, "LINE-P1", "CTRL", 1.0, "SEL-T3", 0);
+      // Corrected Control Links (entering K from bottom LOAD duct & SK from top LINE duct -> zero over-face crossings!):
+      addWireInternal(skComps[4].uid, "LOAD-P1", kComps[4].uid, "LINE-P1", "CTRL", 1.0, "SK5-K5", 0, "direct");
+      addWireInternal(skComps[5].uid, "LOAD-P1", kComps[5].uid, "LINE-P1", "CTRL", 1.0, "SK6-K6", 0, "direct");
+      addWireInternal(kComps[12].uid, "LOAD-P1", kComps[14].uid, "LOAD-P1", "CTRL", 1.0, "CTW-K13-15", -1);
+      addWireInternal(kComps[13].uid, "LOAD-P1", kComps[14].uid, "LOAD-P1", "CTRL", 1.0, "CTW-K14-15", 1);
+      addWireInternal(skComps[15].uid, "LINE-P1", tTimers[3].uid, "LOAD", "CTRL", 1.0, "T4-ALT", 0);
+      addWireInternal(tTimers[3].uid, "LOAD", kComps[15].uid, "LOAD-P1", "CTRL", 1.0, "T4-K16", -1);
+      addWireInternal(tTimers[3].uid, "LOAD", kComps[16].uid, "LOAD-P1", "CTRL", 1.0, "T4-K17", 1);
+      addWireInternal(tTimers[0].uid, "LOAD", kComps[0].uid, "LOAD-P1", "CTRL", 1.0, "T1-K1", 0);
+      addWireInternal(tTimers[1].uid, "LOAD", kComps[2].uid, "LOAD-P1", "CTRL", 1.0, "T2-K3", 0);
+      addWireInternal(selFeList[0].uid, "LOAD", kComps[0].uid, "LOAD-P1", "CTRL", 1.0, "SEL-T1", 0);
+      addWireInternal(selFeList[1].uid, "LOAD", kComps[2].uid, "LOAD-P1", "CTRL", 1.0, "SEL-BLW", 0);
+      addWireInternal(selFeList[2].uid, "LOAD", kComps[4].uid, "LOAD-P1", "CTRL", 1.0, "SEL-CHM", 0);
+      addWireInternal(selFeList[3].uid, "LOAD", kComps[10].uid, "LOAD-P1", "CTRL", 1.0, "SEL-T2", 0);
+      addWireInternal(selFeList[4].uid, "LOAD", kComps[15].uid, "LOAD-P1", "CTRL", 1.0, "SEL-T3", 0);
       addWireInternal(rRelays.R2.uid, "LOAD", dryLamp.uid, "LINE", "CTRL", 1.0, "LP-DRY1", 0);
       addWireInternal(rRelays.R4.uid, "LOAD", fullLamp.uid, "LINE", "CTRL", 1.0, "LP-FULL3", 0);
       addWireInternal(rRelays.R4.uid, "LOAD", ovfLamp.uid, "LINE", "CTRL", 1.0, "LP-OVF3", 1);
-      // Key Motor Door Lamps + Pushbuttons matched 1:1 (fixing Sheets 9-12 & 16 shifts)
+      // Key Motor Door Lamps + Pushbuttons matched 1:1 (bottom-exit K, top-exit SK)
       for (var dl = 0; dl < 6; dl++) {
         var mIdx = doorMotorReps[dl].kIdx;
         addWireInternal(kComps[mIdx].uid, "LOAD-P1", doorRunLamps[dl].uid, "LINE", "CTRL", 1.0, "RUN-M" + (mIdx + 1), 0);
-        addWireInternal(skComps[mIdx].uid, "LOAD-P1", doorTripLamps[dl].uid, "LINE", "CTRL", 1.0, "TRP-M" + (mIdx + 1), 1);
-        addWireInternal(doorStartPbs[dl].uid, "LOAD", kComps[mIdx].uid, "LINE-P1", "CTRL", 1.0, "PB-M" + (mIdx + 1), -1);
+        addWireInternal(skComps[mIdx].uid, "LINE-P1", doorTripLamps[dl].uid, "LINE", "CTRL", 1.0, "TRP-M" + (mIdx + 1), 1);
+        addWireInternal(doorStartPbs[dl].uid, "LOAD", kComps[mIdx].uid, "LOAD-P1", "CTRL", 1.0, "PB-M" + (mIdx + 1), -1);
       }
       addWireInternal(peFe.uid, "LOAD", xtWell.uid, "LINE-P1", "PE", 6, "PE-GND", 0);
     } else if (presetName === "pall_ultra_60_uf") {
