@@ -28,7 +28,8 @@
       <div class="toolbar-group">
         <label for="presetSelect" id="lblPreset">نموذج جاهز:</label>
         <select id="presetSelect">
-          <option value="easypact_cvs_630a" selected>EasyPact CVS 2024 MDB 630A (Spacial SF 1000x2000x600)</option>
+          <option value="pall_ultra_60_uf" selected>Pall Ultra 60 UF Plant — 3-Bay (2600x2000x600)</option>
+          <option value="easypact_cvs_630a">EasyPact CVS 2024 MDB 630A (Spacial SF 1000x2000x600)</option>
           <option value="compact_nsx_630a">ComPact NSX & NSXm MDB 630A (Spacial SF 1000x2000x600)</option>
           <option value="mcc_400a">MCC 400A Schneider (Spacial 800x2000x600)</option>
           <option value="smdb_250a">SMDB 250A Schneider (CRN 800x1000x300)</option>
@@ -36,6 +37,9 @@
         </select>
 
         <button class="btn btn-sm btn-schneider" id="btnNewPanel" title="بدء رسم لوحة جديدة فارغة (مع حفظ التراجع Ctrl+Z)">📄 رسم جديد</button>
+        <button class="btn btn-sm" id="btnSaveProject" title="حفظ المشروع بالكامل كملف (.json) في أي مجلد تختاره">💾 حفظ مشروع</button>
+        <button class="btn btn-sm" id="btnOpenProject" title="فتح ملف مشروع محفوظ (.json) من أي مجلد أو فلاشة أو جهاز آخر">📂 فتح مشروع</button>
+        <input type="file" id="projectFileInput" accept=".json" style="display:none;" />
         <label for="encSelect" id="lblEnc">الدولاب:</label>
         <select id="encSelect"></select>
 
@@ -128,9 +132,11 @@
         </div>
 
         <div class="layer-strip" id="layerStrip">
-          <strong style="color:var(--schneider);">طبقات العمق (9 Layers):</strong>
-          <label><input type="checkbox" data-layer="door" checked /> الباب الخارجي</label>
-          <label><input type="checkbox" data-layer="inner_door" checked /> الباب الداخلي (التقفيلة)</label>
+          <strong style="color:var(--schneider);">طبقات العمق (Layers):</strong>
+          <label title="إظهار أو إخفاء الباب الخارجي مع أجزائه ومكوناته"><input type="checkbox" data-layer="door" checked /> الباب الخارجي</label>
+          <label title="إظهار أو إخفاء المكونات والأجهزة المركبة على الباب الخارجي فقط"><input type="checkbox" data-layer="outer_door_parts" checked /> أجزاء الباب الخارجي</label>
+          <label title="إظهار أو إخفاء الباب الداخلي (التقفيلة) مع أجزائه ومكوناته"><input type="checkbox" data-layer="inner_door" checked /> الباب الداخلي (التقفيلة)</label>
+          <label title="إظهار أو إخفاء المكونات والأجهزة المركبة على الباب الداخلي فقط"><input type="checkbox" data-layer="inner_door_parts" checked /> أجزاء الباب الداخلي</label>
           <label><input type="checkbox" data-layer="ducts_cover" checked /> غطاء المجاري</label>
           <label><input type="checkbox" data-layer="wires" checked /> الأسلاك والترميز</label>
           <label><input type="checkbox" data-layer="busbars" checked /> البارات النحاس</label>

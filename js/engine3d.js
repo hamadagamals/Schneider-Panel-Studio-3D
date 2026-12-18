@@ -960,6 +960,20 @@
     };
   };
 
+  Engine.prototype._getInnerDoorHingeForX = function (state, plateX) {
+    var ef = this._getEncFaces(state);
+    var enc = state.enclosure, pl = state.plate;
+    if (enc && Array.isArray(enc.bays) && enc.bays.length === 3 && enc.bays[0] === 600 && enc.bays[1] === 1200 && enc.bays[2] === 800) {
+      var deg = ef.inner_door_open ? 95 : 0;
+      var hz = ROOT.State.getInnerDoorZ(enc) + 1.5;
+      if (plateX < 560) return { hingeX: -pl.offset_x_mm + 14, hingeZ: hz, angleDeg: deg };
+      if (plateX < 1160) return { hingeX: 600 - pl.offset_x_mm + 14, hingeZ: hz, angleDeg: deg };
+      if (plateX < 1760) return { hingeX: 1800 - pl.offset_x_mm - 14, hingeZ: hz, angleDeg: -deg };
+      return { hingeX: 1800 - pl.offset_x_mm + 14, hingeZ: hz, angleDeg: deg };
+    }
+    return this._getInnerDoorHinge(state);
+  };
+
   Engine.prototype._getOuterDoorHinge = function (state) {
     var ef = this._getEncFaces(state);
     var enc = state.enclosure, pl = state.plate;
@@ -968,6 +982,20 @@
       hingeZ: enc.depth_mm - 24,
       angleDeg: ef.outer_door_open ? 108 : 0
     };
+  };
+
+  Engine.prototype._getOuterDoorHingeForX = function (state, plateX) {
+    var ef = this._getEncFaces(state);
+    var enc = state.enclosure, pl = state.plate;
+    if (enc && Array.isArray(enc.bays) && enc.bays.length === 3 && enc.bays[0] === 600 && enc.bays[1] === 1200 && enc.bays[2] === 800) {
+      var deg = ef.outer_door_open ? 105 : 0;
+      var hz = enc.depth_mm - 24;
+      if (plateX < 560) return { hingeX: -pl.offset_x_mm + 4, hingeZ: hz, angleDeg: deg };
+      if (plateX < 1160) return { hingeX: 600 - pl.offset_x_mm + 4, hingeZ: hz, angleDeg: deg };
+      if (plateX < 1760) return { hingeX: 1800 - pl.offset_x_mm - 4, hingeZ: hz, angleDeg: -deg };
+      return { hingeX: 1800 - pl.offset_x_mm + 4, hingeZ: hz, angleDeg: deg };
+    }
+    return this._getOuterDoorHinge(state);
   };
 
   Engine.prototype._transformPointByHinge = function (px, py, pz, hingeObj) {
@@ -1150,6 +1178,21 @@
       return out;
     }
 
+    if (vs === "dist_block_linergy") {
+      var lOut = this._buildBoxFaces3D(state, px, py, effZ, w, h, d * 0.74, "#CBD5E1", stroke, dim, tagBase, hingeObj);
+      var barCols = ["#DC2626", "#D97706", "#1E293B", "#2563EB"];
+      var barH = (h - 14) / 4;
+      for (var li = 0; li < 4; li++) {
+        var by = py + h - 7 - (li + 1) * barH + barH * 0.14;
+        lOut = lOut.concat(this._buildBoxFaces3D(state, px + 6, by, effZ + d * 0.74, w - 12, barH * 0.72, d * 0.22, barCols[li], "#0F172A", dim, tagBase, hingeObj));
+        for (var si = 0; si < 8; si++) {
+          var sx = px + 14 + (w - 28) * (si / 7);
+          lOut = lOut.concat(this._buildBoxFaces3D(state, sx - 2, by + barH * 0.16, effZ + d * 0.96, 4, barH * 0.4, 2.5, "#FDE68A", "#78350F", dim, null, hingeObj));
+        }
+      }
+      return lOut;
+    }
+
     if (vs === "comb_busbar") {
       var eCap = Math.max(6, w * 0.06);
       var cOut = this._buildBoxFaces3D(state, px, py, effZ, eCap, h, d, "#F97316", stroke, dim, tagBase, hingeObj);
@@ -1329,16 +1372,20 @@
     var isNsx = !isNsxm && !isCvs && (spec.catalog_source === "LVPED217032EN" || ser.indexOf("ComPact NSX") >= 0);
     var accent = sch ? "#3DCD58" : ((spec.manufacturer || "").toLowerCase().indexOf("abb") >= 0 ? "#EF4444" : "#06B6D4");
     var bodyMap = {
-      mcb: "#F1F5F9",
+      mcb: vs === "spd_iprd" ? "#F8FAFC" : "#F1F5F9",
       rccb: "#F1F5F9",
       mccb: isCvs ? "#CBD5E1" : (isNsxm ? "#3B3E44" : (isNsx ? "#373B42" : "#2D3748")),
       acb: "#1E293B",
       contactor: "#334155",
       overload: vs === "rotary_mpcb" ? "#374151" : "#475569",
       fuse: "#CBD5E1",
-      vfd: "#1E293B",
-      relay_plc: "#334155",
-      meter: vs === "ct_din" || vs === "led_vpr_80a" ? "#F1F5F9" : "#1F2937",
+      vfd: vs === "vfd_atv340" ? "#334155" : "#1E293B",
+      relay_plc: vs === "siemens_s7_1500" ? "#009999" : (vs === "apc_ups" ? "#1E293B" : (vs === "timer_re17" ? "#CBD5E1" : "#334155")),
+      meter: vs === "ct_din" || vs === "led_vpr_80a" ? "#F1F5F9"
+        : (vs === "hmi_tp1500" ? "#475569"
+          : (vs === "estop_xb4" ? "#FACC15"
+            : (vs === "filter_louver" ? "#94A3B8"
+              : (vs === "selector_xb4" || vs.indexOf("pilot_") === 0 ? "#1E293B" : "#1F2937")))),
       terminal: vs === "brass_bar_n" || vs === "brass_bar_pe" ? "#D97706"
         : (vs === "comb_busbar" ? "#F1F5F9"
           : (vs === "flex_conduit" ? "#EA580C"
@@ -1351,7 +1398,10 @@
   Engine.prototype._drawComponentFaceplate = function (ctx, state, comp, spec, isSelected, isColliding, dimFactor, hasRealMesh, isFastDrag) {
     // Draws Schneider stripe, badge, model part number, toggle/dial, LCD, and label on the front face in 3D
     var effZ = ROOT.State.getEffectiveCompZ(comp, spec);
-    var idHinge = (comp.mount_plane || "plate") === "inner_door" ? this._getInnerDoorHinge(state) : null;
+    var mPlaneFc = comp.mount_plane || "plate";
+    var idHinge = mPlaneFc === "outer_door"
+      ? this._getOuterDoorHingeForX(state, comp.x_mm)
+      : (mPlaneFc === "inner_door" ? this._getInnerDoorHinge(state) : null);
     var faceZ = hasRealMesh ? (effZ + Math.max(spec.depth_mm, spec.toggle_depth_mm || spec.depth_mm) + 1.0) : (effZ + spec.depth_mm + 0.5);
     var t0 = this._transformPointByHinge(comp.x_mm, comp.y_mm + spec.height_mm, faceZ, idHinge);
     var t1 = this._transformPointByHinge(comp.x_mm + spec.width_mm, comp.y_mm + spec.height_mm, faceZ, idHinge);
@@ -1442,7 +1492,7 @@
 
     var tVs0 = spec.visual_style || "";
     var isSteppedDin = spec.category === "mcb" || spec.category === "rccb" || colors.isVpr || spec.category === "contactor" || spec.category === "overload";
-    var isCustom3DTerm = tVs0 === "brass_bar_n" || tVs0 === "brass_bar_pe" || tVs0 === "comb_busbar" || tVs0 === "wago_lever" || tVs0 === "flex_conduit";
+    var isCustom3DTerm = tVs0 === "brass_bar_n" || tVs0 === "brass_bar_pe" || tVs0 === "comb_busbar" || tVs0 === "dist_block_linergy" || tVs0 === "wago_lever" || tVs0 === "flex_conduit";
     var borderCol = isColliding ? "#EF4444" : (isSelected ? "#38BDF8" : "#0F172A");
 
     if (spec.custom_image_data_url && typeof Image !== "undefined") {
@@ -1664,9 +1714,39 @@
         dot(0.50, 0.69, 0.038, "#22C55E", null);
         dot(0.76, 0.69, 0.038, "#F59E0B", null);
         quad(0.14, 0.725, 0.86, 0.785, "#334155", "#64748B");
+      } else if (tVs0 === "hmi_tp1500") {
+        quad(0.06, 0.08, 0.94, 0.92, "#0284C7", "#0F172A");
+        quad(0.10, 0.14, 0.90, 0.78, "#0369A1", "#38BDF8");
+        if (boxW >= 40) {
+          txtAt(0.50, 0.42, "TP1500 Comfort", "#FFFFFF", Math.max(8, Math.min(13, Math.round(boxW * 0.08))));
+          txtAt(0.50, 0.56, "Pall Ultra 60 UF HMI", "#BAE6FD", Math.max(6, Math.min(10, Math.round(boxW * 0.06))));
+        }
+      } else if (tVs0 === "estop_xb4") {
+        quad(0.05, 0.05, 0.95, 0.95, "#FACC15", "#CA8A04");
+        dot(0.50, 0.50, 0.34, "#EF4444", "#7F1D1D");
+      } else if (tVs0 === "selector_xb4") {
+        dot(0.50, 0.50, 0.38, "#0F172A", "#64748B");
+        quad(0.42, 0.20, 0.58, 0.80, "#E2E8F0", "#0F172A");
+      } else if (tVs0.indexOf("pilot_") === 0) {
+        var pCol = tVs0 === "pilot_green" ? "#22C55E" : (tVs0 === "pilot_red" ? "#EF4444" : (tVs0 === "pilot_yellow" ? "#EAB308" : "#3B82F6"));
+        dot(0.50, 0.50, 0.36, pCol, "#0F172A");
+      } else if (tVs0 === "filter_louver") {
+        quad(0.05, 0.05, 0.95, 0.95, "#CBD5E1", "#475569");
+        for (var sl = 0.14; sl <= 0.84; sl += 0.10) {
+          quad(0.12, sl, 0.88, sl + 0.04, "#475569", null);
+        }
       } else {
         quad(0.14, 0.18, 0.86, 0.62, "#0EA5E9", "#7DD3FC");
         if (boxW >= 32) txtAt(0.5, 0.39, "400 V", "#082F49", Math.max(8, Math.min(12, Math.round(boxW * 0.15))));
+      }
+    } else if (tVs0 === "vfd_atv340") {
+      var vHdrCol = (spec.rated_amps >= 55) ? "#16A34A" : "#0284C7";
+      quad(0.04, 0.04, 0.96, 0.20, vHdrCol, "#0F172A");
+      quad(0.28, 0.07, 0.72, 0.17, "#0F172A", "#94A3B8");
+      quad(0.12, 0.24, 0.88, 0.68, "#1E293B", "#475569");
+      if (boxW >= 24) {
+        txtAt(0.50, 0.40, "ATV340", "#FFFFFF", Math.max(7, Math.min(11, Math.round(boxW * 0.18))));
+        txtAt(0.50, 0.52, (spec.rated_amps >= 55 ? "30 kW" : "22 kW"), "#4ADE80", Math.max(6, Math.min(9, Math.round(boxW * 0.14))));
       }
     } else if (spec.category === "fuse") {
       quad(0.16, 0.24, 0.84, 0.74, "#475569", "#94A3B8");
@@ -1698,10 +1778,27 @@
       quad(0.36, 0.39, 0.64, 0.50, "#3DCD58", "#052E16");
       if (boxW >= 26) txtAt(0.5, 0.65, (spec.part_number || "LC1D").slice(0, 8), "#E2E8F0", Math.max(6, Math.min(8.5, Math.round(boxW * 0.11))));
     } else if (spec.category === "relay_plc") {
-      quad(0.14, 0.26, 0.86, 0.40, "#0F172A", null);
-      quad(0.20, 0.30, 0.32, 0.36, "#3DCD58", null);
-      quad(0.40, 0.30, 0.52, 0.36, "#F59E0B", null);
-      if (boxW >= 32) txtAt(0.5, 0.56, spec.part_number.slice(0, 9), "#E2E8F0", Math.max(6, Math.min(9, Math.round(boxW * 0.10))));
+      if (tVs0 === "siemens_s7_1500") {
+        quad(0.03, 0.08, 0.16, 0.90, "#1E293B", "#0F172A");
+        quad(0.18, 0.08, 0.97, 0.90, "#334155", "#0F172A");
+        for (var modX = 0.24; modX < 0.94; modX += 0.065) {
+          quad(modX, 0.12, modX + 0.005, 0.86, "#0F172A", null);
+        }
+        dot(0.09, 0.22, 0.025, "#22C55E", null);
+        if (boxW >= 40) txtAt(0.56, 0.46, "SIEMENS SIMATIC S7-1500", "#FFFFFF", Math.max(7, Math.min(11, Math.round(boxW * 0.05))));
+      } else if (tVs0 === "apc_ups") {
+        quad(0.14, 0.20, 0.86, 0.78, "#0F172A", "#334155");
+        dot(0.50, 0.35, 0.09, "#22C55E", null);
+        if (boxW >= 28) txtAt(0.50, 0.56, "APC 850VA", "#38BDF8", Math.max(6, Math.min(9, Math.round(boxW * 0.15))));
+      } else if (tVs0 === "timer_re17") {
+        dot(0.50, 0.36, 0.26, "#FACC15", "#0F172A");
+        dot(0.50, 0.62, 0.26, "#F8FAFC", "#0F172A");
+      } else {
+        quad(0.14, 0.26, 0.86, 0.40, "#0F172A", null);
+        quad(0.20, 0.30, 0.32, 0.36, "#3DCD58", null);
+        quad(0.40, 0.30, 0.52, 0.36, "#F59E0B", null);
+        if (boxW >= 32) txtAt(0.5, 0.56, spec.part_number.slice(0, 9), "#E2E8F0", Math.max(6, Math.min(9, Math.round(boxW * 0.10))));
+      }
     }
 
     if (isSelected || isColliding) {
@@ -1973,27 +2070,61 @@
         ef.top_solid ? 1 : 0.12, 1, null, ef.top_solid ? 4 : 1,
         (ef.top_solid && this.cam.pitchDeg > 4) ? { zBias: 140 } : null
       ));
-      // Bottom floor + dark plinth base
+      // Bottom floor + dark plinth base (100mm for floor-standing multi-bay)
+      var plinthH = enc.plinth_mm ? Math.min(100, enc.plinth_mm) : (ef.bottom_solid ? 24 : 10);
       prims = prims.concat(this._buildBoxFaces3D(
-        state, -pl.offset_x_mm, -pl.offset_y_mm, -12, ew, ef.bottom_solid ? 24 : 10, Math.max(40, ed - 18),
-        ef.bottom_solid ? "#1E293B" : "#475569",
-        ef.bottom_solid ? "#475569" : "#64748B",
-        ef.bottom_solid ? 1 : 0.16, null
+        state, -pl.offset_x_mm, -pl.offset_y_mm - (enc.plinth_mm ? Math.max(0, plinthH - 24) : 0), -12, ew, plinthH, Math.max(40, ed - 18),
+        ef.bottom_solid || enc.plinth_mm ? "#1E293B" : "#475569",
+        ef.bottom_solid || enc.plinth_mm ? "#475569" : "#64748B",
+        ef.bottom_solid || enc.plinth_mm ? 1 : 0.16, null
       ));
+      // Coupled Multi-Bay Vertical Dividers (e.g. Bay 1: 600mm | Bay 2: 1200mm | Bay 3: 800mm)
+      if (Array.isArray(enc.bays) && enc.bays.length > 1) {
+        var bayAccX = -pl.offset_x_mm;
+        for (var bi3 = 0; bi3 < enc.bays.length - 1; bi3++) {
+          bayAccX += enc.bays[bi3];
+          prims = prims.concat(this._buildBoxFaces3DGrid(
+            state, bayAccX - 5, -pl.offset_y_mm, -12, 10, eh, Math.max(40, ed - 18),
+            "#64748B", "#334155", ef.left_solid ? 0.92 : 0.28, 4, null, 1, null
+          ));
+        }
+      }
     }
 
-    // 1. Galvanized Steel Mounting Plate (subdivided X×Y grid + zBias so components never get occluded by plate center z)
+    // 1. Galvanized Steel Mounting Plate (per-bay when multi-bay, subdivided X×Y grid + zBias)
     if (state.layers.plate) {
-      var pCols = 6, pRows = 8;
-      var pwCell = pl.width_mm / pCols;
-      var phCell = pl.height_mm / pRows;
       var plateBias = Math.abs(this.cam.yawDeg) < 88 ? -160 : 120;
-      for (var pci = 0; pci < pCols; pci++) {
-        for (var pri = 0; pri < pRows; pri++) {
-          prims = prims.concat(this._buildBoxFaces3D(
-            state, pci * pwCell, pri * phCell, -2, pwCell, phCell, 4,
-            "#94A3B8", "#64748B", 1, { noSeamStroke: true, zBias: plateBias }
-          ));
+      if (Array.isArray(enc.bays) && enc.bays.length > 1) {
+        var bPxAcc = 0;
+        for (var bpi = 0; bpi < enc.bays.length; bpi++) {
+          var bayEncW = enc.bays[bpi];
+          var bLeft = (bpi === 0) ? 0 : (bPxAcc - pl.offset_x_mm + 12);
+          var bRight = (bpi === enc.bays.length - 1) ? pl.width_mm : (bPxAcc + bayEncW - pl.offset_x_mm - 12);
+          var bSpanW = Math.max(80, bRight - bLeft);
+          var bCols = Math.max(2, Math.round(bSpanW / 240));
+          var bRows = 8;
+          var cwB = bSpanW / bCols, chB = pl.height_mm / bRows;
+          for (var bci = 0; bci < bCols; bci++) {
+            for (var bri = 0; bri < bRows; bri++) {
+              prims = prims.concat(this._buildBoxFaces3D(
+                state, bLeft + bci * cwB, bri * chB, -2, cwB, chB, 4,
+                "#94A3B8", "#64748B", 1, { noSeamStroke: true, zBias: plateBias }
+              ));
+            }
+          }
+          bPxAcc += bayEncW;
+        }
+      } else {
+        var pCols = 6, pRows = 8;
+        var pwCell = pl.width_mm / pCols;
+        var phCell = pl.height_mm / pRows;
+        for (var pci = 0; pci < pCols; pci++) {
+          for (var pri = 0; pri < pRows; pri++) {
+            prims = prims.concat(this._buildBoxFaces3D(
+              state, pci * pwCell, pri * phCell, -2, pwCell, phCell, 4,
+              "#94A3B8", "#64748B", 1, { noSeamStroke: true, zBias: plateBias }
+            ));
+          }
         }
       }
     }
@@ -2075,6 +2206,7 @@
         var comp = state.components[c];
         var spec = ROOT.State.getCompSpec(comp);
         if (!spec) continue;
+        if (ROOT.State.isComponentVisibleInLayers && !ROOT.State.isComponentVisibleInLayers(comp, state.layers)) continue;
         var isSel = state.selection && state.selection.type === "component" && state.selection.uid === comp.uid;
         var isCol = !!collisions.uids[comp.uid];
         var dim = trace ? (trace.compUids[comp.uid] ? 1.0 : 0.25) : 1.0;
@@ -2083,8 +2215,9 @@
         var effFrontToggle = effZ + Math.max(spec.depth_mm || 0, spec.toggle_depth_mm || ((spec.depth_mm || 60) + 14));
         var innerDoorZNow = ROOT.State.getInnerDoorZ ? ROOT.State.getInnerDoorZ(enc) : 495;
         var compMode = ROOT.State.getEffectiveMountMode ? ROOT.State.getEffectiveMountMode(comp, spec) : "din";
-        var protrudesInner = (comp.mount_plane || "plate") === "inner_door" || compMode === "deadfront_flush" || (effFrontToggle >= innerDoorZNow + 2);
-        var compHinge = (comp.mount_plane || "plate") === "inner_door" ? innerHinge : null;
+        var mPlaneComp = comp.mount_plane || "plate";
+        var protrudesInner = mPlaneComp === "inner_door" || mPlaneComp === "outer_door" || compMode === "deadfront_flush" || (effFrontToggle >= innerDoorZNow + 2);
+        var compHinge = mPlaneComp === "outer_door" ? this._getOuterDoorHingeForX(state, comp.x_mm) : (mPlaneComp === "inner_door" ? innerHinge : null);
         // Draw 4 metallic threaded Z-spacer standoffs from backplate when elevated forward (Z-Spacer > 26mm or Deadfront Flush)
         if (!isInteractiveDrag && (comp.mount_plane || "plate") === "plate" && effZ > 26) {
           var spInsetX = Math.min(10, Math.max(4, spec.width_mm * 0.14));
@@ -2139,11 +2272,18 @@
         var bt = (bb.thickness_mm || 5) * (bb.runs || 1);
         for (var p = 0; p < bb.points.length - 1; p++) {
           var p1 = bb.points[p], p2 = bb.points[p + 1];
-          var rx = Math.min(p1.x, p2.x) - bw * 0.25;
-          var ry = Math.min(p1.y, p2.y) - bw * 0.25;
-          var rw = Math.max(bw * 0.5, Math.abs(p2.x - p1.x) + bw * 0.5);
-          var rh = Math.max(bw * 0.5, Math.abs(p2.y - p1.y) + bw * 0.5);
-          if (Math.abs(p2.x - p1.x) >= Math.abs(p2.y - p1.y)) {
+          var z1 = (typeof p1.z === "number") ? p1.z : (bb.z_mm || 48);
+          var z2 = (typeof p2.z === "number") ? p2.z : (bb.z_mm || 48);
+          var rz = Math.min(z1, z2);
+          var rd = bt + 6;
+          var rx, ry, rw, rh;
+          if (Math.abs(p2.x - p1.x) < 2 && Math.abs(p2.y - p1.y) < 2 && Math.abs(z2 - z1) >= 2) {
+            rx = ((p1.x + p2.x) / 2) - bw / 2;
+            ry = ((p1.y + p2.y) / 2) - (bt + 4) / 2;
+            rw = bw;
+            rh = bt + 4;
+            rd = Math.abs(z2 - z1) + bt + 4;
+          } else if (Math.abs(p2.x - p1.x) >= Math.abs(p2.y - p1.y)) {
             ry = ((p1.y + p2.y) / 2) - bw / 2;
             rh = bw;
             rx = Math.min(p1.x, p2.x);
@@ -2155,7 +2295,7 @@
             rh = Math.max(12, Math.abs(p2.y - p1.y));
           }
           prims = prims.concat(this._buildBoxFaces3D(
-            state, rx, ry, bb.z_mm || 48, rw, rh, bt + 6,
+            state, rx, ry, rz, rw, rh, rd,
             isSelB ? "#FBBF24" : "#D97736", isSelB ? "#FEF08A" : "#78350F", 1,
             { hitType: "busbar", uid: bb.uid }
           ));
@@ -2163,28 +2303,77 @@
       }
     }
 
-    // 6c. Inner Hinged Door / Deadfront Escutcheon (التقفيلة الداخلية - قابلة للفتح والإعتام)
+    // 6c. Inner Hinged Door / Deadfront Escutcheon (per-bay panels when coupled multi-bay)
     if (state.layers.inner_door !== false) {
       var innerZ = ROOT.State.getInnerDoorZ(enc);
-      prims = prims.concat(this._buildBoxFaces3DGrid(
-        state, -pl.offset_x_mm + 14, -pl.offset_y_mm + 14, innerZ,
-        enc.width_mm - 28, enc.height_mm - 28, 3,
-        "#CBD5E1", ef.inner_door_solid ? "#475569" : "#64748B",
-        ef.inner_door_solid ? 0.995 : 0.24, ef.inner_door_solid ? 6 : 1, innerHinge
-      ));
+      if (Array.isArray(enc.bays) && enc.bays.length > 1) {
+        var iOffX = -pl.offset_x_mm + 14;
+        for (var ibi = 0; ibi < enc.bays.length; ibi++) {
+          var bwInner = enc.bays[ibi];
+          var iLeaves = bwInner >= 1000 ? [bwInner / 2, bwInner / 2] : [bwInner];
+          for (var ili = 0; ili < iLeaves.length; ili++) {
+            var lwInner = iLeaves[ili] - 28;
+            var iMidX = iOffX + lwInner * 0.5;
+            var iHinge = this._getInnerDoorHingeForX(state, iMidX);
+            prims = prims.concat(this._buildBoxFaces3DGrid(
+              state, iOffX, -pl.offset_y_mm + 14, innerZ,
+              lwInner, enc.height_mm - 28, 3,
+              "#CBD5E1", ef.inner_door_solid ? "#475569" : "#64748B",
+              ef.inner_door_solid ? 0.995 : 0.24, ef.inner_door_solid ? 6 : 1, iHinge
+            ));
+            iOffX += iLeaves[ili];
+          }
+        }
+      } else {
+        prims = prims.concat(this._buildBoxFaces3DGrid(
+          state, -pl.offset_x_mm + 14, -pl.offset_y_mm + 14, innerZ,
+          enc.width_mm - 28, enc.height_mm - 28, 3,
+          "#CBD5E1", ef.inner_door_solid ? "#475569" : "#64748B",
+          ef.inner_door_solid ? 0.995 : 0.24, ef.inner_door_solid ? 6 : 1, innerHinge
+        ));
+      }
     }
 
-    // 7. Outer Front Door Frame & Glass / Solid Steel RAL-7035 (flush front at ed-18, rear at ed-30)
+    // 7. Outer Front Door Frame & Glass / Solid Steel RAL-7035 (per-bay doors with own hinges & swing handles when multi-bay)
     if (state.layers.door) {
       var doorZ = enc.depth_mm - 30;
-      prims = prims.concat(this._buildBoxFaces3DGrid(
-        state, -pl.offset_x_mm + 4, -pl.offset_y_mm + 4, doorZ,
-        enc.width_mm - 8, enc.height_mm - 8, 12,
-        ef.outer_door_solid ? "#C8D1DC" : "#94A3B8",
-        ef.outer_door_solid ? "#334155" : "#38BDF8",
-        ef.outer_door_solid ? 0.995 : 0.14, ef.outer_door_solid ? 6 : 1, outerHinge, 1,
-        (ef.outer_door_solid && !ef.outer_door_open && Math.abs(this.cam.yawDeg) < 82) ? { zBias: 220 } : null
-      ));
+      if (Array.isArray(enc.bays) && enc.bays.length > 1) {
+        var dOffX = -pl.offset_x_mm + 4;
+        for (var dbi = 0; dbi < enc.bays.length; dbi++) {
+          var bwDoor = enc.bays[dbi];
+          var leaves = bwDoor >= 1000 ? [bwDoor / 2, bwDoor / 2] : [bwDoor];
+          for (var li = 0; li < leaves.length; li++) {
+            var lwDoor = leaves[li] - 6;
+            var leafMidX = dOffX + lwDoor * 0.5;
+            var leafHinge = this._getOuterDoorHingeForX(state, leafMidX);
+            prims = prims.concat(this._buildBoxFaces3DGrid(
+              state, dOffX, -pl.offset_y_mm + 4, doorZ,
+              lwDoor, enc.height_mm - 8, 12,
+              ef.outer_door_solid ? "#C8D1DC" : "#94A3B8",
+              ef.outer_door_solid ? "#334155" : "#38BDF8",
+              ef.outer_door_solid ? 0.995 : 0.14, ef.outer_door_solid ? 6 : 1, leafHinge, 1,
+              (ef.outer_door_solid && !ef.outer_door_open && Math.abs(this.cam.yawDeg) < 82) ? { zBias: 220 } : null
+            ));
+            // Door swing handle lock on latch side of each door leaf
+            var isRightLeaf = (leaves.length === 2 && li === 1);
+            var hdlX = isRightLeaf ? (dOffX + 18) : (dOffX + lwDoor - 36);
+            prims = prims.concat(this._buildBoxFaces3D(
+              state, hdlX, pl.height_mm * 0.44, doorZ + 12, 18, 120, 10,
+              "#1E293B", "#0F172A", ef.outer_door_solid ? 1 : 0.55, null, leafHinge
+            ));
+            dOffX += leaves[li];
+          }
+        }
+      } else {
+        prims = prims.concat(this._buildBoxFaces3DGrid(
+          state, -pl.offset_x_mm + 4, -pl.offset_y_mm + 4, doorZ,
+          enc.width_mm - 8, enc.height_mm - 8, 12,
+          ef.outer_door_solid ? "#C8D1DC" : "#94A3B8",
+          ef.outer_door_solid ? "#334155" : "#38BDF8",
+          ef.outer_door_solid ? 0.995 : 0.14, ef.outer_door_solid ? 6 : 1, outerHinge, 1,
+          (ef.outer_door_solid && !ef.outer_door_open && Math.abs(this.cam.yawDeg) < 82) ? { zBias: 220 } : null
+        ));
+      }
     }
 
     // Painter's sort back-to-front
@@ -2246,24 +2435,25 @@
       ctx.restore();
     }
 
-    // Component Front Faceplates + 3D Extruded Toggle Handles (when deadfront door closed, show ONLY toggle handles through cutouts!)
-    if (!blockedByOuterDoor) {
-      var innerDoorZCut = ROOT.State.getInnerDoorZ(enc);
-      for (var vc = 0; vc < visibleComps.length; vc++) {
-        var item = visibleComps[vc];
-        var isOnDoor = (item.comp.mount_plane || "plate") === "inner_door";
-        if (blockedByInnerDoor && !item.protrudesInnerDoor) continue;
-        if (blockedByInnerDoor && !isOnDoor) {
-          this._drawDeadfrontCutoutHandleOnly(ctx, state, item.comp, item.spec, item.isSel, item.isCol, item.dim, innerDoorZCut);
-          if (!isInteractiveDrag) {
-            this._drawExtrudedToggle3D(ctx, state, item.comp, item.spec, item.dim, null, true);
-          }
-        } else {
-          this._drawComponentFaceplate(ctx, state, item.comp, item.spec, item.isSel, item.isCol, item.dim, item.hasRealMesh, isInteractiveDrag);
-          if (!isInteractiveDrag && !item.hasRealMesh) {
-            var tHinge = isOnDoor ? innerHinge : null;
-            this._drawExtrudedToggle3D(ctx, state, item.comp, item.spec, item.dim, tHinge, false);
-          }
+    // Component Front Faceplates + 3D Extruded Toggle Handles (when deadfront door closed, show ONLY toggle handles through cutouts; outer_door items render on closed outer door too!)
+    var innerDoorZCut = ROOT.State.getInnerDoorZ(enc);
+    for (var vc = 0; vc < visibleComps.length; vc++) {
+      var item = visibleComps[vc];
+      var cPlane = item.comp.mount_plane || "plate";
+      var isOnOuterDoor = (cPlane === "outer_door");
+      var isOnDoor = (cPlane === "inner_door" || isOnOuterDoor);
+      if (blockedByOuterDoor && !isOnOuterDoor) continue;
+      if (!isOnOuterDoor && blockedByInnerDoor && !item.protrudesInnerDoor) continue;
+      if (!isOnOuterDoor && blockedByInnerDoor && !isOnDoor) {
+        this._drawDeadfrontCutoutHandleOnly(ctx, state, item.comp, item.spec, item.isSel, item.isCol, item.dim, innerDoorZCut);
+        if (!isInteractiveDrag) {
+          this._drawExtrudedToggle3D(ctx, state, item.comp, item.spec, item.dim, null, true);
+        }
+      } else {
+        this._drawComponentFaceplate(ctx, state, item.comp, item.spec, item.isSel, item.isCol, item.dim, item.hasRealMesh, isInteractiveDrag);
+        if (!isInteractiveDrag && !item.hasRealMesh) {
+          var tHinge = isOnOuterDoor ? this._getOuterDoorHingeForX(state, item.comp.x_mm) : (cPlane === "inner_door" ? innerHinge : null);
+          this._drawExtrudedToggle3D(ctx, state, item.comp, item.spec, item.dim, tHinge, false);
         }
       }
     }
@@ -2298,22 +2488,46 @@
       for (var wi = 0; wi < state.wires.length; wi++) {
         var wr = state.wires[wi];
         if (!wr.route_pts || wr.route_pts.length < 2) continue;
+        if (ROOT.State.isComponentVisibleInLayers) {
+          var fc2 = ROOT.State.findCompByUid(wr.from_uid);
+          var tc2 = ROOT.State.findCompByUid(wr.to_uid);
+          if ((fc2 && !ROOT.State.isComponentVisibleInLayers(fc2, state.layers)) ||
+              (tc2 && !ROOT.State.isComponentVisibleInLayers(tc2, state.layers))) {
+            continue;
+          }
+        }
         var isSelW = state.selection && state.selection.type === "wire" && state.selection.uid === wr.uid;
         var isTracedW = trace ? !!trace.wireUids[wr.uid] : true;
         var fromC = ROOT.State.findCompByUid(wr.from_uid);
         var toC = ROOT.State.findCompByUid(wr.to_uid);
+        if (ROOT.State.isComponentVisibleInLayers) {
+          if ((fromC && !ROOT.State.isComponentVisibleInLayers(fromC, state.layers)) ||
+              (toC && !ROOT.State.isComponentVisibleInLayers(toC, state.layers))) {
+            continue;
+          }
+        }
         var sPts = [];
         var loomStart3D = null;
         var loomEnd3D = null;
         var doorTiePads = [];
+        var pPlaneFrom = fromC ? (fromC.mount_plane || "plate") : "plate";
+        var pPlaneTo = toC ? (toC.mount_plane || "plate") : "plate";
+        var wireHasOuterDoor = (pPlaneFrom === "outer_door" || pPlaneTo === "outer_door");
+        var wireHasInnerDoor = (pPlaneFrom === "inner_door" || pPlaneTo === "inner_door");
+        var bayDoorRefX = (pPlaneFrom === "outer_door" || pPlaneFrom === "inner_door")
+          ? fromC.x_mm
+          : ((pPlaneTo === "outer_door" || pPlaneTo === "inner_door") ? toC.x_mm : 0);
         for (var pi = 0; pi < wr.route_pts.length; pi++) {
           var rp = wr.route_pts[pi];
           var rpX = rp.x, rpY = rp.y, rpZ = rp.z;
-          var isOnDoorPt = !!(rp.onDoor ||
-            (pi === 0 && fromC && (fromC.mount_plane || "plate") === "inner_door") ||
-            (pi === wr.route_pts.length - 1 && toC && (toC.mount_plane || "plate") === "inner_door"));
-          if (ef.inner_door_open && isOnDoorPt) {
-            var trPt = this._transformPointByHinge(rpX, rpY, rpZ, innerHinge);
+          var isOuterPt = wireHasOuterDoor || rp.doorPlane === "outer_door" ||
+            (pi === 0 && pPlaneFrom === "outer_door") || (pi === wr.route_pts.length - 1 && pPlaneTo === "outer_door");
+          var isOnDoorPt = !!(rp.onDoor || wireHasOuterDoor && (pi === 0 && pPlaneFrom === "outer_door" || pi === wr.route_pts.length - 1 && pPlaneTo === "outer_door") ||
+            (wireHasInnerDoor && ((pi === 0 && pPlaneFrom === "inner_door") || (pi === wr.route_pts.length - 1 && pPlaneTo === "inner_door"))));
+          if (isOnDoorPt && ((isOuterPt && ef.outer_door_open) || (!isOuterPt && ef.inner_door_open))) {
+            var refX = (bayDoorRefX || rpX);
+            var hObj = isOuterPt ? this._getOuterDoorHingeForX(state, refX) : this._getInnerDoorHingeForX(state, refX);
+            var trPt = this._transformPointByHinge(rpX, rpY, rpZ, hObj);
             rpX = trPt.x; rpY = trPt.y; rpZ = trPt.z;
           }
           if (rp.isLoomStart) loomStart3D = { x: rpX, y: rpY, z: rpZ };
@@ -2326,7 +2540,7 @@
           }
         }
         if (loomStart3D && loomEnd3D) {
-          var spanKey = Math.round(loomStart3D.y / 8) + "_" + Math.round(loomEnd3D.y / 8);
+          var spanKey = Math.round(loomStart3D.x / 40) + "_" + Math.round(loomStart3D.y / 30);
           var existingSpan = null;
           for (var dsi = 0; dsi < doorLoomSpans.length; dsi++) {
             if (doorLoomSpans[dsi].key === spanKey) { existingSpan = doorLoomSpans[dsi]; break; }
@@ -2500,8 +2714,10 @@
         if (!showTerminalsAny && !isSelComp3) continue;
         var sp3 = ROOT.State.getCompSpec(cmp3);
         if (!sp3) continue;
-        if (blockedByInnerDoor && (cmp3.mount_plane || "plate") !== "inner_door") continue;
-        var cmp3Hinge = (cmp3.mount_plane || "plate") === "inner_door" ? innerHinge : null;
+        if (ROOT.State.isComponentVisibleInLayers && !ROOT.State.isComponentVisibleInLayers(cmp3, state.layers)) continue;
+        var cmp3Plane = cmp3.mount_plane || "plate";
+        if (blockedByInnerDoor && cmp3Plane !== "inner_door" && cmp3Plane !== "outer_door") continue;
+        var cmp3Hinge = cmp3Plane === "outer_door" ? this._getOuterDoorHingeForX(state, cmp3.x_mm) : (cmp3Plane === "inner_door" ? innerHinge : null);
         var terms3 = this._getCompTerminals(sp3);
         for (var tt3 = 0; tt3 < terms3.length; tt3++) {
           var tLbl3 = terms3[tt3];
@@ -2544,6 +2760,7 @@
       ctx.lineWidth = 1.2;
       for (var c2 = 0; c2 < state.components.length; c2++) {
         var cmp = state.components[c2];
+        if (ROOT.State.isComponentVisibleInLayers && !ROOT.State.isComponentVisibleInLayers(cmp, state.layers)) continue;
         var holes = ROOT.State.getComponentMountingHolesPlate(cmp);
         for (var hi = 0; hi < holes.length; hi++) {
           var hw = this._plateToWorld3D(state, holes[hi].x, holes[hi].y, 6);
@@ -2602,78 +2819,91 @@
     // Inner Hinged Door / Deadfront Cutouts, Hinges & Quarter-Turn Latches in 3D
     if (!blockedByOuterDoor && state.layers.inner_door !== false) {
       var innerZ3 = ROOT.State.getInnerDoorZ(enc) + 3.2;
-      var ix0 = -pl.offset_x_mm + 14;
-      var iy0 = -pl.offset_y_mm + 14;
-      var iw = enc.width_mm - 28;
-      var ih = enc.height_mm - 28;
-      var projInner = function (px, py, pz) {
-        var t = this._transformPointByHinge(px, py, pz, innerHinge);
+      var projInnerAt = function (px, py, pz, refX) {
+        var ihObj = this._getInnerDoorHingeForX(state, typeof refX === "number" ? refX : px);
+        var t = this._transformPointByHinge(px, py, pz, ihObj);
         var w = this._plateToWorld3D(state, t.x, t.y, t.z);
         return this._projectWorld(state, w.x, w.y, w.z);
       }.bind(this);
-      var idQ = [
-        projInner(ix0, iy0, innerZ3),
-        projInner(ix0 + iw, iy0, innerZ3),
-        projInner(ix0 + iw, iy0 + ih, innerZ3),
-        projInner(ix0, iy0 + ih, innerZ3)
-      ];
+      var innerLeafDefs = [];
+      if (Array.isArray(enc.bays) && enc.bays.length > 1) {
+        var fOffX = -pl.offset_x_mm + 14;
+        for (var fbi = 0; fbi < enc.bays.length; fbi++) {
+          var fbw = enc.bays[fbi];
+          var fLvs = fbw >= 1000 ? [fbw / 2, fbw / 2] : [fbw];
+          for (var fli = 0; fli < fLvs.length; fli++) {
+            innerLeafDefs.push({ x0: fOffX, w: fLvs[fli] - 28, rightHinge: (fLvs.length === 2 && fli === 1) });
+            fOffX += fLvs[fli];
+          }
+        }
+      } else {
+        innerLeafDefs.push({ x0: -pl.offset_x_mm + 14, w: enc.width_mm - 28, rightHinge: false });
+      }
+      var iy0 = -pl.offset_y_mm + 14;
+      var ih = enc.height_mm - 28;
       ctx.save();
-      ctx.strokeStyle = ef.inner_door_solid ? "rgba(71, 85, 105, 0.9)" : "rgba(226, 232, 240, 0.72)";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(idQ[0].sx, idQ[0].sy); ctx.lineTo(idQ[1].sx, idQ[1].sy); ctx.lineTo(idQ[2].sx, idQ[2].sy); ctx.lineTo(idQ[3].sx, idQ[3].sy);
-      ctx.closePath();
-      ctx.stroke();
+      for (var ild = 0; ild < innerLeafDefs.length; ild++) {
+        var ld = innerLeafDefs[ild];
+        var lRefX = ld.x0 + ld.w * 0.5;
+        var idQ = [
+          projInnerAt(ld.x0, iy0, innerZ3, lRefX),
+          projInnerAt(ld.x0 + ld.w, iy0, innerZ3, lRefX),
+          projInnerAt(ld.x0 + ld.w, iy0 + ih, innerZ3, lRefX),
+          projInnerAt(ld.x0, iy0 + ih, innerZ3, lRefX)
+        ];
+        ctx.strokeStyle = ef.inner_door_solid ? "rgba(71, 85, 105, 0.9)" : "rgba(226, 232, 240, 0.72)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(idQ[0].sx, idQ[0].sy); ctx.lineTo(idQ[1].sx, idQ[1].sy); ctx.lineTo(idQ[2].sx, idQ[2].sy); ctx.lineTo(idQ[3].sx, idQ[3].sy);
+        ctx.closePath();
+        ctx.stroke();
 
-      // 3 Left steel hinges & 2 Right quarter-turn latches
-      var hingeFracs = [0.18, 0.5, 0.82];
-      for (var hf = 0; hf < hingeFracs.length; hf++) {
-        var hS = projInner(ix0 - 4, iy0 + ih * hingeFracs[hf], innerZ3);
-        ctx.fillStyle = "#CBD5E1";
-        ctx.strokeStyle = "#0F172A";
-        ctx.lineWidth = 1;
-        ctx.fillRect(hS.sx - 3, hS.sy - 6, 6, 12);
-        ctx.strokeRect(hS.sx - 3, hS.sy - 6, 6, 12);
+        var hingeEdgeX = ld.rightHinge ? (ld.x0 + ld.w + 4) : (ld.x0 - 4);
+        var latchEdgeX = ld.rightHinge ? (ld.x0 + 12) : (ld.x0 + ld.w - 12);
+        var hingeFracs = [0.18, 0.5, 0.82];
+        for (var hf = 0; hf < hingeFracs.length; hf++) {
+          var hS = projInnerAt(hingeEdgeX, iy0 + ih * hingeFracs[hf], innerZ3, lRefX);
+          ctx.fillStyle = "#CBD5E1"; ctx.strokeStyle = "#0F172A"; ctx.lineWidth = 1;
+          ctx.fillRect(hS.sx - 3, hS.sy - 6, 6, 12); ctx.strokeRect(hS.sx - 3, hS.sy - 6, 6, 12);
+        }
+        var latchFracs = [0.32, 0.68];
+        for (var lf = 0; lf < latchFracs.length; lf++) {
+          var lS = projInnerAt(latchEdgeX, iy0 + ih * latchFracs[lf], innerZ3, lRefX);
+          ctx.fillStyle = "#0F172A"; ctx.strokeStyle = "#38BDF8"; ctx.lineWidth = 1.1;
+          ctx.fillRect(lS.sx - 4, lS.sy - 4, 8, 8); ctx.strokeRect(lS.sx - 4, lS.sy - 4, 8, 8);
+        }
+        if (ild === 0) {
+          var hdrS = projInnerAt(ld.x0 + ld.w * 0.5, iy0 + ih - 18, innerZ3, lRefX);
+          ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+          ctx.fillRect(hdrS.sx - 92, hdrS.sy - 8, 184, 15);
+          ctx.fillStyle = "#38BDF8";
+          ctx.font = "bold 9px Consolas,monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("INNER DOOR Z=" + Math.round(innerZ3 - 3) + "mm" + (ef.inner_door_open ? " [OPEN]" : ""), hdrS.sx, hdrS.sy);
+        }
       }
-      var latchFracs = [0.32, 0.68];
-      for (var lf = 0; lf < latchFracs.length; lf++) {
-        var lS = projInner(ix0 + iw - 12, iy0 + ih * latchFracs[lf], innerZ3);
-        ctx.fillStyle = "#0F172A";
-        ctx.strokeStyle = "#38BDF8";
-        ctx.lineWidth = 1.1;
-        ctx.fillRect(lS.sx - 4, lS.sy - 4, 8, 8);
-        ctx.strokeRect(lS.sx - 4, lS.sy - 4, 8, 8);
-      }
-
-      // Header tag on Inner Door top frame
-      var hdrS = projInner(ix0 + iw * 0.5, iy0 + ih - 18, innerZ3);
-      ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
-      ctx.fillRect(hdrS.sx - 92, hdrS.sy - 8, 184, 15);
-      ctx.fillStyle = "#38BDF8";
-      ctx.font = "bold 9px Consolas,monospace";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("INNER DOOR Z=" + Math.round(innerZ3 - 3) + "mm" + (ef.inner_door_open ? " [OPEN]" : ""), hdrS.sx, hdrS.sy);
 
       // CNC Meter Cutouts & Deadfront Breaker Toggle Windows
       var idCutouts = ROOT.State.getInnerDoorCutouts();
       for (var ic = 0; ic < idCutouts.length; ic++) {
         var ct = idCutouts[ic];
-        var s0 = projInner(ct.x_mm, ct.y_mm, innerZ3);
-        var s1 = projInner(ct.x_mm + ct.w_mm, ct.y_mm, innerZ3);
-        var s2 = projInner(ct.x_mm + ct.w_mm, ct.y_mm + ct.h_mm, innerZ3);
-        var s3 = projInner(ct.x_mm, ct.y_mm + ct.h_mm, innerZ3);
+        var s0 = projInnerAt(ct.x_mm, ct.y_mm, innerZ3, ct.x_mm);
+        var s1 = projInnerAt(ct.x_mm + ct.w_mm, ct.y_mm, innerZ3, ct.x_mm);
+        var s2 = projInnerAt(ct.x_mm + ct.w_mm, ct.y_mm + ct.h_mm, innerZ3, ct.x_mm);
+        var s3 = projInnerAt(ct.x_mm, ct.y_mm + ct.h_mm, innerZ3, ct.x_mm);
         ctx.beginPath();
         ctx.moveTo(s0.sx, s0.sy); ctx.lineTo(s1.sx, s1.sy); ctx.lineTo(s2.sx, s2.sy); ctx.lineTo(s3.sx, s3.sy);
         ctx.closePath();
-        if (ct.kind === "meter_cutout") {
+        if (ct.kind === "meter_cutout" || ct.is_flush_protruding) {
           ctx.setLineDash([]);
           ctx.strokeStyle = ef.inner_door_solid ? "#0EA5E9" : "#38BDF8";
           ctx.lineWidth = 2.0;
           ctx.stroke();
           ctx.fillStyle = ef.inner_door_solid ? "#0284C7" : "#38BDF8";
           ctx.font = "bold 8px Consolas,monospace";
-          ctx.fillText("Cutout " + ct.w_mm + "×" + ct.h_mm, (s0.sx + s1.sx) / 2, s3.sy - 8);
+          ctx.textAlign = "center";
+          ctx.fillText((ct.kind === "meter_cutout" ? "Cutout " : (ct.tag + " Handle ")) + ct.w_mm + "×" + ct.h_mm, (s0.sx + s1.sx) / 2, s3.sy - 8);
         } else {
           ctx.setLineDash([4, 3]);
           ctx.strokeStyle = ef.inner_door_solid ? "rgba(71, 85, 105, 0.72)" : "rgba(203, 213, 225, 0.55)";
@@ -2924,6 +3154,7 @@
         var comp = state.components[c];
         var spec = ROOT.State.getCompSpec(comp);
         if (!spec) continue;
+        if (ROOT.State.isComponentVisibleInLayers && !ROOT.State.isComponentVisibleInLayers(comp, state.layers)) continue;
         var isSel = state.selection && state.selection.type === "component" && state.selection.uid === comp.uid;
         var isCol = !!collisions.uids[comp.uid];
         var isTr = trace ? !!trace.compUids[comp.uid] : true;
@@ -3198,6 +3429,14 @@
       for (var wi = 0; wi < state.wires.length; wi++) {
         var wr = state.wires[wi];
         if (!wr.route_pts || wr.route_pts.length < 2) continue;
+        if (ROOT.State.isComponentVisibleInLayers) {
+          var fc2 = ROOT.State.findCompByUid(wr.from_uid);
+          var tc2 = ROOT.State.findCompByUid(wr.to_uid);
+          if ((fc2 && !ROOT.State.isComponentVisibleInLayers(fc2, state.layers)) ||
+              (tc2 && !ROOT.State.isComponentVisibleInLayers(tc2, state.layers))) {
+            continue;
+          }
+        }
         var isSelW = state.selection && state.selection.type === "wire" && state.selection.uid === wr.uid;
         var isTrW = trace ? !!trace.wireUids[wr.uid] : true;
         var wPts = wr.route_pts.map(function (pt) { return this._plateToScreen2D(state, pt.x, pt.y); }.bind(this));

@@ -1146,6 +1146,58 @@
     });
     $("btnLang").addEventListener("click", function () { applyLanguage(uiState.lang === "ar" ? "en" : "ar"); });
 
+    if ($("btnSaveProject")) {
+      $("btnSaveProject").addEventListener("click", async function () {
+        var projObj = ROOT.State.exportProjectJson();
+        var jsonText = JSON.stringify(projObj, null, 2);
+        var defaultName = (projObj.panelName || "panel").replace(/[^a-zA-Z0-9_-]/g, "_") + ".sps3d.json";
+        if (typeof window.showSaveFilePicker === "function") {
+          try {
+            var handle = await window.showSaveFilePicker({
+              suggestedName: defaultName,
+              types: [{ description: "Schneider Panel Studio 3D Project (.json)", accept: { "application/json": [".json"] } }]
+            });
+            var writable = await handle.createWritable();
+            await writable.write(jsonText);
+            await writable.close();
+            setStatus("💾 تم حفظ المشروع بنجاح في الملف: " + (handle.name || defaultName));
+            return;
+          } catch (err) {
+            if (err && err.name === "AbortError") return;
+          }
+        }
+        var blob = new Blob([jsonText], { type: "application/json" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = defaultName;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () { document.body.removeChild(a); URL.revokeObjectURL(url); }, 350);
+        setStatus("💾 تم تنزيل ملف المشروع (" + defaultName + ") في مجلد Downloads — يمكنك نسخه وفتحه في أي جهاز.");
+      });
+    }
+    if ($("btnOpenProject") && $("projectFileInput")) {
+      $("btnOpenProject").addEventListener("click", function () {
+        $("projectFileInput").value = "";
+        $("projectFileInput").click();
+      });
+      $("projectFileInput").addEventListener("change", function (ev) {
+        var file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          try {
+            var loaded = ROOT.State.importProjectJson(String(reader.result || ""));
+            setStatus("📂 تم فتح المشروع بنجاح: " + loaded.panelName + " (" + loaded.components.length + " قطعة، " + loaded.wires.length + " سلك)");
+          } catch (err) {
+            setStatus("تعذر فتح ملف المشروع: " + (err && err.message ? err.message : err), true);
+          }
+        };
+        reader.readAsText(file);
+      });
+    }
+
     $("exportSelect").addEventListener("change", function () {
       var st = ROOT.State.get();
       var kind = this.value;

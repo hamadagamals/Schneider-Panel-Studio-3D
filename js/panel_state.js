@@ -42,7 +42,9 @@
       busbars: true,
       wires: true,
       inner_door: true,
+      inner_door_parts: true,
       door: true,
+      outer_door_parts: true,
       cnc_holes: false,
       safety_zones: false,
       real_meshes: false
@@ -119,6 +121,8 @@
     state.busbars = snap.busbars;
     state.wires = snap.wires;
     state.layers = snap.layers;
+    if (state.layers.inner_door_parts === undefined) state.layers.inner_door_parts = state.layers.inner_door !== false;
+    if (state.layers.outer_door_parts === undefined) state.layers.outer_door_parts = state.layers.door !== false;
     state.enclosureFaces = snap.enclosureFaces || {
       left_solid: false,
       right_solid: false,
@@ -202,12 +206,26 @@
   }
 
   function isInnerDoorDefaultSpec(spec) {
-    return !!(spec && spec.category === "meter" && !spec.din_rail);
+    return !!(spec && spec.category === "meter" && !spec.din_rail && spec.visual_style !== "ct_din");
+  }
+
+  function isComponentVisibleInLayers(comp, layersOpt) {
+    var layers = layersOpt || state.layers || {};
+    if (layers.components === false) return false;
+    var mp = (comp && comp.mount_plane) || "plate";
+    if (mp === "outer_door") {
+      return layers.outer_door_parts !== undefined ? !!layers.outer_door_parts : (layers.door !== false);
+    }
+    if (mp === "inner_door") {
+      return layers.inner_door_parts !== undefined ? !!layers.inner_door_parts : (layers.inner_door !== false);
+    }
+    return true;
   }
 
   function getEffectiveMountMode(comp, specOpt) {
     if (!comp) return "plate_direct";
     if ((comp.mount_plane || "plate") === "inner_door") return "inner_door";
+    if ((comp.mount_plane || "plate") === "outer_door") return "outer_door";
     if (comp.mount_mode === "din" || comp.mount_mode === "plate_direct" || comp.mount_mode === "deadfront_flush") return comp.mount_mode;
     var spec = specOpt || getCompSpec(comp);
     return (spec && spec.din_rail) ? "din" : "plate_direct";
@@ -219,6 +237,12 @@
     return Math.max(115, Math.round(depth - 105));
   }
 
+  function getOuterDoorZ(encOpt) {
+    var enc = encOpt || state.enclosure || { depth_mm: 600 };
+    var depth = enc.depth_mm || 600;
+    return Math.max(140, Math.round(depth - 30));
+  }
+
   function getEffectiveCompZ(comp, specOpt) {
     if (!comp) return 16;
     var spec = specOpt || getCompSpec(comp);
@@ -227,6 +251,10 @@
     if (mode === "inner_door") {
       var bezelProj = (spec && spec.depth_mm > 20) ? 14.5 : 2;
       return Math.round((getInnerDoorZ() + bezelProj - (spec ? spec.depth_mm : 60) + zOff) * 10) / 10;
+    }
+    if (mode === "outer_door") {
+      var outerBezel = (spec && spec.depth_mm > 20) ? 14 : 6;
+      return Math.round((getOuterDoorZ() + 12 + outerBezel - (spec ? spec.depth_mm : 60) + zOff) * 10) / 10;
     }
     if (mode === "deadfront_flush") {
       var innerZ = getInnerDoorZ();
@@ -331,10 +359,47 @@
     var horizX = innerLeft + 3;
 
     var ducts = [];
+    var rails = [];
+    if (Array.isArray(enc.bays) && enc.bays.length === 3 && enc.bays[0] === 600 && enc.bays[1] === 1200 && enc.bays[2] === 800) {
+      // Multi-Bay Pall Ultra 60 UF Plant Enclosure (Bay 1: 600 | Bay 2: 1200 | Bay 3: 800)
+      var b1L = 18, b1R = 496;
+      var b2L = 586, b2R = 1694;
+      var b3L = 1786, b3R = 2464;
+      ducts.push({ id: "VD-B1-L", orientation: "V", x_mm: b1L, y_mm: 30, width_mm: 36, height_mm: plateH - 60, depth_mm: 60 });
+      ducts.push({ id: "VD-B1-R", orientation: "V", x_mm: b1R, y_mm: 30, width_mm: 36, height_mm: plateH - 60, depth_mm: 60 });
+      ducts.push({ id: "VD-B2-L", orientation: "V", x_mm: b2L, y_mm: 30, width_mm: 40, height_mm: plateH - 60, depth_mm: 60 });
+      ducts.push({ id: "VD-B2-R", orientation: "V", x_mm: b2R, y_mm: 30, width_mm: 40, height_mm: plateH - 60, depth_mm: 60 });
+      ducts.push({ id: "VD-B3-L", orientation: "V", x_mm: b3L, y_mm: 30, width_mm: 38, height_mm: plateH - 60, depth_mm: 60 });
+      ducts.push({ id: "VD-B3-R", orientation: "V", x_mm: b3R, y_mm: 30, width_mm: 38, height_mm: plateH - 60, depth_mm: 60 });
+
+      [1810, 1550, 1040, 790, 240].forEach(function (yy, idx) {
+        ducts.push({ id: "HD-B1-" + (idx + 1), orientation: "H", x_mm: 56, y_mm: yy, width_mm: 438, height_mm: 36, depth_mm: 60 });
+      });
+      [1805, 1045, 735, 250].forEach(function (yy, idx) {
+        ducts.push({ id: "HD-B2-" + (idx + 1), orientation: "H", x_mm: 628, y_mm: yy, width_mm: 1064, height_mm: 38, depth_mm: 60 });
+      });
+      [1810, 1545, 1265, 1020, 795, 545].forEach(function (yy, idx) {
+        ducts.push({ id: "HD-B3-" + (idx + 1), orientation: "H", x_mm: 1826, y_mm: yy, width_mm: 636, height_mm: 36, depth_mm: 60 });
+      });
+
+      rails.push({ id: "RAIL-B1-1", label: "Bay 1 DIN Rail (SPD / Relay)", y_mm: 935, x_start_mm: 64, x_end_mm: 488 });
+      rails.push({ id: "RAIL-B2-1", label: "Bay 2 Row 2 (7x Motor Protection MPCBs)", y_mm: 905, x_start_mm: 642, x_end_mm: 1680 });
+      rails.push({ id: "RAIL-B2-2", label: "Bay 2 Row 3 Top (Contactors + Star-Delta + DOL)", y_mm: 555, x_start_mm: 642, x_end_mm: 1680 });
+      rails.push({ id: "RAIL-B2-3", label: "Bay 2 Row 3 Lower (Comp Overload LRE16 + Timer)", y_mm: 415, x_start_mm: 1110, x_end_mm: 1290 });
+      rails.push({ id: "RAIL-B2-4", label: "Bay 2 Outgoing Power Terminals", y_mm: 150, x_start_mm: 642, x_end_mm: 1680 });
+      rails.push({ id: "RAIL-B3-1", label: "Bay 3 Control MCBs + 24VDC PSU", y_mm: 1675, x_start_mm: 1834, x_end_mm: 2452 });
+      rails.push({ id: "RAIL-B3-2", label: "Bay 3 Relay Bank 1 (16x RSB2A080BD)", y_mm: 1145, x_start_mm: 1834, x_end_mm: 2452 });
+      rails.push({ id: "RAIL-B3-3", label: "Bay 3 Relay Bank 2 (16x RSB2A080BD)", y_mm: 905, x_start_mm: 1834, x_end_mm: 2452 });
+      rails.push({ id: "RAIL-B3-4", label: "Bay 3 Field Marshalling Terminals", y_mm: 660, x_start_mm: 1834, x_end_mm: 2452 });
+
+      state.ducts = ducts;
+      state.rails = rails;
+      return;
+    }
+
     ducts.push({ id: "VD-L", orientation: "V", x_mm: sideMargin, y_mm: 24, width_mm: ductW, height_mm: plateH - 48, depth_mm: 60 });
     ducts.push({ id: "VD-R", orientation: "V", x_mm: plateW - sideMargin - ductW, y_mm: 24, width_mm: ductW, height_mm: plateH - 48, depth_mm: 60 });
 
-    var rails = [];
     if (plateH >= 1400) {
       // Tall floor-standing enclosure (e.g. 2000mm -> plate 1880mm)
       var hDuctYs = [plateH - 70, 1480, 1230, 1040, 850, 630, 290, 40];
@@ -515,7 +580,7 @@
       if (!os) continue;
       if (rectsOverlap(x, y, w, h, o.x_mm, o.y_mm, os.width_mm, os.height_mm, 3)) return true;
     }
-    if (mPlane === "inner_door") return false;
+    if (mPlane === "inner_door" || mPlane === "outer_door") return false;
     for (var d = 0; d < state.ducts.length; d++) {
       var dk = state.ducts[d];
       if (rectsOverlap(x, y, w, h, dk.x_mm, dk.y_mm, dk.width_mm, dk.height_mm, 1)) return true;
@@ -1298,41 +1363,70 @@
     return bestX;
   }
 
+  function findBayDoorConfig(doorX, fallbackY) {
+    var enc = state.enclosure;
+    if (enc && Array.isArray(enc.bays) && enc.bays.length === 3 && enc.bays[0] === 600 && enc.bays[1] === 1200 && enc.bays[2] === 800) {
+      if (doorX < 560) return { hingeDuctX: 36, doorEdgeX: -24, loomY: 1380 };      // Bay 1 Hinge (VD-B1-L)
+      if (doorX < 1160) return { hingeDuctX: 606, doorEdgeX: 572, loomY: 1065 };    // Bay 2 Left Door Hinge (VD-B2-L)
+      if (doorX < 1760) return { hingeDuctX: 1714, doorEdgeX: 1748, loomY: 1065 };  // Bay 2 Right Door Hinge (VD-B2-R)
+      return { hingeDuctX: 1805, doorEdgeX: 1772, loomY: 1285 };                    // Bay 3 Hinge (VD-B3-L)
+    }
+    var hx = findLeftHingeDuctX();
+    return { hingeDuctX: hx, doorEdgeX: Math.max(8, hx - 12), loomY: Math.max(40, Math.round(fallbackY || 900)) };
+  }
+
   function computeDuctRoute3D(p1, p2, channelJitter, routeMode, comp1, comp2) {
     var jitter = (channelJitter || 0) * 3;
     var ductZ = 52;
     var zDirect = Math.max(p1.z || 24, p2.z || 24, 36);
-    var c1Door = !!(comp1 && (comp1.mount_plane || "plate") === "inner_door");
-    var c2Door = !!(comp2 && (comp2.mount_plane || "plate") === "inner_door");
+    var c1Door = !!(comp1 && ((comp1.mount_plane || "plate") === "inner_door" || comp1.mount_plane === "outer_door"));
+    var c2Door = !!(comp2 && ((comp2.mount_plane || "plate") === "inner_door" || comp2.mount_plane === "outer_door"));
     var pts = [];
 
     if (routeMode !== "direct" && (c1Door || c2Door)) {
-      var innerZ = getInnerDoorZ();
+      var isOuterD = !!(c1Door ? (comp1.mount_plane === "outer_door") : (comp2 && comp2.mount_plane === "outer_door"));
+      var doorPlaneTag = isOuterD ? "outer_door" : "inner_door";
+      var innerZ = isOuterD ? getOuterDoorZ() : getInnerDoorZ();
       var doorBackZ = Math.max(ductZ + 8, innerZ - 14);
-      if (c1Door && c2Door) {
+      if (c1Door && c2Door && comp1.mount_plane === comp2.mount_plane) {
         var dMidY = Math.round((p1.y + p2.y) / 2) + jitter;
         pts = [
-          { x: p1.x, y: p1.y, z: p1.z, onDoor: true },
-          { x: p1.x, y: dMidY, z: doorBackZ, onDoor: true },
-          { x: p2.x, y: dMidY, z: doorBackZ, onDoor: true },
-          { x: p2.x, y: p2.y, z: p2.z, onDoor: true }
+          { x: p1.x, y: p1.y, z: p1.z, onDoor: true, doorPlane: doorPlaneTag },
+          { x: p1.x, y: dMidY, z: doorBackZ, onDoor: true, doorPlane: doorPlaneTag },
+          { x: p2.x, y: dMidY, z: doorBackZ, onDoor: true, doorPlane: doorPlaneTag },
+          { x: p2.x, y: p2.y, z: p2.z, onDoor: true, doorPlane: doorPlaneTag }
         ];
       } else {
-        // Plate <-> Hinged Door via Left Vertical Duct (VD-L) & Flexible Spiral Loom (مكرونة الباب)
+        // Plate <-> Hinged Door:
+        // 1) Stay strictly inside Horizontal Duct -> Vertical Hinge Duct to consolidated bay LoomY
+        // 2) Cross short hinge gap via ONE grouped Spiral Loom (مكرونة الباب)
+        // 3) Run neatly along door hinge vertical channel -> horizontal to device
         var pPlate = c1Door ? p2 : p1;
         var pDoor = c1Door ? p1 : p2;
-        var hingeX = findLeftHingeDuctX() + jitter;
-        var doorEntryX = Math.max(8, hingeX - 6);
+        var bayCfg = findBayDoorConfig(pDoor.x, pDoor.y);
+        var hingeX = bayCfg.hingeDuctX + Math.max(-4, Math.min(4, jitter * 0.5));
+        var doorEntryX = bayCfg.doorEdgeX + (bayCfg.doorEdgeX > bayCfg.hingeDuctX ? -Math.max(-3, Math.min(3, jitter * 0.4)) : Math.max(-3, Math.min(3, jitter * 0.4)));
         var dYPlate = findNearestHorizDuctY(pPlate.y, pPlate.isTop) + jitter;
-        var loomY = Math.max(40, Math.round(pDoor.y) + jitter);
+        var loomY = bayCfg.loomY + Math.max(-6, Math.min(6, jitter));
+        var doorDeviceY = Math.round(pDoor.y + jitter);
 
         pts.push({ x: pPlate.x, y: pPlate.y, z: pPlate.z });
         pts.push({ x: pPlate.x, y: dYPlate, z: ductZ });
-        pts.push({ x: hingeX, y: dYPlate, z: ductZ });
-        pts.push({ x: hingeX, y: loomY, z: ductZ, isLoomStart: true });
-        pts.push({ x: doorEntryX, y: loomY, z: doorBackZ, onDoor: true, isLoomEnd: true });
-        pts.push({ x: pDoor.x, y: loomY, z: doorBackZ, onDoor: true });
-        pts.push({ x: pDoor.x, y: pDoor.y, z: pDoor.z, onDoor: true });
+        if (Math.abs(pPlate.x - hingeX) > 250 && Math.abs(dYPlate - loomY) > 60) {
+          // Cross bays cleanly inside plate ducts BEFORE turning vertically into target bay's hinge duct
+          var pBayCfg = findBayDoorConfig(pPlate.x, pPlate.y);
+          var crossY = findNearestHorizDuctY(loomY, false) + jitter;
+          pts.push({ x: pBayCfg.hingeDuctX, y: dYPlate, z: ductZ });
+          pts.push({ x: pBayCfg.hingeDuctX, y: crossY, z: ductZ });
+          pts.push({ x: hingeX, y: crossY, z: ductZ });
+        } else {
+          pts.push({ x: hingeX, y: dYPlate, z: ductZ });
+        }
+        pts.push({ x: hingeX, y: loomY, z: ductZ, isLoomStart: true, doorPlane: doorPlaneTag });
+        pts.push({ x: doorEntryX, y: loomY, z: doorBackZ, onDoor: true, isLoomEnd: true, doorPlane: doorPlaneTag });
+        pts.push({ x: doorEntryX, y: doorDeviceY, z: doorBackZ, onDoor: true, doorPlane: doorPlaneTag });
+        pts.push({ x: pDoor.x, y: doorDeviceY, z: doorBackZ, onDoor: true, doorPlane: doorPlaneTag });
+        pts.push({ x: pDoor.x, y: pDoor.y, z: pDoor.z, onDoor: true, doorPlane: doorPlaneTag });
         if (c1Door) pts.reverse();
       }
       pts = simplifyOrthogonalPts(pts);
@@ -1708,6 +1802,7 @@
     }
     if (mode === "deadfront_flush") {
       state.layers.inner_door = true;
+      state.layers.inner_door_parts = true;
     }
     state.defaultMountMode = mode;
     emitChange("mount_mode_bulk");
@@ -1868,11 +1963,11 @@
     pushUndoSnapshot();
     if (typeof patch.tag === "string" && patch.tag.trim()) c.tag = patch.tag.trim();
     var moved = false;
-    if (patch.mount_plane === "inner_door" || patch.mount_plane === "plate") {
+    if (patch.mount_plane === "inner_door" || patch.mount_plane === "outer_door" || patch.mount_plane === "plate") {
       if ((c.mount_plane || "plate") !== patch.mount_plane) {
         c.mount_plane = patch.mount_plane;
-        if (c.mount_plane === "inner_door") {
-          c.mount_mode = "inner_door";
+        if (c.mount_plane === "inner_door" || c.mount_plane === "outer_door") {
+          c.mount_mode = c.mount_plane;
           c.rail_id = null;
         }
         c.z_mm = getEffectiveCompZ(c, spec);
@@ -2065,8 +2160,10 @@
       totalWeightKg += s.weight_kg || (s.din_rail ? 0.35 : 1.6);
       compAreaMm2 += (s.width_mm || 0) * (s.height_mm || 0);
       var effDepth = Math.max(s.depth_mm || 0, s.toggle_depth_mm || 0);
-      var frontZ = getEffectiveCompZ(state.components[i], s) + effDepth;
-      if (frontZ > maxCompDepth) maxCompDepth = frontZ;
+      if ((state.components[i].mount_plane || "plate") !== "outer_door") {
+        var frontZ = getEffectiveCompZ(state.components[i], s) + effDepth;
+        if (frontZ > maxCompDepth) maxCompDepth = frontZ;
+      }
     }
     for (var b = 0; b < state.busbars.length; b++) {
       totalWatts += 8.0 * (state.busbars[b].runs || 1);
@@ -2205,7 +2302,256 @@
     state.selection = null;
     state.traceResult = null;
 
-    if (presetName === "easypact_cvs_630a") {
+    if (presetName === "pall_ultra_60_uf") {
+      state.panelName = "PALL-ULTRA-60-UF-PLANT";
+      var encPall = ROOT.Catalog.ENCLOSURES.filter(function (e) { return e.part_number === "NSYSF262060-3BAY"; })[0] || ROOT.Catalog.ENCLOSURES[ROOT.Catalog.ENCLOSURES.length - 1];
+      state.enclosure = cloneJson(encPall);
+      buildChassisGeometry(state.enclosure);
+
+      // ===== BAY 1: BOTTOM-FED INCOMER + LINERGY DS 250A DISTRIBUTION BLOCK (600 x 2000 x 600 mm) =====
+      // Bottom-Fed Main Incomer QFMAIN raised to Deadfront Flush (toggle handle visible through Inner Door cutout!)
+      var qfMainP = addDirectPresetComp("QFMAIN", "LV525303", 222, 430, null);
+      qfMainP.mount_mode = "deadfront_flush";
+      qfMainP.z_mm = getEffectiveCompZ(qfMainP, getCompSpec(qfMainP));
+      addPresetBusbar("BB-IN-L1", "L1", "30x5 Cu", [{ x: 240, y: 195, z: 58 }, { x: 240, y: 440, z: 58 }, { x: 240, y: 440, z: 425 }], 58);
+      addPresetBusbar("BB-IN-L2", "L2", "30x5 Cu", [{ x: 275, y: 195, z: 48 }, { x: 275, y: 440, z: 48 }, { x: 275, y: 440, z: 425 }], 48);
+      addPresetBusbar("BB-IN-L3", "L3", "30x5 Cu", [{ x: 310, y: 195, z: 38 }, { x: 310, y: 440, z: 38 }, { x: 310, y: 440, z: 425 }], 38);
+
+      // 3x CTs directly above QFMAIN (>35mm D1 arc clearance) around compact local risers to Linergy DS 250A Block
+      var ct1 = addDirectPresetComp("CT1", "METSECT5CC025", 190, 670, null, "plate");
+      var ct2 = addDirectPresetComp("CT2", "METSECT5CC025", 255, 670, null, "plate");
+      var ct3 = addDirectPresetComp("CT3", "METSECT5CC025", 320, 670, null, "plate");
+      var distMain = addDirectPresetComp("DIST-MAIN", "LGY425048", 195, 1155, null, "plate");
+
+      addPresetBusbar("RISER-P1", "L1", "30x5 Cu", [{ x: 240, y: 580, z: 425 }, { x: 240, y: 580, z: 58 }, { x: 240, y: 635, z: 58 }, { x: 220, y: 635, z: 58 }, { x: 220, y: 1165, z: 58 }], 58);
+      addPresetBusbar("RISER-P2", "L2", "30x5 Cu", [{ x: 275, y: 580, z: 425 }, { x: 275, y: 580, z: 48 }, { x: 275, y: 635, z: 48 }, { x: 258, y: 635, z: 48 }, { x: 258, y: 1165, z: 48 }], 48);
+      addPresetBusbar("RISER-P3", "L3", "30x5 Cu", [{ x: 310, y: 580, z: 425 }, { x: 310, y: 580, z: 38 }, { x: 310, y: 635, z: 38 }, { x: 294, y: 635, z: 38 }, { x: 294, y: 1165, z: 38 }], 38);
+
+      var rB1 = state.rails[0];
+      var spd1 = addDirectPresetComp("SPD1", "A9L40600", 75, rB1.y_mm - 42.5, rB1.id);
+      var qfAux = addDirectPresetComp("QF-AUX", "A9F74320", 390, rB1.y_mm - 42.5, rB1.id);
+      var kprP = addDirectPresetComp("KPR1", "RM22TR33", 456, rB1.y_mm - 45, rB1.id);
+
+      var peBar1 = addDirectPresetComp("PE-BAR", "LGYT-PE-12", 85, 145, null);
+      var nBar1 = addDirectPresetComp("N-BAR", "LGYT-N-12", 305, 145, null);
+      addPresetBusbar("BB-PE-MAIN", "PE", "30x5 Cu", [{ x: 80, y: 95 }, { x: 470, y: 95 }], 24);
+
+      // ===== BAY 2: 4x VFDs + COMP STAR-DELTA (11kW) + 2x DOSING DOL (1200 x 2000 x 600 mm) =====
+      var vfd1 = addDirectPresetComp("PU9101A", "ATV340D30N4E", 655, 1145, null);
+      var vfd2 = addDirectPresetComp("PU9101B", "ATV340D30N4E", 915, 1145, null);
+      var vfd3 = addDirectPresetComp("PU9201A", "ATV340D22N4E", 1190, 1260, null);
+      var vfd4 = addDirectPresetComp("PU9201B", "ATV340D22N4E", 1435, 1260, null);
+
+      var rB2_1 = state.rails[1];
+      var qfv1 = addDirectPresetComp("QFV1", "GV3P65", 665, rB2_1.y_mm - 66, rB2_1.id);
+      var qfv2 = addDirectPresetComp("QFV2", "GV3P65", 765, rB2_1.y_mm - 66, rB2_1.id);
+      var qfv3 = addDirectPresetComp("QFV3", "GV3P50", 865, rB2_1.y_mm - 66, rB2_1.id);
+      var qfv4 = addDirectPresetComp("QFV4", "GV3P50", 965, rB2_1.y_mm - 66, rB2_1.id);
+      var qfc1 = addDirectPresetComp("QFC1", "GV2ME22", 1175, rB2_1.y_mm - 44.5, rB2_1.id);
+      var qfd1 = addDirectPresetComp("QFD1", "GV2ME06", 1420, rB2_1.y_mm - 44.5, rB2_1.id);
+      var qfd2 = addDirectPresetComp("QFD2", "GV2ME06", 1515, rB2_1.y_mm - 44.5, rB2_1.id);
+
+      var rB2_2 = state.rails[2];
+      var kmV1 = addDirectPresetComp("KM-VFD1", "LC1E65M7", 655, rB2_2.y_mm - 63.5, rB2_2.id);
+      var kmV2 = addDirectPresetComp("KM-VFD2", "LC1E65M7", 765, rB2_2.y_mm - 63.5, rB2_2.id);
+      var kmV3 = addDirectPresetComp("KM-VFD3", "LC1E50M7", 875, rB2_2.y_mm - 63.5, rB2_2.id);
+      var kmV4 = addDirectPresetComp("KM-VFD4", "LC1E50M7", 985, rB2_2.y_mm - 63.5, rB2_2.id);
+
+      var kmM = addDirectPresetComp("KM-M", "LC1E18M7", 1120, rB2_2.y_mm - 37, rB2_2.id);
+      var kmD = addDirectPresetComp("KM-D", "LC1E18M7", 1185, rB2_2.y_mm - 37, rB2_2.id);
+      var kmY = addDirectPresetComp("KM-Y", "LC1E12M7", 1250, rB2_2.y_mm - 37, rB2_2.id);
+      var rB2_3 = state.rails[3];
+      var olComp = addDirectPresetComp("FR-COMP", "LRE16", 1145, rB2_3.y_mm - 33, rB2_3.id);
+      var ktYd = addDirectPresetComp("KT-YD", "RE17RMMW", 1225, rB2_3.y_mm - 45, rB2_3.id);
+
+      var kmDos1 = addDirectPresetComp("KM-DOS1", "LC1E09M7", 1420, rB2_2.y_mm - 37, rB2_2.id);
+      var kmDos2 = addDirectPresetComp("KM-DOS2", "LC1E09M7", 1515, rB2_2.y_mm - 37, rB2_2.id);
+
+      var rB2_4 = state.rails[4];
+      var xtP1 = addDirectPresetComp("XT-PU9101A", "NSYTRV352-3W", 675, rB2_4.y_mm - 30.1, rB2_4.id);
+      var xtP2 = addDirectPresetComp("XT-PU9101B", "NSYTRV352-3W", 775, rB2_4.y_mm - 30.1, rB2_4.id);
+      var xtP3 = addDirectPresetComp("XT-PU9201A", "NSYTRV352-3W", 875, rB2_4.y_mm - 30.1, rB2_4.id);
+      var xtP4 = addDirectPresetComp("XT-PU9201B", "NSYTRV352-3W", 975, rB2_4.y_mm - 30.1, rB2_4.id);
+      var xtComp = addDirectPresetComp("XT-COMP", "NSYTRV102-3W", 1150, rB2_4.y_mm - 24, rB2_4.id);
+      var xtComp2 = addDirectPresetComp("XT-COMP2", "NSYTRV102-3W", 1210, rB2_4.y_mm - 24, rB2_4.id);
+      var xtDos1 = addDirectPresetComp("XT-DOS-A", "NSYTRV42-4W", 1420, rB2_4.y_mm - 24, rB2_4.id);
+      var xtDos2 = addDirectPresetComp("XT-DOS-B", "NSYTRV42-4W", 1515, rB2_4.y_mm - 24, rB2_4.id);
+      var peB2 = addDirectPresetComp("PE-B2", "NSYTRV42PE", 1600, rB2_4.y_mm - 24, rB2_4.id);
+
+      // ===== BAY 3: SIEMENS S7-1500 PLC & 32 RELAYS & MARSHALLING & UPS (800 x 2000 x 600 mm) =====
+      var rB3_1 = state.rails[5];
+      var cMcb1 = addDirectPresetComp("Q8-220V", "A9F74216", 1850, rB3_1.y_mm - 42.5, rB3_1.id);
+      var cMcb2 = addDirectPresetComp("Q8B-UPS", "A9F74216", 1890, rB3_1.y_mm - 42.5, rB3_1.id);
+      var fMcbs = [];
+      for (var mcbi = 0; mcbi < 8; mcbi++) {
+        fMcbs.push(addDirectPresetComp("F" + (mcbi + 1), "A9F74104", 1932 + mcbi * 22, rB3_1.y_mm - 42.5, rB3_1.id));
+      }
+      var psuP = addDirectPresetComp("PSU1", "ABLM1A24100", 2290, rB3_1.y_mm - 62.5, rB3_1.id);
+
+      var plcRack = addDirectPresetComp("PLC-S7-1500", "6ES7513-1AL02-0AB0", 1879, 1335, null);
+
+      var rB3_2 = state.rails[6];
+      var bank1Relays = [];
+      for (var ri1 = 0; ri1 < 16; ri1++) {
+        bank1Relays.push(addDirectPresetComp("M2R" + (17 + ri1), "RSB2A080BD", 1860 + ri1 * 24, rB3_2.y_mm - 39.5, rB3_2.id));
+      }
+      var firstRelay1 = bank1Relays[0];
+      var rB3_3 = state.rails[7];
+      var firstRelay2 = null;
+      for (var ri2 = 0; ri2 < 16; ri2++) {
+        var rr2 = addDirectPresetComp("M3R" + (1 + ri2), "RSB2A080BD", 1860 + ri2 * 24, rB3_3.y_mm - 39.5, rB3_3.id);
+        if (ri2 === 0) firstRelay2 = rr2;
+      }
+
+      var rB3_4 = state.rails[8];
+      var xtAi1 = addDirectPresetComp("XT-AI1", "NSYTRV42SF5-10W", 1850, rB3_4.y_mm - 28, rB3_4.id);
+      var xtAi2 = addDirectPresetComp("XT-AI2", "NSYTRV42SF5-10W", 1940, rB3_4.y_mm - 28, rB3_4.id);
+      var xtDi1 = addDirectPresetComp("XT-DI1", "NSYTRV22-25W", 2040, rB3_4.y_mm - 24, rB3_4.id);
+      var xtDo1 = addDirectPresetComp("XT-DO1", "NSYTRV22-25W", 2178, rB3_4.y_mm - 24, rB3_4.id);
+      var xtDo2 = addDirectPresetComp("XT-DO2", "NSYTRV22-25W", 2316, rB3_4.y_mm - 24, rB3_4.id);
+
+      var upsP = addDirectPresetComp("UPS1", "BX850MI", 1865, 75, null);
+
+      // ===== FRONT DOORS (mount_plane: "outer_door") =====
+      var pmP = addDirectPresetComp("PM2110", "METSEPM2110", 212, 1450, null, "outer_door");
+      var hl1 = addDirectPresetComp("HL-L1", "XB4BVB4", 175, 1320, null, "outer_door");
+      var hl2 = addDirectPresetComp("HL-L2", "XB4BVB5", 245, 1320, null, "outer_door");
+      var hl3 = addDirectPresetComp("HL-L3", "XB4BVB6", 315, 1320, null, "outer_door");
+
+      var fanL = addDirectPresetComp("FAN-B2-L", "NSYCVF300M230PF_DOOR", 702, 1380, null, "outer_door");
+      var fanR = addDirectPresetComp("FAN-B2-R", "NSYCVF300M230PF_DOOR", 1302, 1380, null, "outer_door");
+
+      var doorSelectDefs = [
+        { tag: "PU9101A", x: 730, y: 1080 },
+        { tag: "PU9101B", x: 960, y: 1080 },
+        { tag: "PU9201A", x: 1320, y: 1080 },
+        { tag: "PU9201B", x: 1550, y: 1080 },
+        { tag: "COMP", x: 845, y: 840 },
+        { tag: "DOS-A", x: 1320, y: 840 },
+        { tag: "DOS-B", x: 1550, y: 840 }
+      ];
+      var selComps = [];
+      for (var dsi = 0; dsi < doorSelectDefs.length; dsi++) {
+        var sd = doorSelectDefs[dsi];
+        var sCmp = addDirectPresetComp("SEL-" + sd.tag, "XB4BD33", sd.x, sd.y, null, "outer_door");
+        selComps.push(sCmp);
+        addDirectPresetComp("RUN-" + sd.tag, "XB4BVB3", sd.x - 18, sd.y - 52, null, "outer_door");
+        addDirectPresetComp("TRP-" + sd.tag, "XB4BVB4", sd.x + 22, sd.y - 52, null, "outer_door");
+      }
+
+      var hmiP = addDirectPresetComp("TP1500-HMI", "6AV2124-0QC02-0AX1", 1952, 1310, null, "outer_door");
+      var estopP = addDirectPresetComp("E-STOP", "XB4BS8442", 2130, 1110, null, "outer_door");
+
+      // ===== SHEET 01 POWER SLD WIRING (LINERGY DS DISTRIBUTION BLOCK + DUCTED FEEDERS) =====
+      // Bay 1: CT1..3 -> PM2110; DIST-MAIN feeds SPD1 (grounded to PE-BAR), QF-AUX -> KPR1 & Door Pilot Lamps L1/L2/L3
+      addWireInternal(ct1.uid, "LOAD", pmP.uid, "LINE-P1", "L1", 2.5, "CT-S1", -1);
+      addWireInternal(ct2.uid, "LOAD", pmP.uid, "LINE-P2", "L2", 2.5, "CT-S2", 0);
+      addWireInternal(ct3.uid, "LOAD", pmP.uid, "LINE-P3", "L3", 2.5, "CT-S3", 1);
+      addWireInternal(nBar1.uid, "LINE", distMain.uid, "LOAD-P4", "N", 25, "MAIN-N", 0);
+      addWireInternal(peBar1.uid, "LOAD", peB2.uid, "LINE", "PE", 16, "PE-B1-B2", 0);
+
+      function wire3P(fromC, toC, sizeMm2, codePref) {
+        addWireInternal(fromC.uid, "LOAD-P1", toC.uid, "LINE-P1", "L1", sizeMm2, codePref + "-L1", -1);
+        addWireInternal(fromC.uid, "LOAD-P2", toC.uid, "LINE-P2", "L2", sizeMm2, codePref + "-L2", 0);
+        addWireInternal(fromC.uid, "LOAD-P3", toC.uid, "LINE-P3", "L3", sizeMm2, codePref + "-L3", 1);
+      }
+
+      // Clean insulated cables from Linergy DS DIST-MAIN -> SPD1 (with bottom PE + N!) & QF-AUX -> KPR1 + Lamps
+      wire3P(distMain, spd1, 10, "SPD");
+      addWireInternal(spd1.uid, "LOAD-P4", nBar1.uid, "LINE", "N", 10, "SPD-N", 0);
+      addWireInternal(spd1.uid, "LOAD-P1", peBar1.uid, "LINE", "PE", 10, "SPD-PE", 1);
+
+      wire3P(distMain, qfAux, 4, "AUX-IN");
+      wire3P(qfAux, kprP, 1.5, "PFR");
+      addWireInternal(kprP.uid, "LOAD", xtDi1.uid, "LINE-P1", "CTRL", 1.0, "PFR-OK", 0);
+      addWireInternal(qfAux.uid, "LOAD-P1", hl1.uid, "LINE", "L1", 1.5, "IND-L1", -1);
+      addWireInternal(qfAux.uid, "LOAD-P2", hl2.uid, "LINE", "L2", 1.5, "IND-L2", 0);
+      addWireInternal(qfAux.uid, "LOAD-P3", hl3.uid, "LINE", "L3", 1.5, "IND-L3", 1);
+
+      // Linergy DS DIST-MAIN -> Bay 2 Motor Feeders (Q1..Q7) routed cleanly inside Wire Ducts!
+      wire3P(distMain, qfv1, 16, "IN-Q1");
+      wire3P(qfv1, kmV1, 16, "Q1-KM1");
+      wire3P(kmV1, vfd1, 16, "KM1-V1");
+      wire3P(vfd1, xtP1, 16, "PU9101A");
+
+      wire3P(distMain, qfv2, 16, "IN-Q2");
+      wire3P(qfv2, kmV2, 16, "Q2-KM2");
+      wire3P(kmV2, vfd2, 16, "KM2-V2");
+      wire3P(vfd2, xtP2, 16, "PU9101B");
+
+      wire3P(distMain, qfv3, 10, "IN-Q3");
+      wire3P(qfv3, kmV3, 10, "Q3-KM3");
+      wire3P(kmV3, vfd3, 10, "KM3-V3");
+      wire3P(vfd3, xtP3, 10, "PU9201A");
+
+      wire3P(distMain, qfv4, 10, "IN-Q4");
+      wire3P(qfv4, kmV4, 10, "Q4-KM4");
+      wire3P(kmV4, vfd4, 10, "KM4-V4");
+      wire3P(vfd4, xtP4, 10, "PU9201B");
+
+      // Air Compressor 11kW Star-Delta (6-Wire 2x 3x4mm2): Q5 -> KM-M & KM-D -> LRE16 -> XT-COMP & XT-COMP2 (+ KM-Y bridge)
+      wire3P(distMain, qfc1, 6, "IN-Q5");
+      wire3P(qfc1, kmM, 6, "Q5-KMM");
+      wire3P(qfc1, kmD, 4, "Q5-KMD");
+      wire3P(kmM, olComp, 4, "KMM-OL");
+      wire3P(olComp, xtComp, 4, "CMP-1");
+      wire3P(kmD, xtComp2, 4, "CMP-2");
+      wire3P(kmD, kmY, 4, "KD-KY");
+
+      // Chlorine Dosing Pumps A & B (0.55kW DOL): Q6/Q7 -> KM6/KM7 -> XT-DOS-A/B (4x1.5mm2)
+      wire3P(distMain, qfd1, 1.5, "IN-Q6");
+      wire3P(qfd1, kmDos1, 1.5, "Q6-KM6");
+      wire3P(kmDos1, xtDos1, 1.5, "DOS-A");
+
+      wire3P(distMain, qfd2, 1.5, "IN-Q7");
+      wire3P(qfd2, kmDos2, 1.5, "Q7-KM7");
+      wire3P(kmDos2, xtDos2, 1.5, "DOS-B");
+
+      // ===== SHEET 02 CONTROL & PLC SLD WIRING =====
+      // QF-AUX -> Q8 (iC60N 2P 16A) -> APC UPS 850VA -> Q8B -> ABLM1A24100 (24VDC/10A)
+      addWireInternal(qfAux.uid, "LOAD-P1", cMcb1.uid, "LINE-P1", "L1", 2.5, "Q8-220L", -1);
+      addWireInternal(qfAux.uid, "LOAD-P2", cMcb1.uid, "LINE-P2", "N", 2.5, "Q8-220N", 1);
+      addWireInternal(cMcb1.uid, "LOAD-P1", upsP.uid, "LINE", "CTRL", 2.5, "UPS-IN", 0);
+      addWireInternal(upsP.uid, "LOAD", cMcb2.uid, "LINE-P1", "CTRL", 2.5, "UPS-OUT", 0);
+      addWireInternal(cMcb2.uid, "LOAD-P1", psuP.uid, "LINE", "CTRL", 2.5, "PSU-220", 0);
+
+      // 24VDC Branch MCBs F1..F8 -> PLC, HMI, Fused AI, 32x Relays
+      addWireInternal(psuP.uid, "LOAD", fMcbs[0].uid, "LINE", "CTRL", 2.5, "24V-BUS", 0);
+      addWireInternal(fMcbs[0].uid, "LINE", fMcbs[7].uid, "LINE", "CTRL", 2.5, "24V-COMB", 0);
+      addWireInternal(fMcbs[0].uid, "LOAD", plcRack.uid, "LINE", "CTRL", 2.5, "F1-PLC", 0);
+      addWireInternal(fMcbs[1].uid, "LOAD", hmiP.uid, "LINE", "CTRL", 1.5, "F2-HMI", 0);
+      addWireInternal(fMcbs[2].uid, "LOAD", xtAi1.uid, "LINE-P1", "CTRL", 1.5, "F3-AI1", -1);
+      addWireInternal(fMcbs[3].uid, "LOAD", xtAi2.uid, "LINE-P1", "CTRL", 1.5, "F4-AI2", 1);
+      addWireInternal(fMcbs[4].uid, "LOAD", firstRelay1.uid, "LINE", "CTRL", 1.5, "F5-RLY1", 0);
+      addWireInternal(fMcbs[5].uid, "LOAD", firstRelay2.uid, "LINE", "CTRL", 1.5, "F6-RLY2", 1);
+      addWireInternal(fMcbs[6].uid, "LOAD", xtDi1.uid, "LINE-P1", "CTRL", 1.5, "F7-DI", 0);
+      addWireInternal(fMcbs[7].uid, "LOAD", estopP.uid, "LINE", "CTRL", 1.5, "F8-ESTP", 0);
+
+      // PROFINET (PLC <-> TP1500 Comfort HMI) & Analog 4-20mA (AI/AO)
+      addWireInternal(plcRack.uid, "LOAD", hmiP.uid, "LOAD", "PE", 1.0, "PN-X1", 2);
+      addWireInternal(xtAi1.uid, "LOAD-P1", plcRack.uid, "LINE", "CTRL", 1.0, "AI-4/20", -1);
+      addWireInternal(plcRack.uid, "LOAD", vfd1.uid, "LINE-P2", "CTRL", 1.0, "AO-VFD1", 1);
+      addWireInternal(plcRack.uid, "LOAD", vfd3.uid, "LINE-P2", "CTRL", 1.0, "AO-VFD3", 2);
+
+      // DO Interface Relays -> Contactor Coils / Field DO / Star-Delta Timer
+      addWireInternal(plcRack.uid, "LOAD", firstRelay1.uid, "LINE", "CTRL", 1.0, "DO-BNK1", 0);
+      addWireInternal(plcRack.uid, "LOAD", firstRelay2.uid, "LINE", "CTRL", 1.0, "DO-BNK2", 1);
+      addWireInternal(firstRelay1.uid, "LOAD", kmV1.uid, "LINE-P2", "CTRL", 1.0, "CMD-FP1", 0);
+      addWireInternal(bank1Relays[4].uid, "LOAD", ktYd.uid, "LINE", "CTRL", 1.0, "CMD-CMP", 0);
+      addWireInternal(ktYd.uid, "LOAD", kmM.uid, "LINE-P2", "CTRL", 1.0, "YD-MAIN", -1);
+      addWireInternal(ktYd.uid, "LOAD", kmD.uid, "LINE-P2", "CTRL", 1.0, "YD-DLT", 0);
+      addWireInternal(ktYd.uid, "LOAD", kmY.uid, "LINE-P2", "CTRL", 1.0, "YD-STR", 1);
+      addWireInternal(firstRelay1.uid, "LOAD", xtDo1.uid, "LINE-P1", "CTRL", 1.0, "DO-VLV1", -1);
+      addWireInternal(firstRelay2.uid, "LOAD", xtDo2.uid, "LINE-P1", "CTRL", 1.0, "DO-VLV2", 1);
+
+      // Safety E-Stop, 7x Selectors (Bay 2 Doors) & Cooling Fans -> DI / Control
+      addWireInternal(estopP.uid, "LOAD", xtDi1.uid, "LINE-P1", "CTRL", 1.5, "ESTOP", -1);
+      addWireInternal(xtDi1.uid, "LOAD-P1", plcRack.uid, "LINE", "CTRL", 1.0, "DI-PLC", 0);
+      addWireInternal(selComps[0].uid, "LOAD", xtDi1.uid, "LINE-P2", "CTRL", 1.0, "SEL-FP1", 0);
+      addWireInternal(selComps[4].uid, "LOAD", xtDi1.uid, "LINE-P3", "CTRL", 1.0, "SEL-CMP", 1);
+      addWireInternal(cMcb1.uid, "LOAD-P1", fanL.uid, "LINE", "CTRL", 1.5, "FAN-L", 0);
+      addWireInternal(cMcb1.uid, "LOAD-P1", fanR.uid, "LINE", "CTRL", 1.5, "FAN-R", 1);
+    } else if (presetName === "easypact_cvs_630a") {
       state.panelName = "MDB-EASYPACT-CVS-630A";
       state.enclosure = cloneJson(ROOT.Catalog.ENCLOSURES[4]); // Spacial SF 1000x2000x600
       buildChassisGeometry(state.enclosure);
@@ -2607,7 +2953,71 @@
     }
   }
 
-  loadPreset("easypact_cvs_630a");
+  function exportProjectJson() {
+    var snap = createSnapshot();
+    snap.format = "schneider-panel-studio-3d-project";
+    snap.version = 2;
+    snap.savedAt = new Date().toISOString();
+    var usedInline = [];
+    var seenParts = {};
+    for (var i = 0; i < snap.components.length; i++) {
+      var c = snap.components[i];
+      if (!seenParts[c.part_number]) {
+        seenParts[c.part_number] = true;
+        var sp = getCompSpec(c);
+        if (sp && (sp.custom_image_data_url || sp.custom_mesh)) usedInline.push(cloneJson(sp));
+      }
+    }
+    if (usedInline.length > 0) snap.customSpecs = usedInline;
+    return snap;
+  }
+
+  function importProjectJson(rawOrObj) {
+    var data = (typeof rawOrObj === "string") ? JSON.parse(rawOrObj) : cloneJson(rawOrObj);
+    if (!data || typeof data !== "object" || !data.enclosure || !Array.isArray(data.components)) {
+      throw new Error("ملف المشروع غير صالح أو لا يحتوي على بيانات لوحة Schneider Panel Studio 3D.");
+    }
+    pushUndoSnapshot();
+    if (Array.isArray(data.customSpecs) && ROOT.Catalog && ROOT.Catalog.addOrUpdateCustomComponent) {
+      for (var cs = 0; cs < data.customSpecs.length; cs++) {
+        try { ROOT.Catalog.addOrUpdateCustomComponent(data.customSpecs[cs]); } catch (e) {}
+      }
+    }
+    var snap = {
+      panelName: data.panelName || "LOADED-PANEL",
+      codingScheme: data.codingScheme || "IEC",
+      numericStart: data.numericStart || 100,
+      enclosure: data.enclosure,
+      plate: data.plate || { width_mm: Math.max(280, (data.enclosure.width_mm || 800) - 80), height_mm: Math.max(360, (data.enclosure.height_mm || 1000) - 120), offset_x_mm: 40, offset_y_mm: 60 },
+      rails: Array.isArray(data.rails) ? data.rails : [],
+      ducts: Array.isArray(data.ducts) ? data.ducts : [],
+      components: Array.isArray(data.components) ? data.components : [],
+      busbars: Array.isArray(data.busbars) ? data.busbars : [],
+      wires: Array.isArray(data.wires) ? data.wires : [],
+      layers: data.layers || cloneJson(state.layers),
+      enclosureFaces: data.enclosureFaces,
+      environment: data.environment,
+      defaultMountMode: data.defaultMountMode || "auto"
+    };
+    if (!snap.rails.length && !snap.ducts.length) {
+      buildChassisGeometry(snap.enclosure);
+      snap.plate = cloneJson(state.plate);
+      snap.rails = cloneJson(state.rails);
+      snap.ducts = cloneJson(state.ducts);
+    }
+    var maxIdNum = _uidSeq;
+    [snap.components, snap.busbars, snap.wires].forEach(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        var m = String((list[i] && list[i].uid) || "").match(/_(\d+)$/);
+        if (m) maxIdNum = Math.max(maxIdNum, parseInt(m[1], 10) + 1);
+      }
+    });
+    _uidSeq = maxIdNum;
+    restoreSnapshot(snap);
+    return state;
+  }
+
+  loadPreset("pall_ultra_60_uf");
 
   ROOT.State = {
     get: function () { return state; },
@@ -2616,6 +3026,7 @@
     emitChange: emitChange,
     getCompSpec: getCompSpec,
     getInnerDoorZ: getInnerDoorZ,
+    getOuterDoorZ: getOuterDoorZ,
     getEffectiveCompZ: getEffectiveCompZ,
     getInnerDoorCutouts: getInnerDoorCutouts,
     findCompByUid: findCompByUid,
@@ -2639,6 +3050,7 @@
     applyMountModeToAllBreakers: applyMountModeToAllBreakers,
     computeCableAndCopperBom: computeCableAndCopperBom,
     getEffectiveMountMode: getEffectiveMountMode,
+    isComponentVisibleInLayers: isComponentVisibleInLayers,
     setEnvironment: setEnvironment,
     getComponentMountingHolesPlate: getComponentMountingHolesPlate,
     detectSafetyClearanceViolations: detectSafetyClearanceViolations,
@@ -2680,6 +3092,8 @@
     computeThermalAndStats: computeThermalAndStats,
     loadPreset: loadPreset,
     newBlankPanel: newBlankPanel,
+    exportProjectJson: exportProjectJson,
+    importProjectJson: importProjectJson,
     importCatalogFromCsv: importCatalogFromCsv,
     importCatalogFromJson: importCatalogFromJson,
     setSelection: function (sel) {
@@ -2688,7 +3102,10 @@
     },
     setLayerVisible: function (layerKey, visible) {
       if (state.layers.hasOwnProperty(layerKey)) {
-        state.layers[layerKey] = !!visible;
+        var v = !!visible;
+        state.layers[layerKey] = v;
+        if (layerKey === "door") state.layers.outer_door_parts = v;
+        if (layerKey === "inner_door") state.layers.inner_door_parts = v;
         emitChange("layer_toggle");
       }
     },
@@ -2697,8 +3114,14 @@
       if (state.enclosureFaces.hasOwnProperty(faceKey)) {
         pushUndoSnapshot();
         state.enclosureFaces[faceKey] = !!val;
-        if (val && (faceKey === "outer_door_open" || faceKey === "outer_door_solid")) state.layers.door = true;
-        if (val && (faceKey === "inner_door_open" || faceKey === "inner_door_solid")) state.layers.inner_door = true;
+        if (val && (faceKey === "outer_door_open" || faceKey === "outer_door_solid")) {
+          state.layers.door = true;
+          state.layers.outer_door_parts = true;
+        }
+        if (val && (faceKey === "inner_door_open" || faceKey === "inner_door_solid")) {
+          state.layers.inner_door = true;
+          state.layers.inner_door_parts = true;
+        }
         if (val && (faceKey === "left_solid" || faceKey === "right_solid" || faceKey === "top_solid" || faceKey === "bottom_solid" || faceKey === "back_solid")) {
           state.layers.enclosure = true;
         }
@@ -2713,7 +3136,9 @@
       if (m === "realistic" || m === "solid") {
         state.layers.enclosure = true;
         state.layers.door = true;
+        state.layers.outer_door_parts = true;
         state.layers.inner_door = true;
+        state.layers.inner_door_parts = true;
         state.enclosureFaces.left_solid = true;
         state.enclosureFaces.right_solid = true;
         state.enclosureFaces.top_solid = true;

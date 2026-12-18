@@ -57,7 +57,8 @@ for (const rel of [
 
 const PS = sandbox.PanelStudio;
 const all = PS.Catalog.getAllComponents();
-assert.strictEqual(all.length, 134, "Expected 134 catalog components");
+assert.strictEqual(all.length, 166, "Expected 166 catalog components");
+assert.ok(PS.Catalog.findComponent("LGY425048"), "Linergy DS 250A 4P Distribution Block in catalog");
 for (const sku of ["VPR-2P-80A", "LGYT-N-12", "LGYT-PE-12", "A9XPH312", "WAGO-221-413", "FLEX-CONDUIT-25", "MS132-16"]) {
   const item = PS.Catalog.findComponent(sku);
   assert.ok(item, `Expected realistic SKU ${sku}`);
@@ -98,7 +99,7 @@ assert.strictEqual(`${nsx630Lcd.width_mm}x${nsx630Lcd.height_mm}x${nsx630Lcd.dep
 assert.ok(PS.Catalog.generateComponentSvgDataUri(xmVigi).includes("Vigi"), "NSXm Vigi SVG");
 assert.ok(PS.Catalog.generateComponentSvgDataUri(nsx630Lcd).includes("630A"), "NSX630 LCD SVG");
 
-for (const preset of ["easypact_cvs_630a", "compact_nsx_630a", "mcc_400a", "smdb_250a", "blank_600x800"]) {
+for (const preset of ["pall_ultra_60_uf", "easypact_cvs_630a", "compact_nsx_630a", "mcc_400a", "smdb_250a", "blank_600x800"]) {
   PS.State.loadPreset(preset);
   const cols = PS.State.detectCollisions();
   const clr = PS.State.detectSafetyClearanceViolations();
@@ -123,7 +124,7 @@ assert.ok(PS.Exporters.buildBomCsv(st).length > 100, "BOM CSV check");
 assert.ok(PS.Exporters.buildWireCutListCsv(st).length > 100, "WireCutList CSV check");
 assert.ok(PS.Exporters.buildCncDrillingCsv(st).length > 100, "CNC CSV check");
 assert.strictEqual(JSON.parse(PS.Exporters.buildAiEngPanelJson(st)).components.length, 32, "AIENGPANEL JSON count");
-assert.strictEqual(JSON.parse(PS.Exporters.buildUnifiedCatalogJson()).components.length, 134, "Unified catalog count");
+assert.strictEqual(JSON.parse(PS.Exporters.buildUnifiedCatalogJson()).components.length, 166, "Unified catalog count");
 
 // AI Copilot NSXm matching test
 const addXm = PS.AICopilot.executeLocalCommand("أضف قاطع NSXm160F");
@@ -508,5 +509,86 @@ assert.ok(dxfOut.includes("$ACADVER") && dxfOut.includes("AC1009"), "DXF declare
 assert.ok(dxfOut.includes("TABLES") && dxfOut.includes("_AI_3D_00_ENCLOSURE"), "DXF includes LAYER table");
 assert.ok(dxfOut.includes("POLYLINE") && dxfOut.includes("VERTEX") && dxfOut.includes("SEQEND"), "DXF uses standard POLYLINE/VERTEX/SEQEND");
 assert.ok(!dxfOut.includes("LWPOLYLINE") && !dxfOut.includes("$INSUNITS") && !dxfOut.includes("NaN"), "DXF avoids unversioned LWPOLYLINE/$INSUNITS/NaN");
+
+// Verify Pall Ultra 60 UF 3-Bay Switchgear (2600x2000x600) layout, part numbers, zero collisions & door looms
+PS.State.loadPreset("pall_ultra_60_uf");
+const pallSt = PS.State.get();
+assert.strictEqual(pallSt.enclosure.width_mm, 2600, "Pall Ultra 60 UF width=2600mm");
+assert.strictEqual(pallSt.enclosure.height_mm, 2000, "Pall Ultra 60 UF height=2000mm");
+assert.strictEqual(pallSt.enclosure.depth_mm, 600, "Pall Ultra 60 UF depth=600mm");
+assert.deepStrictEqual(pallSt.enclosure.bays, [600, 1200, 800], "Pall Ultra 60 UF 3-bay split 600+1200+800");
+assert.strictEqual(PS.State.detectCollisions().count, 0, "Pall Ultra 60 UF zero collisions");
+assert.strictEqual(PS.State.detectSafetyClearanceViolations().count, 0, "Pall Ultra 60 UF zero safety clearance violations");
+assert.ok(PS.State.computeThermalAndStats().doorClearanceMm >= 25, "Pall Ultra 60 UF outer door clearance >= 25mm");
+assert.strictEqual(pallSt.components.filter((c) => c.part_number === "ATV340D30N4E").length, 2, "2x 30kW VFDs");
+assert.strictEqual(pallSt.components.filter((c) => c.part_number === "ATV340D22N4E").length, 2, "2x 22kW VFDs");
+assert.strictEqual(pallSt.components.filter((c) => c.part_number === "RSB2A080BD").length, 32, "32x RSB relays");
+assert.strictEqual(pallSt.components.filter((c) => c.part_number === "XB4BD33").length, 7, "7x Door Selectors");
+assert.ok(pallSt.components.some((c) => c.part_number === "6ES7513-1AL02-0AB0"), "S7-1500 PLC Rack");
+assert.ok(pallSt.components.some((c) => c.part_number === "6AV2124-0QC02-0AX1" && c.mount_plane === "outer_door"), "TP1500 HMI on front door");
+assert.ok(pallSt.wires.some((w) => w.code === "Q1-KM1-L1") && pallSt.wires.some((w) => w.code === "KM1-V1-L1") && pallSt.wires.some((w) => w.code === "PU9101A-L3"), "VFD1 3P series Q1->KM1->VFD1->XT");
+assert.ok(pallSt.wires.some((w) => w.code === "CMP-1-L1") && pallSt.wires.some((w) => w.code === "CMP-2-L3"), "Air Comp 11kW 6-wire Star-Delta (2x 3-phase terminals)");
+assert.ok(pallSt.wires.some((w) => w.code === "UPS-IN") && pallSt.wires.some((w) => w.code === "PN-X1"), "Sheet 02 Q8->UPS->PSU->PLC + PROFINET HMI");
+const qfMainPall = pallSt.components.find((c) => c.tag === "QFMAIN");
+assert.ok(qfMainPall && qfMainPall.y_mm <= 500, "QFMAIN mounted ergonomically at bottom-fed incomer height");
+assert.strictEqual(qfMainPall.mount_mode, "deadfront_flush", "QFMAIN toggle handle protrudes cleanly through inner deadfront cutout");
+const qfPallCut = PS.State.getInnerDoorCutouts().find((ct) => ct.uid === qfMainPall.uid);
+assert.ok(qfPallCut && qfPallCut.is_flush_protruding === true && qfPallCut.h_mm <= 58, "QFMAIN deadfront cutout exposes ONLY compact toggle handle");
+assert.strictEqual(pallSt.wires.filter((w) => w.from_uid === qfMainPall.uid || w.to_uid === qfMainPall.uid).length, 0, "Zero stacked feeder cables directly on QFMAIN lugs");
+assert.ok(pallSt.busbars.some((b) => b.tag === "RISER-P1") && pallSt.components.some((c) => c.tag === "DIST-MAIN" && c.part_number === "LGY425048"), "Compact local risers feed Linergy DS 250A distribution block");
+assert.ok(pallSt.busbars.length <= 8, "No excessive copper busbars wrapping across bays");
+assert.ok(pallSt.wires.some((w) => w.code === "SPD-PE") && pallSt.wires.some((w) => w.code === "SPD-L1"), "SPD1 connected on both power and PE terminals");
+const hmiWire = pallSt.wires.find((w) => w.code === "F2-HMI");
+const hmiLoomPt = hmiWire && hmiWire.route_pts.find((pt) => pt.isLoomStart);
+assert.ok(hmiLoomPt && hmiLoomPt.x >= 1780, "Bay 3 door HMI loom routes via Bay 3's own hinge duct (VD-B3-L), not Bay 1");
+const pallCompMap = new Map(pallSt.components.map((c) => [c.uid, c]));
+const pallDoorWires = pallSt.wires.filter((w) => {
+  const f = pallCompMap.get(w.from_uid);
+  const t = pallCompMap.get(w.to_uid);
+  return (f && f.mount_plane === "outer_door") || (t && t.mount_plane === "outer_door");
+});
+assert.strictEqual(pallDoorWires.length, 14, "Expected 14 outer_door harness wires in pall_ultra_60_uf");
+for (const dw of pallDoorWires) {
+  const pts = dw.route_pts || [];
+  assert.ok(pts.some((p) => p.isLoomStart) && pts.some((p) => p.isLoomEnd), `${dw.code} crosses via hinge spiral loom`);
+  assert.ok(pts.filter((p) => p.onDoor).every((p) => p.doorPlane === "outer_door"), `${dw.code} tags onDoor vertices with outer_door`);
+}
+
+// Verify full project JSON save & open round-trip + UID sequence bump safety
+const exportedProj = PS.State.exportProjectJson();
+const exportedStr = JSON.stringify(exportedProj);
+PS.State.newBlankPanel();
+assert.strictEqual(PS.State.get().components.length, 0, "Blank panel cleared before project load");
+const reloadedProj = PS.State.importProjectJson(exportedStr);
+assert.strictEqual(reloadedProj.panelName, "PALL-ULTRA-60-UF-PLANT", "Project JSON restored panelName");
+assert.strictEqual(reloadedProj.components.length, pallSt.components.length, "Project JSON restored all components");
+assert.strictEqual(reloadedProj.wires.length, pallSt.wires.length, "Project JSON restored all wires");
+assert.strictEqual(reloadedProj.busbars.length, pallSt.busbars.length, "Project JSON restored all busbars");
+const extraAfterImport = PS.State.addComponent("A9F74106", 100, 100, "plate", "din");
+assert.ok(extraAfterImport && reloadedProj.components.filter((c) => c.uid === extraAfterImport.uid).length === 1, "Unique UID generated safely after project JSON import");
+PS.State.loadPreset("pall_ultra_60_uf");
+
+// Verify door visibility & separate door-parts toggles (outer_door_parts & inner_door_parts)
+const sampleOuterComp = pallSt.components.find((c) => c.mount_plane === "outer_door");
+const samplePlateComp = pallSt.components.find((c) => (c.mount_plane || "plate") === "plate");
+assert.ok(sampleOuterComp && samplePlateComp, "Found outer_door and plate components");
+PS.State.setLayerVisible("door", false);
+assert.strictEqual(PS.State.get().layers.outer_door_parts, false, "Hiding outer door also hides outer_door_parts");
+assert.strictEqual(PS.State.isComponentVisibleInLayers(sampleOuterComp), false, "Outer door component hidden when door unchecked");
+assert.strictEqual(PS.State.isComponentVisibleInLayers(samplePlateComp), true, "Plate component stays visible");
+PS.State.setLayerVisible("door", true);
+assert.strictEqual(PS.State.get().layers.outer_door_parts, true, "Showing outer door restores outer_door_parts");
+PS.State.setLayerVisible("outer_door_parts", false);
+assert.strictEqual(PS.State.get().layers.door, true, "Unchecking outer_door_parts keeps outer door frame visible");
+assert.strictEqual(PS.State.isComponentVisibleInLayers(sampleOuterComp), false, "Outer door parts can be hidden separately");
+PS.State.setLayerVisible("inner_door", false);
+assert.strictEqual(PS.State.get().layers.inner_door_parts, false, "Hiding inner door also hides inner_door_parts");
+const sampleInnerComp = { uid: "cmp_inner_test", mount_plane: "inner_door" };
+assert.strictEqual(PS.State.isComponentVisibleInLayers(sampleInnerComp), false, "Inner door component hidden when inner_door unchecked");
+PS.State.setLayerVisible("inner_door", true);
+assert.strictEqual(PS.State.get().layers.inner_door_parts, true, "Showing inner door restores inner_door_parts");
+PS.State.setLayerVisible("inner_door_parts", false);
+assert.strictEqual(PS.State.get().layers.inner_door, true, "Unchecking inner_door_parts keeps inner door sheet visible");
+assert.strictEqual(PS.State.isComponentVisibleInLayers(sampleInnerComp), false, "Inner door parts can be hidden separately");
 
 console.log("SMOKE_SUITE=PASSED");

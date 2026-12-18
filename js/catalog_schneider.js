@@ -1134,6 +1134,30 @@
       mounting_note: "Backplate Top/Bottom Screw Mount"
     },
     {
+      part_number: "LGY425048",
+      manufacturer: "Schneider Electric",
+      series: "Linergy DS 4P 250A Distribution Block (12-Way/Phase)",
+      category: "terminal",
+      visual_style: "dist_block_linergy",
+      poles: 4,
+      rated_amps: 250,
+      icu_ka: 35,
+      width_mm: 162,
+      height_mm: 100,
+      depth_mm: 50.5,
+      pole_pitch_mm: 36,
+      din_rail: false,
+      heat_loss_watts: 4.2,
+      weight_kg: 0.72,
+      arc_clearance_top_mm: 15,
+      min_cable_bend_mm: 45,
+      line_terminal_offset_mm: [81.0, 90.0, 26.0],
+      load_terminal_offset_mm: [81.0, 10.0, 26.0],
+      rated_voltage_v: "690V AC (4x12 Outputs)",
+      breaking_curve: "Brass Phase Bars L1/L2/L3/N + IP20 Cover",
+      mounting_note: "DIN Rail or Backplate Screw Mount (4x Ø5)"
+    },
+    {
       part_number: "A9XPH312",
       manufacturer: "Schneider Electric",
       series: "Acti9 3P Comb Busbar 12-Mod (100A)",
@@ -1596,6 +1620,42 @@
     });
   });
 
+  // --- Pall Ultra 60 UF Plant (Schneider + Siemens + APC + Harmony) Components ---
+  var PALL_UF_SPECS = [
+    { part_number: "A9L40600", manufacturer: "Schneider Electric", series: "Acti9 iPRD40r Type 2 SPD (3P+N 40kA)", category: "mcb", poles: 4, rated_amps: 40, icu_ka: 40, width_mm: 72, height_mm: 85, depth_mm: 69, toggle_depth_mm: 74, din_rail: true, heat_loss_watts: 0.5, weight_kg: 0.42, line_terminal_offset_mm: [36, 77, 26], load_terminal_offset_mm: [36, 8, 26], rated_voltage_v: "230/400V AC Type 2", visual_style: "spd_iprd" },
+    { part_number: "METSECT5CC025", manufacturer: "Schneider Electric", series: "PowerLogic CT 250/5A Class 1", category: "meter", poles: 1, rated_amps: 250, icu_ka: 15, width_mm: 60, height_mm: 78, depth_mm: 40, din_rail: false, heat_loss_watts: 4.5, weight_kg: 0.32, line_terminal_offset_mm: [30, 70, 20], load_terminal_offset_mm: [30, 8, 20], rated_voltage_v: "720V AC / 5A Sec", visual_style: "ct_din" },
+    { part_number: "ATV340D30N4E", manufacturer: "Schneider Electric", series: "Altivar Machine ATV340 30kW (40HP)", category: "vfd", poles: 3, rated_amps: 61.5, icu_ka: 50, width_mm: 211, height_mm: 550, depth_mm: 232, din_rail: false, heat_loss_watts: 690, weight_kg: 17.5, safety_clearance_mm: { top: 50, bottom: 50, side: 10 }, arc_clearance_top_mm: 50, line_terminal_offset_mm: [105.5, 530, 80], load_terminal_offset_mm: [105.5, 20, 80], rated_voltage_v: "380-480V 3P (Ethernet)", visual_style: "vfd_atv340" },
+    { part_number: "ATV340D22N4E", manufacturer: "Schneider Electric", series: "Altivar Machine ATV340 22kW (30HP)", category: "vfd", poles: 3, rated_amps: 46.3, icu_ka: 50, width_mm: 180, height_mm: 385, depth_mm: 229, din_rail: false, heat_loss_watts: 510, weight_kg: 10.2, safety_clearance_mm: { top: 50, bottom: 50, side: 10 }, arc_clearance_top_mm: 50, line_terminal_offset_mm: [90, 368, 76], load_terminal_offset_mm: [90, 17, 76], rated_voltage_v: "380-480V 3P (Ethernet)", visual_style: "vfd_atv340" },
+    { part_number: "GV3P65", manufacturer: "Schneider Electric", series: "TeSys Deca GV3P65 (48-65A MPCB)", category: "overload", poles: 3, rated_amps: 65, icu_ka: 50, width_mm: 55, height_mm: 132, depth_mm: 136, toggle_depth_mm: 148, din_rail: true, heat_loss_watts: 11.5, weight_kg: 0.96, line_terminal_offset_mm: [27.5, 122, 46], load_terminal_offset_mm: [27.5, 10, 46], rated_voltage_v: "400V AC-3 (30 kW)", visual_style: "rotary_mpcb" },
+    { part_number: "GV3P50", manufacturer: "Schneider Electric", series: "TeSys Deca GV3P50 (37-50A MPCB)", category: "overload", poles: 3, rated_amps: 50, icu_ka: 50, width_mm: 55, height_mm: 132, depth_mm: 136, toggle_depth_mm: 148, din_rail: true, heat_loss_watts: 9.2, weight_kg: 0.96, line_terminal_offset_mm: [27.5, 122, 46], load_terminal_offset_mm: [27.5, 10, 46], rated_voltage_v: "400V AC-3 (22 kW)", visual_style: "rotary_mpcb" },
+    { part_number: "GV2ME22", manufacturer: "Schneider Electric", series: "TeSys GV2ME22 (20-25A Motor CB)", category: "overload", poles: 3, rated_amps: 25, icu_ka: 15, width_mm: 45, height_mm: 89, depth_mm: 78, toggle_depth_mm: 88, din_rail: true, heat_loss_watts: 6.8, weight_kg: 0.26, line_terminal_offset_mm: [22.5, 81, 26], load_terminal_offset_mm: [22.5, 8, 26], rated_voltage_v: "400V AC-3 (11 kW)", visual_style: "rotary_mpcb" },
+    { part_number: "GV2ME06", manufacturer: "Schneider Electric", series: "TeSys GV2ME06 (1-1.6A Motor CB)", category: "overload", poles: 3, rated_amps: 1.6, icu_ka: 100, width_mm: 45, height_mm: 89, depth_mm: 78, toggle_depth_mm: 88, din_rail: true, heat_loss_watts: 2.1, weight_kg: 0.26, line_terminal_offset_mm: [22.5, 81, 26], load_terminal_offset_mm: [22.5, 8, 26], rated_voltage_v: "400V AC-3 (0.55 kW DOL)", visual_style: "rotary_mpcb" },
+    { part_number: "LC1E65M7", manufacturer: "Schneider Electric", series: "EasyPact TVS LC1E65M7 (65A AC3)", category: "contactor", poles: 3, rated_amps: 65, icu_ka: 0, width_mm: 75, height_mm: 127, depth_mm: 114, din_rail: true, heat_loss_watts: 9.5, weight_kg: 0.98, line_terminal_offset_mm: [37.5, 116, 40], load_terminal_offset_mm: [37.5, 11, 40], rated_voltage_v: "400V AC-3 / 220V Coil" },
+    { part_number: "LC1E50M7", manufacturer: "Schneider Electric", series: "EasyPact TVS LC1E50M7 (50A AC3)", category: "contactor", poles: 3, rated_amps: 50, icu_ka: 0, width_mm: 75, height_mm: 127, depth_mm: 114, din_rail: true, heat_loss_watts: 8.0, weight_kg: 0.95, line_terminal_offset_mm: [37.5, 116, 40], load_terminal_offset_mm: [37.5, 11, 40], rated_voltage_v: "400V AC-3 / 220V Coil" },
+    { part_number: "LC1E18M7", manufacturer: "Schneider Electric", series: "EasyPact TVS LC1E18M7 (18A AC3)", category: "contactor", poles: 3, rated_amps: 18, icu_ka: 0, width_mm: 45, height_mm: 74, depth_mm: 85, din_rail: true, heat_loss_watts: 4.5, weight_kg: 0.34, line_terminal_offset_mm: [22.5, 67, 30], load_terminal_offset_mm: [22.5, 7, 30], rated_voltage_v: "400V AC-3 / 220V Coil" },
+    { part_number: "LC1E12M7", manufacturer: "Schneider Electric", series: "EasyPact TVS LC1E12M7 (12A AC3)", category: "contactor", poles: 3, rated_amps: 12, icu_ka: 0, width_mm: 45, height_mm: 74, depth_mm: 80, din_rail: true, heat_loss_watts: 3.8, weight_kg: 0.32, line_terminal_offset_mm: [22.5, 67, 28], load_terminal_offset_mm: [22.5, 7, 28], rated_voltage_v: "400V AC-3 / 220V Coil" },
+    { part_number: "LC1E09M7", manufacturer: "Schneider Electric", series: "EasyPact TVS LC1E09M7 (9A DOL)", category: "contactor", poles: 3, rated_amps: 9, icu_ka: 0, width_mm: 45, height_mm: 74, depth_mm: 80, din_rail: true, heat_loss_watts: 3.2, weight_kg: 0.30, line_terminal_offset_mm: [22.5, 67, 28], load_terminal_offset_mm: [22.5, 7, 28], rated_voltage_v: "400V AC-3 / 220V Coil" },
+    { part_number: "LRE16", manufacturer: "Schneider Electric", series: "EasyPact TVS Thermal Overload (9-13A)", category: "overload", poles: 3, rated_amps: 13, icu_ka: 0, width_mm: 45, height_mm: 66, depth_mm: 70, din_rail: true, heat_loss_watts: 3.6, weight_kg: 0.16, line_terminal_offset_mm: [22.5, 60, 24], load_terminal_offset_mm: [22.5, 6, 24], rated_voltage_v: "690V AC (12.76A Y/Δ)" },
+    { part_number: "RE17RMMW", manufacturer: "Schneider Electric", series: "Zelio RE17 Star-Delta Timer", category: "relay_plc", poles: 1, rated_amps: 8, icu_ka: 0, width_mm: 17.5, height_mm: 90, depth_mm: 72, din_rail: true, heat_loss_watts: 1.5, weight_kg: 0.08, line_terminal_offset_mm: [8.75, 82, 22], load_terminal_offset_mm: [8.75, 8, 22], rated_voltage_v: "24-240V AC/DC", visual_style: "timer_re17" },
+    { part_number: "A9F74104", manufacturer: "Schneider Electric", series: "Acti9 iC60N 1P 4A C MCB", category: "mcb", poles: 1, rated_amps: 4, icu_ka: 6, width_mm: 18, height_mm: 85, depth_mm: 78.5, toggle_depth_mm: 93, din_rail: true, heat_loss_watts: 1.4, weight_kg: 0.125, line_terminal_offset_mm: [9, 77, 26], load_terminal_offset_mm: [9, 8, 26], rated_voltage_v: "230V AC Control" },
+    { part_number: "ABLM1A24100", manufacturer: "Schneider Electric", series: "Modicon ABLM1 24VDC 10A 240W PSU", category: "relay_plc", poles: 1, rated_amps: 10, icu_ka: 0, width_mm: 100, height_mm: 125, depth_mm: 116, din_rail: true, heat_loss_watts: 22, weight_kg: 0.65, line_terminal_offset_mm: [50, 115, 36], load_terminal_offset_mm: [50, 10, 36], rated_voltage_v: "100-240VAC -> 24VDC 10A", visual_style: "psu_24v" },
+    { part_number: "6ES7513-1AL02-0AB0", manufacturer: "Siemens", series: "SIMATIC S7-1500 PLC Rack (CPU 1513-1 PN + 12 I/O)", category: "relay_plc", poles: 1, rated_amps: 4, icu_ka: 0, width_mm: 530, height_mm: 147, depth_mm: 129, din_rail: false, heat_loss_watts: 28, weight_kg: 3.4, line_terminal_offset_mm: [265, 134, 48], load_terminal_offset_mm: [265, 12, 48], rated_voltage_v: "24VDC (4xDI, 4xDO, 2xAI, 2xAO)", visual_style: "siemens_s7_1500" },
+    { part_number: "RSB2A080BD", manufacturer: "Schneider Electric", series: "Harmony RSB Interface Relay (24VDC 8A 2CO)", category: "relay_plc", poles: 1, rated_amps: 8, icu_ka: 0, width_mm: 16, height_mm: 79, depth_mm: 62, din_rail: true, heat_loss_watts: 0.6, weight_kg: 0.05, line_terminal_offset_mm: [8, 72, 18], load_terminal_offset_mm: [8, 7, 18], rated_voltage_v: "24VDC / 2CO + RSZE1S48M", visual_style: "relay_rsb" },
+    { part_number: "NSYTRV42SF5-10W", manufacturer: "Schneider Electric", series: "Linergy Fused Terminal Bank (10x 4-20mA)", category: "terminal", poles: 4, rated_amps: 10, icu_ka: 0, width_mm: 82, height_mm: 56, depth_mm: 60, din_rail: true, heat_loss_watts: 1.5, weight_kg: 0.25, line_terminal_offset_mm: [41, 49, 20], load_terminal_offset_mm: [41, 7, 20], rated_voltage_v: "24VDC Fused Sensors" },
+    { part_number: "NSYTRV22-25W", manufacturer: "Schneider Electric", series: "Linergy TRV22 Marshalling Terminal Bank (25-Way)", category: "terminal", poles: 4, rated_amps: 24, icu_ka: 0, width_mm: 130, height_mm: 48, depth_mm: 47.5, din_rail: true, heat_loss_watts: 1.8, weight_kg: 0.30, line_terminal_offset_mm: [65, 42, 18], load_terminal_offset_mm: [65, 6, 18], rated_voltage_v: "800V AC/DC Field DI/DO" },
+    { part_number: "BX850MI", manufacturer: "APC", series: "APC Back-UPS 850VA (230V PLC Backup)", category: "relay_plc", poles: 1, rated_amps: 4, icu_ka: 0, width_mm: 120, height_mm: 160, depth_mm: 355, din_rail: false, heat_loss_watts: 18, weight_kg: 5.2, line_terminal_offset_mm: [60, 146, 60], load_terminal_offset_mm: [60, 14, 60], rated_voltage_v: "230V AC / 850VA", visual_style: "apc_ups" },
+    { part_number: "METSEPM2110", manufacturer: "Schneider Electric", series: "EasyLogic PM2110 Digital Panel Meter (96x96)", category: "meter", poles: 3, rated_amps: 5, icu_ka: 0, width_mm: 96, height_mm: 96, depth_mm: 76, din_rail: false, heat_loss_watts: 3.0, weight_kg: 0.3, line_terminal_offset_mm: [48, 86, 26], load_terminal_offset_mm: [48, 10, 26], rated_voltage_v: "380V AC / 5A CT", visual_style: "pm2120_led" },
+    { part_number: "6AV2124-0QC02-0AX1", manufacturer: "Siemens", series: "SIMATIC TP1500 Comfort 15\" Touch HMI", category: "meter", poles: 1, rated_amps: 2, icu_ka: 0, width_mm: 415, height_mm: 310, depth_mm: 75, din_rail: false, heat_loss_watts: 26, weight_kg: 4.8, line_terminal_offset_mm: [207.5, 290, 24], load_terminal_offset_mm: [207.5, 20, 24], rated_voltage_v: "24VDC Cutout 396x291mm", visual_style: "hmi_tp1500" },
+    { part_number: "XB4BS8442", manufacturer: "Schneider Electric", series: "Harmony XB4 Emergency Stop 40mm Mushroom", category: "meter", poles: 1, rated_amps: 3, icu_ka: 0, width_mm: 60, height_mm: 60, depth_mm: 68, din_rail: false, heat_loss_watts: 0.2, weight_kg: 0.14, line_terminal_offset_mm: [30, 50, 20], load_terminal_offset_mm: [30, 10, 20], rated_voltage_v: "Ø22mm Cutout / 1NC+1NO", visual_style: "estop_xb4" },
+    { part_number: "XB4BD33", manufacturer: "Schneider Electric", series: "Harmony XB4 3-Pos Selector (LOCAL/OFF/AUTO)", category: "meter", poles: 1, rated_amps: 3, icu_ka: 0, width_mm: 30, height_mm: 46, depth_mm: 68, din_rail: false, heat_loss_watts: 0.2, weight_kg: 0.09, line_terminal_offset_mm: [15, 38, 20], load_terminal_offset_mm: [15, 8, 20], rated_voltage_v: "Ø22mm Cutout / 2NO", visual_style: "selector_xb4" },
+    { part_number: "XB4BVB3", manufacturer: "Schneider Electric", series: "Harmony XB4 Pilot Light Green (RUN)", category: "meter", poles: 1, rated_amps: 1, icu_ka: 0, width_mm: 30, height_mm: 30, depth_mm: 54, din_rail: false, heat_loss_watts: 0.5, weight_kg: 0.08, line_terminal_offset_mm: [15, 24, 18], load_terminal_offset_mm: [15, 6, 18], rated_voltage_v: "24V AC/DC LED", visual_style: "pilot_green" },
+    { part_number: "XB4BVB4", manufacturer: "Schneider Electric", series: "Harmony XB4 Pilot Light Red (FAULT / L1)", category: "meter", poles: 1, rated_amps: 1, icu_ka: 0, width_mm: 30, height_mm: 30, depth_mm: 54, din_rail: false, heat_loss_watts: 0.5, weight_kg: 0.08, line_terminal_offset_mm: [15, 24, 18], load_terminal_offset_mm: [15, 6, 18], rated_voltage_v: "24V / 220V LED", visual_style: "pilot_red" },
+    { part_number: "XB4BVB5", manufacturer: "Schneider Electric", series: "Harmony XB4 Pilot Light Yellow (L2)", category: "meter", poles: 1, rated_amps: 1, icu_ka: 0, width_mm: 30, height_mm: 30, depth_mm: 54, din_rail: false, heat_loss_watts: 0.5, weight_kg: 0.08, line_terminal_offset_mm: [15, 24, 18], load_terminal_offset_mm: [15, 6, 18], rated_voltage_v: "220V LED", visual_style: "pilot_yellow" },
+    { part_number: "XB4BVB6", manufacturer: "Schneider Electric", series: "Harmony XB4 Pilot Light Blue (L3)", category: "meter", poles: 1, rated_amps: 1, icu_ka: 0, width_mm: 30, height_mm: 30, depth_mm: 54, din_rail: false, heat_loss_watts: 0.5, weight_kg: 0.08, line_terminal_offset_mm: [15, 24, 18], load_terminal_offset_mm: [15, 6, 18], rated_voltage_v: "220V LED", visual_style: "pilot_blue" },
+    { part_number: "NSYCVF300M230PF_DOOR", manufacturer: "Schneider Electric", series: "ClimaSys Filter Louver & Fan 300 m³/h (IP54)", category: "meter", poles: 1, rated_amps: 1, icu_ka: 0, width_mm: 316, height_mm: 316, depth_mm: 110, din_rail: false, heat_loss_watts: 36, weight_kg: 2.1, line_terminal_offset_mm: [158, 290, 30], load_terminal_offset_mm: [158, 26, 30], rated_voltage_v: "230V AC Cutout 291x291mm", visual_style: "filter_louver" }
+  ];
+  PALL_UF_SPECS.forEach(function (sp) { COMPONENTS.push(sp); });
+
   var COPPER_BUSBARS = [
     { spec: "15x3 Cu", width_mm: 15, thickness_mm: 3, runs: 1, ampacity_a: 140, area_mm2: 45 },
     { spec: "20x3 Cu", width_mm: 20, thickness_mm: 3, runs: 1, ampacity_a: 185, area_mm2: 60 },
@@ -1620,6 +1680,7 @@
     { part_number: "NSYSF20860", manufacturer: "Schneider Electric", series: "Spacial SF 800x2000x600", width_mm: 800, height_mm: 2000, depth_mm: 600, ip_rating: "IP55", max_power_dissipation_w: 680 },
     { part_number: "NSYSF201060", manufacturer: "Schneider Electric", series: "Spacial SF 1000x2000x600", width_mm: 1000, height_mm: 2000, depth_mm: 600, ip_rating: "IP55", max_power_dissipation_w: 840 },
     { part_number: "NSYSF201280", manufacturer: "Schneider Electric", series: "Spacial SF 1200x2000x800", width_mm: 1200, height_mm: 2000, depth_mm: 800, ip_rating: "IP55", max_power_dissipation_w: 1120 },
+    { part_number: "NSYSF262060-3BAY", manufacturer: "Schneider Electric", series: "Spacial SF Coupled 3-Bay (600+1200+800) 2600x2000x600", width_mm: 2600, height_mm: 2000, depth_mm: 600, plinth_mm: 100, bays: [600, 1200, 800], bay_labels: ["BAY 1: INCOMER (600mm)", "BAY 2: 4xVFD + COMP Y/Δ + DOS (1200mm)", "BAY 3: PLC S7-1500 & RELAYS (800mm)"], ip_rating: "IP54", max_power_dissipation_w: 3200 },
     { part_number: "LVS04620", manufacturer: "Schneider Electric", series: "PrismaSeT G Floor 850x1850x500", width_mm: 850, height_mm: 1850, depth_mm: 500, ip_rating: "IP55", max_power_dissipation_w: 610 },
     { part_number: "AE1060500", manufacturer: "Rittal", series: "AE 600x600x210", width_mm: 600, height_mm: 600, depth_mm: 210, ip_rating: "IP66", max_power_dissipation_w: 140 },
     { part_number: "AX1090000", manufacturer: "Rittal", series: "AX 600x1200x300", width_mm: 600, height_mm: 1200, depth_mm: 300, ip_rating: "IP66", max_power_dissipation_w: 260 },
